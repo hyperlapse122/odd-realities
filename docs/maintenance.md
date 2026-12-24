@@ -50,14 +50,13 @@ data without resolving its rights.
 
 ## Release checklist
 
-Use SemVer. Before 1.0, increment the minor version for breaking changes and
-the patch version for compatible fixes. Keep both package versions and the
-protocol peer pin aligned. Update the archive names in the consumer test,
-matrix, root installation example and changelog together. Use pnpm pack
-to resolve workspace and catalog versions in the package manifests.
+Follow the [SDK release procedure](../CONTRIBUTING.md#prepare-and-publish-an-sdk-release).
+The compatibility inventory tracks the SDK packages independently under
+`sdk-protocol` and `sdk-react-native`. Add records for the versions in each
+batch and preserve the prior records.
 
 Run every [development check](../CONTRIBUTING.md) on a clean checkout.
 Inspect both archives and their notices. Record checksums, native builds,
 device models, firmware versions and limitations. Confirm package scope ownership,
 reporting channel, third-party terms and the approved license. Keep publishing
-disabled until explicit authorization. Release the protocol before the native SDK.
+disabled until explicit authorization.

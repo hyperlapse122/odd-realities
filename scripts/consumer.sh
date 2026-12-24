@@ -3,11 +3,11 @@ set -euo pipefail
 root=$(pwd)
 dest=$(mktemp -d)
 echo "Consumer directory $dest"
-version=$(node -p "require('./packages/protocol/package.json').version")
+python3 scripts/sdk_release.py >"$dest/packages.json"
 if [[ ${FROM_REGISTRY:-0} != 1 ]]; then
-  for pkg in protocol react-native; do
+  while read -r pkg; do
     pnpm --dir "packages/$pkg" pack --pack-destination "$dest" >"$dest/$pkg.log"
-  done
+  done < <(node -p "Object.keys(require(process.argv[1])).join('\n')" "$dest/packages.json")
   python3 "$root/scripts/check-pack.py" "$dest"/*.tgz
 fi
 cd "$dest"
@@ -18,8 +18,6 @@ cat >package.json <<'JSON'
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
-    "@hyperlapse122/odd-realities-protocol": "file:hyperlapse122-odd-realities-protocol-VERSION.tgz",
-    "@hyperlapse122/odd-realities-react-native": "file:hyperlapse122-odd-realities-react-native-VERSION.tgz",
     "expo": "58.1.4",
     "expo-modules-core": "58.2.3",
     "react": "19.3.0",
@@ -30,12 +28,16 @@ cat >package.json <<'JSON'
   }
 }
 JSON
+node <<'JS'
+const fs = require('node:fs');
+const consumer = require('./package.json');
+for (const {name, version, archive} of Object.values(require('./packages.json'))) {
+  consumer.dependencies[name] = process.env.FROM_REGISTRY === '1' ? version : `file:${archive}`;
+}
+fs.writeFileSync('package.json', JSON.stringify(consumer, null, 2) + '\n');
+JS
 if [[ ${FROM_REGISTRY:-0} == 1 ]]; then
   cp "$root/.npmrc" .
-  node -e 'const p=require("./package.json"); for (const k in p.dependencies) if(k.startsWith("@hyperlapse122/")) p.dependencies[k]=process.argv[1]; console.log(JSON.stringify(p))' "$version" > registry.json
-  mv registry.json package.json
-else
-  node -e 'const fs=require("node:fs"); fs.writeFileSync("package.json",fs.readFileSync("package.json","utf8").replaceAll("VERSION.tgz",process.argv[1]+".tgz"))' "$version"
 fi
 cat >app.json <<'JSON'
 {"expo":{"name":"OddConsumer","slug":"odd-consumer","android":{"package":"org.example.oddconsumer"},"ios":{"bundleIdentifier":"org.example.oddconsumer"},"plugins":["react-native-ble-plx"]}}
@@ -49,9 +51,14 @@ sed -n '/^```ts$/,/^```$/{ /^```/d; p; }' "$root/README.md" >>index.ts
 cat "$root/scripts/consumer-native.ts" >>index.ts
 if [[ ${FROM_REGISTRY:-0} == 1 ]]; then
   XDG_CACHE_HOME="$dest/cache" pnpm install --store-dir "$dest/store"
-  for pkg in protocol react-native; do
-    grep -Fq "https://npm.pkg.github.com/download/@hyperlapse122/odd-realities-$pkg/$version/" pnpm-lock.yaml
-  done
+  node <<'JS'
+const assert = require('node:assert/strict');
+const lockfile = require('node:fs').readFileSync('pnpm-lock.yaml', 'utf8');
+for (const {name, version} of Object.values(require('./packages.json'))) {
+  const url = `https://npm.pkg.github.com/download/${name}/${version}/`;
+  assert.ok(lockfile.includes(url), `Missing registry download for ${name}@${version}`);
+}
+JS
 else
   pnpm install
 fi

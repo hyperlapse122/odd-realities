@@ -5,9 +5,11 @@ import datetime
 import json
 from pathlib import Path
 import sys
+from sdk_release import PACKAGES, package_records
 
 ROOT = Path(__file__).resolve().parent.parent
-COMPONENTS = {"official-app", "g2-firmware", "r1-firmware", "protocol-specification", "sdk"}
+SDK_COMPONENTS = {f"sdk-{package}" for package in PACKAGES}
+COMPONENTS = {"official-app", "g2-firmware", "r1-firmware", "protocol-specification"} | SDK_COMPONENTS
 STATUSES = {"unverified", "analysis", "emulator-partial", "hardware-partial", "hardware-verified"}
 
 
@@ -57,10 +59,10 @@ def validate(path: Path) -> list[str]:
                 errors.append(f"{label}: evidence must be an existing repository file")
     for component in COMPONENTS - {name for name, _ in seen}:
         errors.append(f"missing component: {component}")
-    for package in ("protocol", "react-native"):
-        manifest = json.loads((ROOT / "packages" / package / "package.json").read_text())
-        if ("sdk", manifest["version"]) not in seen:
-            errors.append(f"missing SDK version for {package}")
+    for package, record in package_records().items():
+        version = record["version"]
+        if (f"sdk-{package}", version) not in seen:
+            errors.append(f"missing SDK version {version} for {package}")
     for metadata in (ROOT / "knowledge/specs/firmware").glob("*.metadata.json"):
         component = metadata.name.split("-")[0] + "-firmware"
         version = json.loads(metadata.read_text())["version"]

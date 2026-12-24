@@ -1,5 +1,7 @@
 ## What changed and why
 
+Include a changeset for any releasable SDK change.
+
 ## Verification
 List commands and results. Separate device observations from simulator results.
 

@@ -15,6 +15,7 @@
     "EvenDiscovery.podspec",
     "expo-module.config.json",
     "even-*.md",
+    "CHANGELOG.md",
     "NOTICE.md",
     "LICENSE",
     "LICENSE-DOCS"
@@ -62,7 +63,6 @@
     "directory": "packages/react-native"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com",
-    "tag": "next"
+    "registry": "https://npm.pkg.github.com"
   }
 }

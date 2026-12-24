@@ -17,7 +17,9 @@ and Node 26. For GitHub Packages, use a personal access token (classic)
 with read:packages and read access to both packages. Enter your GitHub
 username and use the token as the password. Keep credentials out of Git.
 Check the [releases](https://github.com/hyperlapse122/odd-realities/releases)
-for availability before installing.
+for availability before installing. The SDK packages have independent versions.
+The command below installs the 0.0.1 preview. When choosing a newer React
+Native package, install the protocol version listed in its peer dependencies.
 
 ```sh
 npm login --scope=@hyperlapse122 --auth-type=legacy --registry=https://npm.pkg.github.com
@@ -120,7 +122,8 @@ version support and verification limits.
 - [Protocol API](packages/protocol/README.md) and [wire specifications](knowledge/docs/protocols/README.md)
 - [Architecture](packages/README.md) and [integration example](apps/example/README.md)
 - [Emulator setup and firmware prerequisites](apps/emulator/README.md)
-- [Development and testing](CONTRIBUTING.md), [maintenance](docs/maintenance.md) and [changes](CHANGELOG.md)
+- [Development and testing](CONTRIBUTING.md) and [maintenance](docs/maintenance.md)
+- [Protocol changelog](packages/protocol/CHANGELOG.md) and [React Native changelog](packages/react-native/CHANGELOG.md)
 - [Security](SECURITY.md), [third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## Development without devices
