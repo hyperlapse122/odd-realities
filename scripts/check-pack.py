@@ -5,9 +5,10 @@ import runpy
 import sys
 import tarfile
 from pathlib import Path
+from sdk_release import package_records
 
 inspect = runpy.run_path(str(Path(__file__).with_name('public-check.py')))['inspect']
-common = r'package/(?:package\.json|LICENSE(?:-DOCS)?|README\.md|NOTICE\.md|dist/[\w/-]+\.(?:js|d\.ts))'
+common = r'package/(?:package\.json|LICENSE(?:-DOCS)?|README\.md|CHANGELOG\.md|NOTICE\.md|dist/[\w/-]+\.(?:js|d\.ts))'
 native = r'package/(?:even-(?:discovery|bond)\.md|expo-module\.config\.json|EvenDiscovery\.podspec|ios/EvenDiscoveryModule\.swift|android/(?:build\.gradle|src/main/(?:AndroidManifest\.xml|java/expo/modules/(?:evenbond/EvenBond|evendiscovery/EvenDiscovery)Module\.kt)))'
 
 
@@ -15,8 +16,11 @@ def check(path):
     with tarfile.open(path) as tar:
         manifest = json.load(tar.extractfile('package/package.json'))
         names = set(tar.getnames())
-        sdk = manifest['name'] == '@hyperlapse122/odd-realities-react-native'
-        if not sdk and manifest['name'] != '@hyperlapse122/odd-realities-protocol':
+        records = package_records()
+        protocol = records['protocol']
+        sdk = manifest['name'] == records['react-native']['name']
+        expected = records['react-native'] if sdk else protocol
+        if manifest['name'] != expected['name']:
             raise ValueError('unexpected package')
         if 'workspace:' in str(manifest) or 'catalog:' in str(manifest):
             raise ValueError('unresolved workspace metadata')
@@ -31,9 +35,14 @@ def check(path):
             raise ValueError('unexpected package visibility or license')
         if manifest.get('publishConfig', {}).get('registry') != 'https://npm.pkg.github.com':
             raise ValueError('invalid registry')
-        if sdk and manifest['peerDependencies']['@hyperlapse122/odd-realities-protocol'] != manifest['version']:
+        if 'tag' in manifest['publishConfig']:
+            raise ValueError('dist-tag must come from the Changesets release state')
+        if manifest['version'] != expected['version'] or Path(path).name != expected['archive']:
+            raise ValueError('archive does not match its SDK package manifest')
+        if sdk and manifest['peerDependencies'][protocol['name']] != protocol['version']:
             raise ValueError('protocol version mismatch')
-        required = {'package/LICENSE', 'package/LICENSE-DOCS', 'package/README.md', 'package/NOTICE.md'}
+        required = {'package/LICENSE', 'package/LICENSE-DOCS', 'package/README.md',
+                    'package/CHANGELOG.md', 'package/NOTICE.md'}
         if sdk:
             required.update(['package/EvenDiscovery.podspec', 'package/expo-module.config.json',
                              'package/ios/EvenDiscoveryModule.swift', 'package/android/build.gradle'])

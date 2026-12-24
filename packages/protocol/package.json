@@ -34,11 +34,11 @@
     "dist",
     "NOTICE.md",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE",
     "LICENSE-DOCS"
   ],
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com",
-    "tag": "next"
+    "registry": "https://npm.pkg.github.com"
   }
 }

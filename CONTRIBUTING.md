@@ -50,12 +50,43 @@ then set `FROM_REGISTRY=1` when running the consumer script. It creates a
 new project and a separate package store. Never commit tokens or local registry
 configuration with credentials.
 
-For a release, update both package versions, the protocol peer requirement,
-the compatibility record, README and changelog together. Run CI on main.
-Create a signed v-prefixed tag at the tested tip, push that tag and dispatch
-Release SDK on that tag. Protect the release environment and tag creation.
-Check each package's repository link and visibility, verify SHA256SUMS and run
-both native consumer builds from the registry before announcing availability.
+## SDK changesets
+
+For a releasable SDK change, run `pnpm changeset` and commit the new file
+under `.changeset/` with your change. Select the affected packages and choose
+a bump for each. Before 1.0, use a minor bump for breaking changes and a
+patch bump for compatible fixes. Write the summary for package consumers.
+Changesets adds the matching protocol peer pin and a React Native release
+when a protocol bump moves outside that pin. App, emulator, and repository
+tooling changes need a changeset when they change a published SDK package.
+
+## Prepare and publish an SDK release
+
+1. Open a release PR from main. Run `pnpm changeset status` to review the
+   pending releases. To start a preview series, run `pnpm changeset pre enter next`.
+   For the stable release after a preview series, run `pnpm changeset pre exit`.
+2. Run `pnpm changeset version` and review the versions, protocol peer pin,
+   and package changelogs. Commit the generated updates, including any change
+   to `.changeset/pre.json`. Run `pnpm install` to refresh the lockfile if needed.
+   Add a compatibility inventory record for each new package version.
+3. Run `pnpm build`, `pnpm test:scripts`, and `bash scripts/consumer.sh` to verify
+   package archives and exact peer installation locally. Merge the release PR
+   and wait for SDK CI on main to pass.
+4. Create and push one signed `v`-prefixed batch tag at the tested main tip.
+   Use a unique tag such as `v2026.12.24-1`. The tag identifies the release
+   batch. Package versions come from their manifests.
+   Run `gh api --paginate repos/{owner}/{repo}/releases --jq '.[] | select(.draft == false) | .tag_name' > /tmp/sdk-tags`
+   and `python3 scripts/sdk_release.py --tag <tag> --published /tmp/sdk-tags` to inspect the batch before
+   dispatching **Release SDK** on that tag.
+5. Check the GitHub release and verify `SHA256SUMS`. Run both native consumer
+   builds with `FROM_REGISTRY=1` before announcing availability.
+
+The workflow compares package versions with the nearest previous published release tag
+on main and publishes the changed packages in dependency order. During a
+preview series, the Changesets tag controls the npm dist-tag and the GitHub
+release is marked as a prerelease. After `pre exit` and `version`, the workflow
+uses `latest` and creates a stable GitHub release. Protect the release
+environment and release tag creation.
 
 ## Pull request titles
 

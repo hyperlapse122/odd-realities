@@ -50,14 +50,28 @@ data without resolving its rights.
 
 ## Release checklist
 
-Use SemVer. Before 1.0, increment the minor version for breaking changes and
-the patch version for compatible fixes. Keep both package versions and the
-protocol peer pin aligned. Update the archive names in the consumer test,
-matrix, root installation example and changelog together. Use pnpm pack
-to resolve workspace and catalog versions in the package manifests.
+Follow the [SDK release procedure](../CONTRIBUTING.md#prepare-and-publish-an-sdk-release).
+The compatibility inventory tracks the SDK packages independently under
+`sdk-protocol` and `sdk-react-native`. Add records for the versions in each
+batch and preserve the prior records.
 
 Run every [development check](../CONTRIBUTING.md) on a clean checkout.
 Inspect both archives and their notices. Record checksums, native builds,
 device models, firmware versions and limitations. Confirm package scope ownership,
 reporting channel, third-party terms and the approved license. Keep publishing
-disabled until explicit authorization. Release the protocol before the native SDK.
+disabled until explicit authorization.
+
+## SDK migration history
+
+The [0.0.1 release](https://github.com/hyperlapse122/odd-realities/releases/tag/v0.0.1)
+built the legacy Android codec from source and separated external research
+inputs from normal builds. It introduced the compatibility inventory and
+publication checks, a built-in emulator schema and an optional local schema.
+
+Since 0.0.1, the embedded schema has gained role selection, clock sync and
+EvenHub startup text. The Example separates hardware and Renode health history,
+leaves unclassified legacy files untouched and excludes daily headers from
+point data. See the [health migration guide](../knowledge/docs/analysis/release-251.md#health-migration-and-schema-coverage).
+Example R1 DFU remains limited to Renode pending signer and hardware verification.
+The test harness now checks local driver responses and isolates the package
+store for registry installs.

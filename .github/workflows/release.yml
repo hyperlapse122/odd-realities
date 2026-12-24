@@ -28,23 +28,29 @@ jobs:
       - uses: pnpm/action-setup@v4
         with:
           version: 12.29.0
-      - name: Require tested main commit and matching versions
+      - name: Require tested main commit and select release packages
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test "$GITHUB_SHA" = "$(git rev-parse origin/main)"
-          test "$GITHUB_REF_NAME" = "v$(node -p "require('./packages/protocol/package.json').version")"
-          node -e "const p=require('./packages/protocol/package.json'), n=require('./packages/react-native/package.json'); if (p.version!==n.version || n.peerDependencies[p.name]!==p.version) process.exit(1)"
           gh run list --workflow sdk.yml --commit "$GITHUB_SHA" --branch main --event push --status success --json databaseId | jq -e 'length > 0'
           python3 scripts/public-check.py --history
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == false) | .tag_name' > "$RUNNER_TEMP/published"
+          python3 scripts/sdk_release.py --tag "$GITHUB_REF_NAME" --published "$RUNNER_TEMP/published" | tee "$RUNNER_TEMP/sdk-release.json"
       - run: pnpm install --frozen-lockfile
       - name: Build and inspect archives
         run: |
+          set -euo pipefail
           mkdir artifacts
-          for pkg in protocol react-native; do
+          plan="$RUNNER_TEMP/sdk-release.json"
+          if ! jq -e '.packages.protocol' "$plan" >/dev/null; then
+            pnpm --dir packages/protocol build
+          fi
+          while IFS=$'\t' read -r pkg archive; do
             pnpm --dir "packages/$pkg" pack --pack-destination "$PWD/artifacts"
-          done
+            test -f "artifacts/$archive"
+          done < <(jq -r '.packages | to_entries[] | [.key, .value.archive] | @tsv' "$plan")
           cd artifacts
           python3 ../scripts/check-pack.py ./*.tgz
           sha256sum ./*.tgz >SHA256SUMS
@@ -57,18 +63,31 @@ jobs:
           cp artifacts/*.tgz "$temp/"
           cd "$temp"
           registry=https://npm.pkg.github.com
-          for pkg in protocol react-native; do
-            file="hyperlapse122-odd-realities-$pkg-${GITHUB_REF_NAME#v}.tgz"
-            spec="@hyperlapse122/odd-realities-$pkg@${GITHUB_REF_NAME#v}"
+          plan="$RUNNER_TEMP/sdk-release.json"
+          dist_tag=$(jq -r '.distTag' "$plan")
+          while IFS=$'\t' read -r name version file; do
+            spec="$name@$version"
             expected="sha512-$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)"
-            if ! npm view "$spec" dist.integrity --registry="$registry" >integrity 2>error; then
+            if ! npm view "$spec" dist.integrity --prefer-online --registry="$registry" >integrity 2>error; then
               grep -q E404 error || { cat error; exit 1; }
-              npm publish "./$file" --ignore-scripts --tag next --registry="$registry"
+              npm publish "./$file" --ignore-scripts --tag "$dist_tag" --registry="$registry"
               npm view "$spec" dist.integrity --prefer-online --registry="$registry" >integrity
             fi
             test "$(cat integrity)" = "$expected"
-          done
-      - name: Create preview release
+            npm view "$name@$dist_tag" version --prefer-online --registry="$registry" --json | jq -e --arg v "$version" '. == $v'
+          done < <(jq -r '.packages[] | [.name, .version, .archive] | @tsv' "$plan")
+      - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" artifacts/*.tgz artifacts/SHA256SUMS --verify-tag --prerelease --generate-notes
+        run: |
+          set -euo pipefail
+          plan="$RUNNER_TEMP/sdk-release.json"
+          prerelease=$(jq -r '.prerelease' "$plan")
+          if existing=$(gh release view "$GITHUB_REF_NAME" --json isDraft,isPrerelease); then
+            jq -e --argjson prerelease "$prerelease" \
+              '.isDraft == false and .isPrerelease == $prerelease' <<<"$existing"
+          else
+            gh release create "$GITHUB_REF_NAME" artifacts/*.tgz artifacts/SHA256SUMS \
+              --verify-tag --prerelease="$prerelease" --generate-notes \
+              --notes-start-tag "$(jq -r '.previousTag' "$plan")"
+          fi

@@ -52,9 +52,16 @@
       "notes": "The specification has no independent release version yet."
     },
     {
-      "component": "sdk",
+      "component": "sdk-protocol",
       "version": "0.0.1",
       "evidence": "packages/protocol/package.json",
+      "status": "unverified",
+      "notes": "GitHub Packages preview. Physical device compatibility remains unverified."
+    },
+    {
+      "component": "sdk-react-native",
+      "version": "0.0.1",
+      "evidence": "packages/react-native/package.json",
       "status": "unverified",
       "notes": "GitHub Packages preview. Android and iOS simulator builds passed. Physical BLE compatibility remains unverified."
     }
