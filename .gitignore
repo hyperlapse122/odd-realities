@@ -1,0 +1,50 @@
+# Build / tool artifacts
+.gradle/
+.kotlin/
+build/
+**/build/
+*.iml
+.idea/
+local.properties
+__pycache__/
+*.pyc
+*.asc
+*.log.tmp
+
+# Local analysis artifacts (not committed)
+xapk/
+apk/
+jadx_out/
+blutter_out/
+knowledge/tools/venv/
+knowledge/tools/blutter/
+knowledge/tools/jadx/
+*.xapk
+*.apk
+
+# Third-party firmware stays in the external cache (never commit or bundle it)
+examples/android/app/src/main/assets/firmware/
+
+# Node.js
+node_modules/
+
+# Emulator local runtime state (never store firmware here)
+apps/emulator/.renode/
+apps/emulator/firmware/
+apps/emulator/run/
+apps/emulator/cache/
+/target/
+/apps/emulator/dist/
+/apps/emulator/native/
+/packages/react-native/dist/
+
+# Local tooling and research
+/.audit/
+/.agents/
+/.intent/
+/.claude/
+/.codex/
+agents.lock
+wire.json
+proto_schema_raw.json
+proto_enums.json

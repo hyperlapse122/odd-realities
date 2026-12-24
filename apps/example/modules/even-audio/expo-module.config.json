@@ -1,0 +1,10 @@
+{
+  "platforms": ["ios", "android"],
+  "apple": {
+    "modules": ["EvenAudioModule"],
+    "podspecPath": "EvenAudio.podspec"
+  },
+  "android": {
+    "modules": ["expo.modules.evenaudio.EvenAudioModule"]
+  }
+}

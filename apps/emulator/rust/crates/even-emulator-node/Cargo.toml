@@ -1,0 +1,19 @@
+[package]
+name = "even-emulator-node"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Node.js (N-API) bindings for the Even G2/R1 emulator"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+even-emulator-core = { path = "../even-emulator-core" }
+even-emulator-bridge = { path = "../even-emulator-bridge" }
+napi.workspace = true
+napi-derive.workspace = true
+serde_json.workspace = true
+
+[build-dependencies]
+napi-build.workspace = true

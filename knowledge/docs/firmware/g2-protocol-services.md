@@ -1,0 +1,110 @@
+# G2 transport, DevCfg/G2Setting, and service handlers
+
+This document covers AA framing and reassembly in the G2 2.5.0.14 main firmware, the 22 DevCfg `0x80` commands, G2Setting `0x09`, the app service dispatch table, and the firmware status and dependencies of EvenHub/EFS/notification/Dashboard/other services. See [README.md](README.md) for image and address conventions, [g2-runtime.md](g2-runtime.md) for platform and RTOS, and [g2-ota-security.md](g2-ota-security.md) for OTA/ESDK.
+
+- Addresses are `s200_main_app.bin` VAs (`main.elf offset -0x54 +0x438000`). Evidence levels: **[Confirmed]**, **[App evidence]**, **[Proposal]**, **[Unconfirmed]**.
+
+## 1. BLE GATT and AA transport
+
+- G2 R command channel: service `00002760-08c2-11e1-9073-0e8ac72e5450`, write `…5401` (write without response), notify `…5402` (CCCD 0x0100), requested MTU 247 (23 on failure). Left lens microphone/render: service `…6450`, notify `…6402` raw LC3. G2 uses app-level DevCfg AUTH instead of Android OS bonding. **[App evidence/Confirmed]**
+- AA frame (8B header + payload, with CRC16 LE at the end): `[0]=0xAA`, `[1]=(dest<<4)|src` (phone→glass `0x21`, glass→phone `0x12`), `[2]=syncId`, `[3]=packetLen` (the last packet adds 2B CRC), `[4]=packetTotalNum`, `[5]=packetSerialNum` (1-based), `[6]=serviceId`, `[7]=flags` (bit0 notify, bits1..4 resultCode, bit5 syncBoth/path, bits6..7 version), `[8..]=payload fragment`. **[Confirmed]**
+- Parser `FUN_004E1AC0`: magic≠0xAA → result 10; CRC mismatch → error path result 1; single (`total==1`) removes the 2B CRC, then verifies and dispatches. Multi uses the `FUN_004E13C6` context with 4 slots × `0x38`B (source/dest nibble, syncId, serviceId, total), fragment bitmap `FUN_004E1590/0x15C8`, ignores duplicate fragments, accepts out-of-order fragments, and uses a 1500ms (`0x5DC`) retry/notification timer `FUN_004E15F8`. Sender `FUN_004E1FF4` rejects payload >`0x1000` and sends an 8B header + fragments + final CRC. **[Confirmed]**
+- CRC16 `FUN_004D2EE8` table `DAT_004D2F1C`, init `0xFFFF`, CCITT-FALSE (xorout 0): `"123456789"`→`0x29B1`. Example payload `08 0c 10 4f 72 00`→`0xCC79`, wire `79 CC`. **[Confirmed]**
+- Flags `FUN_004E19C6`: `(old & 0xE1) | ((result&0xF)<<1)`; bit5 selects the primary/peer-forward callback (`DAT_004E2404+4/+8`) in `FUN_004E1AC0`. Error codes: 1 CRC, 2 PKT_LOST, 3 TIMEOUT, 4 NO_RESOURCES, 5 PB_ERROR, 6 NULL, 7 FAIL, 8 NOT_SUPPORT, 10 HEAD_ID, 11 INVALID_LENGTH, 12 INVALID_SDID, 13 DUPLICATE_PACKET, 90 RING_CONNECT_TIMEOUT. **[Confirmed]**
+- App-side fragmentation: `maxPayload=MTU-15` (232@247), `threshold=MTU-17` (230), 231B→`[2,229]`, MTU23→maxPayload 8/threshold 6. **[App evidence]**
+- Transport router `FUN_004941AC`: SID `0x80`→DevCfg `FUN_00509FCC`, `0xC0..0xC3`→OTA `FUN_0044AB3E`, `0xC4..0xC7`→EFS `FUN_0045AFD4`, internal events `0x200/0x400/0x800/0x1000`; unknown SIDs are only freed. Registration `FUN_004E12E0` installs the channel callback table `0x20075768` (SID0 +4 send/forward `0x46AE8D`, +8 RX queue `0x494489`, +10 raw send `0x4E710F`). CRC-valid single/multi frames with bit5=0 go through RX callback `FUN_00494488`→queue→`FUN_004941AC`. **[Confirmed]**
+
+## 2. DevCfg `0x80` (22 commands)
+
+`DevCfgDataPackage` fields: `1 commandId`, `2 magicRandom`, `3 authMgr(AuthMgr)`, `4 roleChange(PipeRoleChange)`, `5 ringInfo(RingInfo)`, `6 connParam`, `7 disconnectInfo`, `8 unpairInfo`, `9 commandException`, `10 setDeviceInfo`, `11 getDeviceInfo`, `12 restoreFactory`, `13 baseHeartBeat`, `14 quickRestart`, `128 timeSync`, `129 AudControl`, `130 heartbeatCfg`, `132 heartbeatReport`; 15..127 and 131 have no schema fields. Dispatcher `FUN_00509FCC` (`pb_service_dev_config.c`, record `APP_PbRxDevCfgFrameDataProcess`@`0x7C4A94`): decode failure → `0x2B` with no response; unknown → `FUN_0050AB10(1,0x80,magic,cmd,8)` builds cmd10 `{commandId,result=8 NOT_SUPPORT}`; TX struct `DAT_0050A8E4` (0xD0 B), encode buffer `DAT_0050A904` (0x100 B). **[Confirmed]**
+
+| cmd | Name | Confirmed firmware behavior |
+|---:|---|---|
+| 0–3 | NONE/CONNECT/SERVICE/COMMAND_PRO | No handler → cmd10 result 8 |
+| 4 | AUTHENTICATION | RX `0x4E409C`, TX `0x4E4236`; reads `secAuth@+0, phoneType@+1`, calls `FUN_004D962C(phoneType)`, auth flag, timers 100/200/2000ms/500ms; immediately responds cmd4 field3 result 0; `0x4E43FA` sends a secAuth=true notification with fresh magic after ~200ms. |
+| 5 | PIPE_ROLE_CHANGE | RX `0x4E4678`, TX `0x4E4754`; `asCmdRole`→`FUN_0047BAAC(role)`, replies cmd5 field4 result 0. |
+| 6 | RING_CONNECT_INFO | RX `0x4E4BEC`→`0x4E4A6C`, TX `0x4E4C70`; parses RingInfo `{connectRing, ringMac(len@2,data@4), ringName, connRet}`, ring connect policy `0x4BA612/0x4E4908/0x4C142C/0x4C1598`, success log when already connected, non-owner ignores connect and then responds; reply cmd6 field5 result 0. |
+| 7 | BLE_CONNECT_PARAM | RX `0x4E51B2`, TX `0x4E52C0`; inspects payload+4 byte and requests BLE param/speed through `FUN_00473B8E(5,0)`/`FUN_00473B1C(5,DAT_004E5C98)`; field meanings **[Unconfirmed]**. |
+| 8 | DISCONNECT_INFO | RX `0x4E54CC`, TX `0x4E5638`; if `dev=2`, copies 6B ringMac and cleans up; `dev=1` logs glasses disconnect, `FUN_004C17E0`, timer index `0x102` 0ms; reply cmd8 field7 result0. |
+| 9 | UNPAIR_INFO | RX `0x4E5820`, TX `0x4E5AF8`; `dev=0/2` requires ringMac (invalid length also cleans up), `0x4C36E8(ringMac)`, `dev=2` global cleanup `0x47B72A(1)`/`0x4BA99A`; reply cmd9 field8 result0. |
+| 10 | COMMAND_EXCEPTION | RX `0x50A934`; log only, no response or state change. |
+| 11 | SET_DEVICE_INFO | No handler/response (log only). |
+| 12 | GET_DEVICE_INFO | No handler/response (not implemented in 2.5.0.14). |
+| 13 | RESTORE_TO_FACTORY_SETTINGS | RX `0x4FDF14`, TX `0x4FE088`; after stopping subsystems, `0x46ADA6(0,0,0,0)`, `0x442AA2(500)`, `0x510BEA`, `0x4C92BC`, `0x481B30`, `0x4DF282`, `0x4848C0`, `0x44E472`; reply cmd13 field12 result0. |
+| 14 | BASE_CONNECT_HEART_BEAT | RX `0x4FE4C8`, TX `0x4FE576`; `FUN_004D9924(1)` link activity, `DAT_0050AB0C` 30,000ms timer stop/restart; reply cmd14 field13 result0 (notify path, app sets syncBoth=false). |
+| 15 | QUICK_RESTART | RX `0x4FE24C`, TX `0x4FE304`; `FUN_0044E472()` requests reset; reply cmd15 field14 result0, then reset. |
+| 128 | TIME_SYNC | RX `0x4FE72E`, TX `0x4FE840`; stores timestamp/timezone (`DAT_004FED20`), `FUN_0044BD32(timestamp,(int8)timezone)`, timer stop, `FUN_0044BDE6(0)`, `FUN_004D9924(1)`; reply cmd128 field128 result0, then `FUN_005837E4(timestamp,tz)`. timezone is a signed byte in UTC offset/15-minute units. |
+| 129 | AUD_CONTROL | RX `0x4FEA68`, TX `0x4FEB34`; logs `PB_RxAudControl not support now`, then replies cmd129 result0 (stub). |
+| 130 | HEARTBEAT_CFG_SET | `FUN_004E1114`→`FUN_00568860`: session gate `FUN_0047BBA4()==0`, queues message `0x40005` (magic, enable, interval u16@+2); on failure cmd10 result 4; heartbeat service `HB_RespondCfg` `FUN_004E0C48`, logs `[pb.hb]cfg resp ...`. |
+| 131 | HEARTBEAT_CFG_GET | `FUN_004E116A`→`FUN_00568860`: message `0x10006`; response cmdId 130/131 is **[Unconfirmed]**. |
+| 132 | HEARTBEAT_REPORT | glass→phone notification only: TX `0x4E0D06`, cmd `0x84`, magic=`FUN_004427DC()&0xFF`, field132 `{utc=0x44BD1E, rightSoc/leftSoc ≤0xFF}`, `HB_EncodeAndSend` `FUN_004E0B0E(1)`, logs `[pb.hb]REPORT utc=... right_soc=... left_soc=... peer_online=... gen=...`. |
+| 255 | COMMAND_ERROR | No handler → cmd10 result8. |
+
+Heartbeat module: `PB_HeartbeatInit`, `HB_RespondCfg`, `HB_ReportSend`, `PB_HeartbeatOnCfgSet/OnTick/PostPhoneLinkClosed`; `[pb.hb]osTimerNew`, SET interval bound log `SET rejected: interval %u out of [%u,%u]` (bounds Unconfirmed), `heartbeat started: interval=%us gen=%u`, stop reasons `app set disable`/`phone link closed`/`HB_Stop`, stale-generation tick drop/disabled drop, and report send failure logs. **[Confirmed]**
+
+## 3. G2Setting `0x09`
+
+- Schema `G2SettingPackage`: `1 commandId (0 NONE,1 DeviceReceiveInfo,2 DeviceReceiveRequest,4 DeviceRespondToAPP)`, `2 magicRandom`, `3 DeviceReceiveInfoFromAPP`, `4 DeviceReceiveRequestFromAPP/Report`, `5 DeviceSendInfoToAPP`, `6 Device_Respond_To_App{packageId,receiveFlag}`, `7 App_Respond_To_Device`; report fields 1..19. **[App evidence/Confirmed]**
+- `FUN_004B5F34`: decode (0x68 B struct), duplicate magic `FUN_004B5ED4` (`*DAT_004B691C`, logs `Duplicate message detected`/`Ignore duplicate message`), `decode successful: command_id = %d, which_command_data = %d`, globals `DAT_004B695C`/`DAT_004B6960`. **[Confirmed]**
+- `FUN_004B6110`: cmd4 field6 `{packageId=magic, receiveFlag}` ack builder (on set success, receiveFlag 0). `FUN_004B623C`+`FUN_004B6526`: cmd2 field4 report builder; fills the report from `service_settings` (`FUN_00470BD4`) with brightness/autoBrightness/y-x coordinates, left/right software version (11B copy/fallback `0x471134`), head-up switch/angle/calibration, wear detection, running status, battery, charging, silent mode, calibration values, head-up recalibration success, and unread message count. **[Confirmed]**
+- `FUN_004B6968`: after the `FUN_0046614C()==1` role/master check, sends service 9 notification `FUN_00482FE0(1,9,…)`, increments magic, logs `[pb_service_setting][Notify] command_id = %d, magic_random = %d`, `BLE sent successfully, size = %d`; non-master logs `not master role, not send` and drops. `FUN_004B6C94` sends the recalibration status notification. **[Confirmed]**
+- The top-level G2Setting RX→each `DeviceReceiveInfoFromAPP` subfield (brightness/headUp/universe/dominantHand/shortcut, etc.) write mapping to `service_settings` is **[Unconfirmed]** because it goes through runtime registration; the duplicate-magic/report/ack builders are confirmed. **[Confirmed/Unconfirmed]**
+- ALS/brightness: `Convert brightness level %d to lum %d`, `sensor_als` polling/learn, `driver.a6n-g` level→panel fine/coarse register logs. Because DevCfg GET_DEVICE_INFO is not implemented, the app uses the ALS/brightness fields of the G2Setting report/notification. KV/NV keys: `kvUniversalSetting`, `kvTemperatureUnit`, `kvTimeFormat`, `kvOnboardingConfig`, `kvSystemLanguage`, `kv.module_cfg`, `kv.als_scale`, `kv.ring`, NVDB sysDt/MAC/productMode/buzzer/sensor-cal; FlashDB on littlefs, `boot_count: %d`, `[kvdb]fdbMagic:0x%x,not equal:0x%x, need reset flashdb`. **[Confirmed]**
+
+## 4. App service dispatch and per-SID handlers
+
+- **Module table** `0x6B43DC..0x6B472C` (53 records ×16B `{u32 id, f1_rx_handler|1, f2_display_handler|1|0, ctx_ptr}`); `FUN_00443A9E` copies it into RAM (`PTR_DAT_00444344/48`, count `*DAT_00444310`, max `0x80`, log `ui_modules_count = %d`); `FUN_00443A1C(id,payload,len,msgTag)` looks up the id and calls `f1(msgTag,payload,len,ctx)`; `FUN_004662B4` is a wrapper including payload free; `FUN_00443832(id,event,...)` calls display thread lifecycle `f2`. **[Confirmed]**
+- Table IDs include internal UI/app IDs (`0x101..0x119`, `0xFFE`, `0xFF`, `0x90`, `0x21`, `0x22`) in addition to external SIDs. External SIDs absent from the table: `0x0A` Transcribe (no service/log path found), `0xC4..C6` (EFS path), `0x80` (intercepted earlier by DevCfg), `0xC0..C3` (OTA path). Unresolved rows: `0x21` (`0x4FBFF6`), `0x22` (`0x510EDA`), `0x90` (`0x618870`), `0x80` row (`0x618504`), `0xFF` (`0x588D1C`), internal `0x101..` rows. **[Confirmed/Unconfirmed]**
+- master/slave role gate: Translate `0x615F6C`, Conversate `0x5D6390`, G2Setting `0x4B6968`, ANCS discovery `0x4E9A48`, DashboardExt reconcile, EvenHub display startup (SLAVE sends an abnormal exit event to master). **[Confirmed]**
+
+| SID | Service | RX entry(f1) / path |
+|---:|---|---|
+| `0x01` | Dashboard | `0x4B8D48` (f2 `0x4B97D4`)→`0x4B701C`; dashboard_data_process logs/stock UI `0x539A20..0x53D208`, layout file `0x5A6266/0x5A6300` |
+| `0x03` | Menu | `0x45F544` (f2 `0x464EB8`)→`0x45E120`; KV `0x4A78C0` |
+| `0x04` | Notification | `0x51C20C` (f2 `0x51C4D0`); msgTag0→`0x50E9F6`; cmd1→`0x50EBFE/0x50ED16`, cmd3→`0x50F270/0x50F35C`, cmd4→`0x50F4F0/0x50F598`, default `0x50EEAC` |
+| `0x05` | Translate | `0x615420` (f2 `0x61558C`)→`0x614D36/0x604EE0`; encoders `0x6050BE..0x605444`; UI `0x615EAC..0x61623A`; FSM `0x6174FE` |
+| `0x06` | Teleprompt | `0x5E522A` (f2 `0x5E53B8`)→`0x5E4B6E/0x5E402C`; FSM/file/cache `0x5E2E08/0x5E63D0/0x5E6544/0x5E6C04`; UI `0x5DFD36..0x5E04D8` |
+| `0x07` | Even AI | `0x4AFAE8` (f2 `0x5EE558`)→`0x4AE028/0x53394E/0x4F932A/0x4AE06C/0x4AF87C`; agent `0x4B0560..0x4B2364`; history `0x51D136..0x5240EC`; foreground/background `0x52DD84/0x534ECA` |
+| `0x08` | Navigation | `0x5C02D2` (f2 `0x5C07A2`)→`0x5C1F34` |
+| `0x09` | G2Setting | `0x46D038` (f2 `0x46E950`)→`0x4B5F34`/`0x4B6110`/`0x4B623C`/`0x4B6526`/`0x4B6968`/`0x4B6C94` |
+| `0x0A` | Transcribe | **Absent from dispatch table** (no pb_service_transcribe path) **[Unconfirmed]** |
+| `0x0B` | Conversate | `0x5D4F2E` (f2 `0x5D52B6`)→`0x5D775C`; encoders `0x5D793A..0x5D7F6A`; data/prep `0x5D844E..0x5D8948`; UI `0x5D5C84..0x5DF2D8`; tag/timers `0x5DB0F8/0x5DA60C` |
+| `0x0C` | Quicklist | `0x553940` (f2 0)→`0x5A7550/0x5A7740` item/mult + `0x545BE0`; logs `0x5A78B4/0x5A7B38`; data_mgr `0x5C6CF8/0x5C6E44/0x5C7204`; page UI `0x545778..0x54ACF8` |
+| `0x0D` | SyncInfo | `0x47EEAA` (f2 0)→`0x47EC90/0x47ED4C`; commands 0/1 |
+| `0x0E` | Health | `0x553AFC` (f2 0)→`0x5539E0/0x5AAA16/0x553AAA`; data_mgr `0x554720` single, `0x55492E` batch, highlight `0x55467A/0x554C84/0x554ED0`; page `0x553A3A` |
+| `0x0F` | Logger | `0x45B754` (f2 0)→generic decode `0x4A5A58`; logger.setting `0x45B2C0`, `/log` scan/export, EFS logger export |
+| `0x10` | Onboarding | `0x46EF70` (f2 `0x46FA98`)→data_mgr `0x494C2A/0x494EF4/0x494FB8/0x4950A4`; UI `0x4CBA20..0x4CE5D8`, `0x561908..0x566174`; KV `kv.onboarding_config` |
+| `0x11` | Tracepoint | `0x614AA0` (f2 0)→`0x6136B4`; `tp.setting` `0x613788..0x614064`; files `/log/tp/tp_%u.bin`, `/log/tp/state.bin`; EFS tracepoint type3 |
+| `0x12` | Note | `0x60396A` (f2 0)→`0x54C9F4/0x54CCEC/0x54B2EC/0x60390E/0x5AA0E0/0x60086C`; role master sync |
+| `0x13` | AudioReport | `0x5D2EE4` (f2 `0x5D2F7A`)→`0x5D2B64/0x5D3A82`; sync event `0x5D2C32` |
+| `0x1F` | DashboardExt | `0x557A04` (f2 0)→`0x55584A/0x557ACC/0x55586E`; STEP1 `0x555BBE`; decode `0x556094`; commit `0x556136`; translate `0x556366`; load `0x558274`; peer-state `0x556CFC` |
+| `0x20` | ModuleConfig | `0x47E45E` (f2 0)→generic decode `0x4A5A58/0x4A66DC`; general_configure `0x47DFC6/0x47E1CE/0x47E2F8/0x47E3AC`; KV `0x4A76B0/0x4A77DA/0x4A78C0` |
+| `0x30` | Terminal | `0x6093F6` (f2 `0x609588`)→pb handlers `0x6040CC..0x604CC0` |
+| `0x81` | GlassesCase | `0x4D09A4` (f2 0)→`0x567F28`; encoder `0x56818C`; cmd1 CASE_INFO, box.detect event |
+| `0x91` | Ring relay | `0x603F98` (f2 0)→`0x603AE4`; decode `0x603CD6`, encode `0x603DEE`; cmd1 EVENT/2 RAW_DATA |
+| `0xE0` | EvenHub | `0x51B800` (f2 `0x51BB38`); msgTag0→`0x513608`; parser/data `0x512428..0x514FF4`; page create `0x4AAE6C`; reflash/event `0x4ABE94`; list event `0x4AB8A0`; bind `0x4A9AAC`; build/rebuild `0x4A8F1A/0x4A92AE`; loading `0x4A810A`; menu `0x519FB6/0x51A760/0x51A9E0`; main/fade `0x51B01A` |
+| `0xC4` | EFS receive | `FUN_004941AC`→`FUN_0045AFD4`→`FUN_00459040`; 2B response `FUN_00458B56`; custom CRC-32C `FUN_0048A310` |
+| `0xC5` | EFS result/write | →`FUN_00459EAC`; write/verify, CRC/size checks, log/file append |
+| `0xC6/C7` | EFS export/cancel | →`FUN_0045A524`/`FUN_0045B0D2`; 0x1000 chunk export, EFS tran `FUN_004FB754/FUN_004FBCB4` |
+
+## 5. Per-service status and dependencies
+
+- **EvenHub `0xE0`**: the parser checks `ContainerTotalNum <=4`, total list/text/image objects `<=4`, `event_capture_count <=4`, image `Map_Session_Id` match, `Map_Fragment_Index` order, and session/fragment size; duplicate create keeps the recorded entry; raw_data null/len is rejected. `0x4AAE6C` page create requires an `Is_event_capture=1` container and cleans up nodes on failure; ack codes are field4=0, field6=4, field8=6, field10=8, field12=10, field15=12, field19 AudioStat=1, field21=0, field23 !=-1, field26=0. Menu validation (`0x519FB6`: item/sub ID duplicates, sub count, checked index, position, name), switch request/response (`0x51A760`), loading timeout/restart (`0x4A810A`), foreground/background shutdown/fade (`0x51B01A`), page/task cleanup on 5s heartbeat timeout, master/slave role, and LVGL/display_thread/input/IMU/menu/BLE notify dependencies. **[Confirmed/App evidence]**
+- **EFS `0xC4/C5/C6` + notification/ANCS**: file type 0 is `user/notify_whitelist.json`, 1 is `ANDROID_MSG_JSON_NOTIFICATION` (limit `0x2136`), 2/3 are export-only, and `0xAA` is OTHER_FILE; reply `[cid][status]` (`eEvenFileServiceRsp` 0..8); **firmware custom CRC-32C vs app IEEE CRC-32 mismatch** [ISSUES]. Whitelist parse `FUN_0050D75C`, load `FUN_0050E144` (size/read/CRC32 cache), check `FUN_0050E59C` (`Notification BLOCKED for: %s`), task_notif reload `FUN_004A530C`, ANCS discovery `FUN_004E9A48` (master only)/ANCC duplicate/stale filter, Android notify `0x4A55BA/0x4A560E/0x4A57B8`, queue consumer `0x4A52B2`→`0x50E9F6`/`0x4AD3B4`. Logs: `[pb.notif]notif_enable=... auto_disp_enable=... disp_time=... avoid_disturb_enable=...`, `whitelist_disable`, `whitelist crc app=... local=... status=...`, `whitelist check failed: crc cache invalid`; `eWhitelistCheckStatus` 0 UNKNOWN/1 FILE_INEXIST/2 CHECK_SUCCESS/3 CHECK_FAIL. **[Confirmed/App evidence]**
+- **Dashboard `0x01` / DashboardExt `0x1F`**: Dashboard `dashboard_data_process` validates ReqNewsInfo/ClearAllData command IDs, stock bitmap point cap 185, `news protocol has been deprecated`, widget UI/animations; DashboardExt cmd 0 INFO,1 INFO_RSP,2 UPGRADE,3 UPGRADE_CMD,4 TRANSMIT_START,5 SEND_DATA,6 RECV_DATA,7 UPDATE_SUCCESS,8 WIDGET_CTX,9 WIDGET_CTX_RSP. STEP1 `APP_REQUEST_PB_FILE_INFO`, layout translate (watchface/pos/`widget_seq` validation), commit log `layout pb committed: pos=%d widget_count=%u widget_seq_count=%u version='%s' hash='%s' crc=0x%08X`; files `/configure/dashboard_ext.proto`+`.tmp`, max size check, `layout pb file not exists, skip load`; skips reconcile during master/slave settle, deletes both sides on hash+crc mismatch or FS corruption; `dashboard.uext.store` 4bpp BMP/params/fragment validation and buffer reservation. **[Confirmed/App evidence]**
+- **Quicklist/Translate/Conversate/AudioReport/Health/EvenAI**:
+  - Quicklist `0x5A7550/0x5A7740/0x545BE0`, item/mult save failure logs, cmds 1 ITEM/2 MULT_ITEMS/3 EVENT/4 FOREGROUND_CONTROL/5 ASR_RESULT/6 RESULT/161 COMM_RSP, foreground action/outcome, UI fade/scroll/expanded state cache, queue/mutex `quicklist_ext_fifo`.
+  - Translate `0x615420`, cmds 1 CTRL/2 RESULT/161 NOTIFY/162 COMM_RESP/163 MODE/164-165 LANG/255 HEARTBEAT, error 0..4, duplicate magic, FSM/timeouts, master role gate.
+  - Conversate `0x5D4F2E`, cmds 1 CONTROL/2 LIST_REQ/3 LIST/4 SELECT/5 TAG_DATA/6 TRANSCRIBE_DATA/7 PREP_NOTE_PACKET/161..168/255, prep-note packet accumulation/layout/complete, tag slots/pinning, tracking log, auto-pop/loading timer, master role gate.
+  - AudioReport `0x5D2EE4`, cmds 1 CONTROL/161 STATUS_NOTIFY/162 COMM_RESP, results 0..3/errors 0/1, `[audio_report]app not running, drop sync event %d`.
+  - Health `0x553AFC`, cmds 1 SINGLE_DATA/2 MULT_DATA/3 SINGLE_HIGHLIGHT/4 MULT_HIGHLIGHT/5 SLEEP_DETAIL, data_mgr `Saved health data: type=%s...`/`Batch save health data...`, highlight conversion/capacity/empty snapshot, storage mutex; KV key/layout is **[Unconfirmed]**.
+  - EvenAI `0x4AFAE8`, cmds 1 CTRL/2 VAD/3 ASK/4 ANALYSE/5 REPLY/6 SKILL/7 PROMPT/8 EVENT/9 HEARTBEAT/10 CONFIG/11 HOME/12 HISTORY/13..18 agent/menu/switch; skill truncation/stale turn cancel/wakeup/long-press, history registry/timeouts, foreground/background presenters, local KWS (codec) wakeup.
+- **Other**: SyncInfo `0x47EEAA` cmds0/1 + module_configure sync; ModuleConfig `0x47E45E` cmds0/1/2, language bounds, dashboard auto-close `0xFF55`=not auto close, KV `kvSystemLanguage`/`kvSetting`/`kvdb_universal_setting` (migrate v6 CRC); Menu `0x45F544` KV/config/UI; Onboarding `0x46EF70` cmds1 CONFIG/2 HEARTBEAT/3 EVENT, KV `kv.onboarding_config`; Logger `0x45B754` cmds0..6, `/log` scan/export; Tracepoint `0x614AA0` cmds0..3, `/log/tp`; Note `0x60396A`; Teleprompt `0x5E522A` line/page cache/FSM; Navigation `0x5C02D2`; Terminal `0x6093F6` cmds0..14/161..174; GlassesCase `0x4D09A4`; Ring relay `0x603F98`. **[Confirmed/App evidence]**
+- **Common infrastructure**: littlefs init `FUN_0048496C` (format log on failure), dir check/create `FUN_004846D4`, format/reset `FUN_004848C0`, reads/increments/writes root `boot_count`, directories `/ota`,`/user`,`/log`,`/configure`,`/firmware`; FlashDB KV/NV magic `01PEkvdb`/`kvdb`/`nvdb`, `FlashDB V%s is initialize success`, `fdbMagic`/reset logs; all handlers depend on FreeRTOS threads/queues/timers and display_thread/LVGL/input/touch/IMU/PMIC/ALS/BLE Cordio ANCS/codec GX8002/OTP-RNG. **[Confirmed]**
+
+## 6. Verification checkpoints, vectors, and unconfirmed items
+
+- Transport: single/multi AA frame CRC16 verification; confirm bad magic/CRC/result/duplicate fragment/out-of-order/4-slot saturation/1500ms retry through logs and actual callbacks. Example CRC16 `"123456789"`→`0x29B1`, `08 0c 10 4f 72 00`→`0xCC79`.
+- DevCfg: AUTH(cmd4)→200ms secAuth notification, cmd5 role, cmd11/12 no response, unknown cmd→cmd10 result8, cmd14 heartbeat timer 30s, cmd129 stub, cmd128 time sync, cmd130/131 heartbeat cfg, cmd15/13 restart/reset. G2Setting ignores duplicate magic, get report field4, set ack field6 receiveFlag, non-master notifies are dropped.
+- Services: EvenHub constraint violations (duplicate session/bad fragment/container >4/missing event-capture/rebuild failure) and normal page creation/text/image/heartbeat/exit ack; EFS whitelist upload→`Write & verify OK`/CRC cache/WhitelistChk; DashboardExt commit hash/crc and reconcile deletion on file corruption; Quicklist/Translate/Conversate prep-note/Health save logs.
+- Unconfirmed: absence of `0x0A` Transcribe, extra table IDs `0x21/0x22/0x90/0x80/0xFF`, G2Setting RX-field→service_settings mapping, some LD/startup handlers, EFS CRC mismatch, DevCfg cmd7/131/129 detailed fields, display/GPU/board pin maps, and initial FS images.

@@ -1,0 +1,20 @@
+{
+  "name": "R1 pairing and health data",
+  "description": "Pair auth, read settings/device status, inject vitals and steps, and let the R1 emit health pushes.",
+  "steps": [
+    {"op": "reset", "device": "r1"},
+    {"op": "r1_send", "module": "system", "cmd": 0, "sub": "pairAuth", "status": 2, "payload": "01"},
+    {"op": "advance", "ms": 120},
+    {"op": "r1_send", "module": "system", "cmd": 0, "sub": "healthSettingsStatus", "status": 0},
+    {"op": "advance", "ms": 120},
+    {"op": "r1_send", "module": "system", "cmd": 0, "sub": "deviceStatus", "status": 0, "serial": 4660},
+    {"op": "inject", "device": "r1", "kind": "wear", "payload": {"worn": true}},
+    {"op": "inject", "device": "r1", "kind": "set_hr", "payload": {"value": 78}},
+    {"op": "inject", "device": "r1", "kind": "set_spo2", "payload": {"value": 97}},
+    {"op": "inject", "device": "r1", "kind": "set_steps", "payload": {"value": 5120}},
+    {"op": "inject", "device": "r1", "kind": "sleep_start", "payload": {}},
+    {"op": "advance", "ms": 1800000},
+    {"op": "inject", "device": "r1", "kind": "sleep_end", "payload": {}},
+    {"op": "advance", "ms": 5000}
+  ]
+}

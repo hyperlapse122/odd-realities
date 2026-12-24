@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.oddrealities.example'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.evenlc3"
+  ndkVersion rootProject.ext.ndkVersion
+
+  externalNativeBuild {
+    cmake {
+      path "src/main/cpp/CMakeLists.txt"
+    }
+  }
+
+  defaultConfig {
+    testInstrumentationRunner "expo.modules.evenlc3.EvenLc3Instrumentation"
+  }
+}

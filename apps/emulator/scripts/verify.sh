@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# Full emulator verification: Rust tests, CLI smoke, Node bindings in Vitest and Bun,
+# GPUI workbench build, and firmware inspection. The steps that start devices run the shipped
+# firmware, so they need Renode and are skipped without it.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+cd "$ROOT"
+EMU="$ROOT/apps/emulator/bin/even-emu"
+FIRMWARE_CACHE="${EVEN_FIRMWARE_CACHE:-${EVEN_FIRMWARE_DIR:-$HOME/.cache/odd-realities/firmware}}"
+case "$FIRMWARE_CACHE" in
+  "~/"*) FIRMWARE_CACHE="$HOME/${FIRMWARE_CACHE#~/}" ;;
+esac
+export EVEN_FIRMWARE_CACHE="$FIRMWARE_CACHE"
+G2_BUNDLE="$FIRMWARE_CACHE/g2/2.5.0.14/bundle.bin"
+R1_APP="$FIRMWARE_CACHE/r1/2.5.0.0005/application.bin"
+R1_DAT="$FIRMWARE_CACHE/r1/2.5.0.0005/application.dat"
+
+echo "== rust workspace tests =="
+# Required Renode verification ensures the external cache before running tests. Without
+# Renode no firmware is fetched and the firmware tests skip.
+have_renode=0
+if command -v renode >/dev/null 2>&1; then have_renode=1; fi
+for candidate in "${RENODE:-}" "${EVEN_RENODE:-}" ".renode/renode" "apps/emulator/.renode/renode" "$HOME/.cache/even-renode.app/Contents/MacOS/renode"; do
+  if [ -n "$candidate" ] && [ -x "$candidate" ]; then have_renode=1; fi
+done
+require_renode=0
+if [ -n "${EVEN_REQUIRE_RENODE:-}" ]; then require_renode=1; fi
+if [ "$have_renode" = "1" ]; then require_renode=1; fi
+if [ "$require_renode" = "1" ]; then
+  if [ "$have_renode" != "1" ]; then
+    echo "EVEN_REQUIRE_RENODE is set but Renode was not found" >&2
+    exit 1
+  fi
+  echo "Renode available: ensuring firmware cache at $FIRMWARE_CACHE"
+  python3 knowledge/tools/update/fetch_firmware.py ensure --device all --cache-dir "$FIRMWARE_CACHE"
+  export EVEN_REQUIRE_RENODE=1
+  echo "Renode + verified firmware cache present: requiring Renode tests"
+else
+  echo "Renode unavailable: firmware tests and device smoke steps will skip"
+fi
+bash apps/emulator/scripts/with-linux-deps.sh cargo test --workspace -- --test-threads=1
+unset EVEN_REQUIRE_RENODE
+
+echo "== cli doctor / scenarios =="
+"$EMU" doctor >/tmp/even-doctor.json
+node -e "const d=require('/tmp/even-doctor.json'); if(!d.schema.ok||d.schema.messages!==362||d.scenarios.length!==6) process.exit(1); console.log('schema messages:', d.schema.messages, 'scenarios:', d.scenarios.length);"
+"$EMU" scenarios >/tmp/even-scenarios.json
+
+if [ "$require_renode" = "1" ]; then
+  echo "== cli features =="
+  "$EMU" features >/tmp/even-features.json
+
+  echo "== scenario smoke =="
+  OUT="$(mktemp -d)"
+  "$EMU" run --scenario-name g2_evenhub_page --out "$OUT" >/dev/null
+  test -s "$OUT/frame.png"
+  test -s "$OUT/result.json"
+  test -s "$OUT/snapshot.json"
+  test -s "$OUT/frame.4bpp"
+  test -s "$OUT/events.json"
+  rm -rf "$OUT"
+
+  echo "== auth vector smoke =="
+  "$EMU" send --message DevCfgDataPackage --sid 0x80 --fields '{"commandId":4,"magicRandom":101,"authMgr":{"secAuth":true,"phoneType":4}}' >/tmp/even-send.json
+  node -e "const d=require('/tmp/even-send.json'); if(d.result.payload_hex!=='080410651a0408011004') process.exit(1); console.log('auth payload ok');"
+fi
+
+echo "== node bindings build + vitest + bun =="
+pnpm --dir apps/emulator build:native
+pnpm --dir apps/emulator build:ts
+pnpm --dir apps/emulator typecheck
+if [ "$require_renode" = "1" ]; then
+  EVEN_REQUIRE_RENODE=1 pnpm --dir apps/emulator test
+else
+  pnpm --dir apps/emulator test
+fi
+pnpm --dir apps/emulator test:bun
+
+if [ "$require_renode" = "1" ]; then
+  echo "== package self-import under Node and Bun =="
+  (cd apps/emulator && node --input-type=module -e "import { openEmulator } from '@odd-realities/emulator'; const e = openEmulator(); if (e.status().backend !== 'renode') process.exit(1); e.close(); console.log('node package import ok');")
+  (cd apps/emulator && bun -e "import { openEmulator } from '@odd-realities/emulator'; const e = openEmulator(); if (e.status().backend !== 'renode') process.exit(1); e.close(); console.log('bun package import ok');")
+fi
+
+echo "== gpui workbench build =="
+bash apps/emulator/scripts/with-linux-deps.sh cargo build -p even-emulator-gpui --features driver
+
+echo "== gpui headed capture =="
+if [ "$require_renode" != "1" ]; then
+  echo "Renode unavailable; skipping headed GPUI capture"
+elif [ "$(uname -s)" = "Darwin" ] || [ -n "${DISPLAY:-}" ]; then
+  (
+    set -euo pipefail
+    GPUI_OUT="$(mktemp -d)"
+    trap 'rm -rf "$GPUI_OUT"' EXIT
+    EVEN_GPUI_CAPTURE_SKIP_BUILD=1 bash apps/emulator/scripts/gpui-capture.sh --out "$GPUI_OUT" >/tmp/even-gpui-capture.log
+    node -e "const fs=require('fs'); const files=fs.readdirSync('$GPUI_OUT').filter(f=>f.endsWith('.png')); if(files.length<7) process.exit(1); for(const f of files){ if(fs.statSync('$GPUI_OUT/'+f).size<1000) process.exit(1);} console.log('gpui screenshots:', files.length);"
+  )
+else
+  echo "DISPLAY not set; skipping headed GPUI capture"
+fi
+
+echo "== shipped firmware inspection =="
+if [ -f "$G2_BUNDLE" ]; then
+  "$EMU" firmware inspect "$G2_BUNDLE" >/tmp/even-fw-g2.json
+  node -e "const d=require('/tmp/even-fw-g2.json'); if(d.kind!=='EVENOTA'||d.bundle.version!=='2.5.0.14'||d.bundle.components.length!==6) process.exit(1); console.log('G2 bundle inspect ok');"
+else
+  echo "G2 firmware cache absent at $G2_BUNDLE; skipping G2 bundle inspect"
+fi
+if [ -f "$R1_APP" ] && [ -f "$R1_DAT" ]; then
+  "$EMU" firmware inspect "$R1_DAT" >/tmp/even-fw-r1.json
+  node -e "const d=require('/tmp/even-fw-r1.json'); if(d.kind!=='NordicDFUInitPacket'||d.init.firmware_size!==619252) process.exit(1); console.log('R1 init packet inspect ok');"
+else
+  echo "R1 firmware cache absent at $FIRMWARE_CACHE/r1/2.5.0.0005; skipping R1 init packet inspect"
+fi
+
+echo "== verify ok =="

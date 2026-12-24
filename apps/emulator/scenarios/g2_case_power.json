@@ -1,0 +1,13 @@
+{
+  "name": "G2 modeled case power",
+  "description": "Drain an inserted case, remove the lens, and reinsert it with an open return contact.",
+  "steps": [
+    {"op": "inject", "device": "g2", "kind": "case_insert", "payload": {"soc": 1, "charging": false, "lid_status": 1}},
+    {"op": "advance", "ms": 400},
+    {"op": "advance", "ms": 700},
+    {"op": "inject", "device": "g2", "kind": "case_remove"},
+    {"op": "advance", "ms": 100},
+    {"op": "inject", "device": "g2", "kind": "case_insert", "payload": {"soc": 1, "charging": true, "lid_status": 0, "return_contact": false}},
+    {"op": "advance", "ms": 100}
+  ]
+}

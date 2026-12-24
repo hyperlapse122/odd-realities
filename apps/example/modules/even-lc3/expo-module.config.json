@@ -1,0 +1,10 @@
+{
+  "platforms": ["ios", "android"],
+  "apple": {
+    "modules": ["EvenLc3Module"],
+    "podspecPath": "EvenLc3.podspec"
+  },
+  "android": {
+    "modules": ["expo.modules.evenlc3.EvenLc3Module"]
+  }
+}

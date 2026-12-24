@@ -1,0 +1,10 @@
+{
+  "name": "even-audio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Expo module for phone microphone 16 kHz mono PCM16 capture",
+  "main": "index.ts",
+  "license": "Apache-2.0",
+  "author": "Odd Realities",
+  "homepage": "https://github.com/hyperlapse122/odd-realities"
+}

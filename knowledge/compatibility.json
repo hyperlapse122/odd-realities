@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "updated": "2026-12-24",
+  "records": [
+    {
+      "component": "official-app",
+      "version": "2.5.0 (250)",
+      "evidence": "knowledge/docs/analysis/evidence-and-confidence.md",
+      "status": "analysis",
+      "notes": "Earlier protocol and cloud research baseline."
+    },
+    {
+      "component": "official-app",
+      "version": "2.5.1 (251)",
+      "evidence": "knowledge/docs/reference/g2-settings-codes.md",
+      "status": "analysis",
+      "notes": "Settings and schema analysis baseline."
+    },
+    {
+      "component": "g2-firmware",
+      "version": "2.5.0.14",
+      "evidence": "knowledge/specs/firmware/g2-2.5.0.14.metadata.json",
+      "status": "emulator-partial",
+      "notes": "Some features were observed in Renode. This does not establish complete device compatibility."
+    },
+    {
+      "component": "r1-firmware",
+      "version": "2.5.0.0005",
+      "evidence": "knowledge/specs/firmware/r1-2.5.0.0005.metadata.json",
+      "status": "analysis",
+      "notes": "Firmware research baseline. Physical-device compatibility remains unverified."
+    },
+    {
+      "component": "protocol-specification",
+      "version": "unversioned",
+      "evidence": "knowledge/docs/protocols/communication.md",
+      "status": "analysis",
+      "notes": "The specification has no independent release version yet."
+    },
+    {
+      "component": "sdk",
+      "version": "0.0.1",
+      "evidence": "packages/protocol/package.json",
+      "status": "unverified",
+      "notes": "Package metadata version. A published SDK and broad hardware compatibility have not been established."
+    }
+  ]
+}

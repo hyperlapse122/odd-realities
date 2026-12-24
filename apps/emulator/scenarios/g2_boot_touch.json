@@ -1,0 +1,11 @@
+{
+  "name": "G2 boot, touch, screenshot",
+  "description": "Advance the G2 device, tap the touchpad, and save the lens frame.",
+  "steps": [
+    {"op": "reset", "device": "g2"},
+    {"op": "advance", "ms": 1000},
+    {"op": "inject", "device": "g2", "kind": "gesture", "payload": {"action": "click"}},
+    {"op": "advance", "ms": 500},
+    {"op": "screenshot", "device": "g2", "path": "g2_boot_touch.png", "scale": 2}
+  ]
+}

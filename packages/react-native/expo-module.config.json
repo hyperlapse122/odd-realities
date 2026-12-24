@@ -1,0 +1,18 @@
+{
+  "platforms": [
+    "ios",
+    "android"
+  ],
+  "apple": {
+    "modules": [
+      "EvenDiscoveryModule"
+    ],
+    "podspecPath": "EvenDiscovery.podspec"
+  },
+  "android": {
+    "modules": [
+      "expo.modules.evendiscovery.EvenDiscoveryModule",
+      "expo.modules.evenbond.EvenBondModule"
+    ]
+  }
+}

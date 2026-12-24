@@ -1,0 +1,53 @@
+:name: Even G2 2.5.0.14 main firmware boot recipe (Renode 1.17.1)
+:description: Loads the unmodified s200_main_app.bin (base 0x438000, reset 0x608c0e) on the
+:description: Apollo510B G2 board model. Runs deterministically on the paused machine; the Python
+:description: runner drives time with `emulation RunFor` and talks to the monitor port.
+:description:
+:description: Variables (set in a wrapper before including this file):
+:description:   $fw_main     main flat image (default /tmp/fw/g2/main.bin)
+:description:   $nor_image   32 MiB NOR backing loaded at XIP 0x80000000 (default /tmp/g2_nor_ff.bin)
+:description:   $rtc_start   RTC seconds since 2000-01-01 (default 789004800 = 2025-01-01)
+:description:   $mips        emulated CPU MIPS (default 200); $quantum sync quantum (default 0.01 s)
+:description:   $initial_sp and $reset_pc come from the image vector table (defaults for 2.5.0.14).
+
+$fw_main ?= "/tmp/fw/g2/main.bin"
+$nor_image ?= "/tmp/g2_nor_ff.bin"
+$rom_image ?= "/tmp/g2_rom.bin"
+$rtc_start ?= 789004800
+$mips ?= 200
+$quantum ?= "0.01"
+$initial_sp ?= 0x2007fb00
+$reset_pc ?= 0x608c0e
+
+include $ORIGIN/cs/G2ClkgenRtc.cs
+include $ORIGIN/cs/G2Pwrctrl.cs
+include $ORIGIN/cs/G2Uart.cs
+include $ORIGIN/cs/G2Gpio.cs
+include $ORIGIN/cs/G2AdcBoardDetect.cs
+include $ORIGIN/cs/G2Uart1Shell.cs
+include $ORIGIN/cs/G2Iom.cs
+include $ORIGIN/cs/G2Mspi.cs
+include $ORIGIN/cs/G2NemaStream.cs
+include $ORIGIN/cs/G2Pacer.cs
+include $ORIGIN/cs/G2Timer.cs
+include $ORIGIN/cs/G2Stimer.cs
+include $ORIGIN/cs/G2Trace.cs
+
+mach create "g2"
+machine LoadPlatformDescription $ORIGIN/platform/apollo510-g2.repl
+sysbus LoadBinary $fw_main 0x438000
+sysbus LoadBinary $nor_image 0x80000000
+sysbus LoadBinary $rom_image 0x02000000
+# Deterministic RTC start (seconds since 2000-01-01 00:00 local).
+sysbus WriteDoubleWord 0x40004ff0 $rtc_start
+cpu PerformanceInMips $mips
+emulation SetGlobalQuantum $quantum
+# While the CPU sleeps in WFI, jump to the next timer event instead of waiting for host time.
+# Pacing to real time is the caller's job (the GPUI workbench host paces its slices).
+emulation SetAdvanceImmediately true
+cpu VectorTableOffset 0x438000
+cpu SP $initial_sp
+cpu PC $reset_pc
+machine LoadPlatformDescriptionFromString "pacer: G2emu.G2Pacer @ sysbus 0x5F000000"
+sysbus WriteDoubleWord 0x5F000000 0
+logLevel 3

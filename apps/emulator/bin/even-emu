@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+if [ -n "${EVEN_EMU_BIN:-}" ]; then
+  exec "$EVEN_EMU_BIN" "$@"
+fi
+cargo build --quiet --manifest-path "$ROOT/Cargo.toml" -p even-emulator-cli
+exec "$ROOT/target/debug/even-emu" "$@"

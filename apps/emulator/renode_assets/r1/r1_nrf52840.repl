@@ -1,0 +1,775 @@
+// Even R1 nRF52840-class board for Renode.
+// FICR/UICR/NVMC/flash/POWER+CLOCK and missing peripherals are modelled in R1_Board.cs;
+// the SoftDevice/bootloader SVC shim and log capture are in R1_Shim.cs.
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    systickFrequency: 64000000
+    -> cpu@0
+
+cpu: CPU.R1_Cpu @ sysbus
+    cpuType: "cortex-m4"
+    nvic: nvic
+    PerformanceInMips: 64
+
+flash_code: Memory.MappedMemory @ sysbus 0x0
+    size: 0xD1000
+    ResetByte: 0xFF
+
+flash_store: Miscellaneous.R1_Flash @ sysbus 0xD1000
+
+ram: Memory.MappedMemory @ { sysbus 0x800000; sysbus 0x20000000 }
+    size: 0x40000
+
+ficr: Miscellaneous.R1_Ficr @ sysbus 0x10000000
+uicr: Miscellaneous.R1_Uicr @ sysbus 0x10001000
+nvmc: Miscellaneous.R1_Nvmc @ sysbus 0x4001E000
+
+power: Miscellaneous.R1_PowerClock @ sysbus 0x40000000
+    -> nvic@0
+
+uart0: UART.NRF52840_UART @ sysbus 0x40002000
+    easyDMA: true
+    -> nvic@2
+
+twim0: Miscellaneous.R1_Twim @ sysbus 0x40003000
+    -> nvic@3
+twim1: Miscellaneous.R1_Twim @ sysbus 0x40004000
+    -> nvic@4
+twim2: Miscellaneous.R1_Twim @ sysbus 0x40023000
+    -> nvic@35
+
+nfct: Miscellaneous.R1_Nfct @ sysbus 0x40005000
+    -> nvic@5
+gpio0: Miscellaneous.R1_Gpio @ sysbus 0x50000500
+    idleHighPin: 17
+gpio1: Miscellaneous.R1_Gpio @ sysbus 0x50000800
+    idleHighPin: 1
+gpiote: GPIOPort.NRF52840_GPIOTasksEvents @ sysbus 0x40006000
+    port0: gpio0
+    port1: gpio1
+    -> nvic@6
+saadc: Miscellaneous.R1_Saadc @ sysbus 0x40007000
+    -> nvic@7
+timer2: Timers.NRF52840_Timer @ sysbus 0x4000A000
+    numberOfEvents: 4
+    -> nvic@10
+rtc0: Miscellaneous.R1_Rtc @ sysbus 0x4000B000
+    numberOfEvents: 3
+    -> nvic@11
+temp: Miscellaneous.R1_Temp @ sysbus 0x4000C000
+    -> nvic@12
+rng: Miscellaneous.NRF52840_RNG @ sysbus 0x4000D000
+    -> nvic@13
+ecb: Miscellaneous.NRF52840_ECB @ sysbus 0x4000E000
+    -> nvic@14
+ccm: Miscellaneous.R1_Ccm @ sysbus 0x4000F000
+    -> nvic@15
+wdt: Timers.NRF52840_Watchdog @ sysbus 0x40010000
+    -> nvic@16
+rtc1: Miscellaneous.R1_Rtc @ sysbus 0x40011000
+    numberOfEvents: 3
+    -> nvic@17
+egu0: Miscellaneous.NRF52840_EGU @ sysbus 0x40014000
+    -> nvic@20
+egu1: Miscellaneous.NRF52840_EGU @ sysbus 0x40015000
+    -> nvic@21
+egu2: Miscellaneous.NRF52840_EGU @ sysbus 0x40016000
+    -> nvic@22
+egu3: Miscellaneous.NRF52840_EGU @ sysbus 0x40017000
+    -> nvic@23
+egu4: Miscellaneous.NRF52840_EGU @ sysbus 0x40018000
+    -> nvic@24
+egu5: Miscellaneous.NRF52840_EGU @ sysbus 0x40019000
+    -> nvic@25
+timer4: Timers.NRF52840_Timer @ sysbus 0x4001B000
+    numberOfEvents: 6
+    -> nvic@27
+pwm0: Miscellaneous.R1_Pwm @ sysbus 0x4001C000
+    -> nvic@28
+pdm: Sound.NRF52840_PDM @ sysbus 0x4001D000
+    -> nvic@29
+ppi: Miscellaneous.NRF52840_PPI @ sysbus 0x4001F000
+pwm1: Miscellaneous.R1_Pwm @ sysbus 0x40021000
+    -> nvic@33
+pwm2: Miscellaneous.R1_Pwm @ sysbus 0x40022000
+    -> nvic@34
+rtc2: Miscellaneous.R1_Rtc @ sysbus 0x40024000
+    numberOfEvents: 4
+    -> nvic@36
+radio: Wireless.NRF52840_Radio @ sysbus 0x40001000
+    -> nvic@1
+
+shim: Miscellaneous.R1_Shim @ sysbus 0x50010000
+
+twim0_p08: Miscellaneous.R1_I2CDevice @ twim0 0x08
+    label: "twim0@0x08"
+twim0_p09: Miscellaneous.R1_I2CDevice @ twim0 0x09
+    label: "twim0@0x09"
+twim0_p0a: Miscellaneous.R1_I2CDevice @ twim0 0x0a
+    label: "twim0@0x0a"
+twim0_p0b: Miscellaneous.R1_I2CDevice @ twim0 0x0b
+    label: "twim0@0x0b"
+twim0_p0c: Miscellaneous.R1_I2CDevice @ twim0 0x0c
+    label: "twim0@0x0c"
+twim0_p0d: Miscellaneous.R1_I2CDevice @ twim0 0x0d
+    label: "twim0@0x0d"
+twim0_p0e: Miscellaneous.R1_I2CDevice @ twim0 0x0e
+    label: "twim0@0x0e"
+twim0_p0f: Miscellaneous.R1_I2CDevice @ twim0 0x0f
+    label: "twim0@0x0f"
+twim0_p10: Miscellaneous.R1_I2CDevice @ twim0 0x10
+    label: "twim0@0x10"
+twim0_p11: Miscellaneous.R1_I2CDevice @ twim0 0x11
+    label: "twim0@0x11"
+twim0_p12: Miscellaneous.R1_I2CDevice @ twim0 0x12
+    label: "twim0@0x12"
+twim0_p13: Miscellaneous.R1_I2CDevice @ twim0 0x13
+    label: "twim0@0x13"
+twim0_p14: Miscellaneous.R1_I2CDevice @ twim0 0x14
+    label: "twim0@0x14"
+twim0_p15: Miscellaneous.R1_I2CDevice @ twim0 0x15
+    label: "twim0@0x15"
+twim0_p16: Miscellaneous.R1_I2CDevice @ twim0 0x16
+    label: "twim0@0x16"
+twim0_p17: Miscellaneous.R1_I2CDevice @ twim0 0x17
+    label: "twim0@0x17"
+twim0_p18: Miscellaneous.R1_I2CDevice @ twim0 0x18
+    label: "twim0@0x18"
+twim0_p19: Miscellaneous.R1_I2CDevice @ twim0 0x19
+    label: "twim0@0x19"
+twim0_p1a: Miscellaneous.R1_I2CDevice @ twim0 0x1a
+    label: "twim0@0x1a"
+twim0_p1b: Miscellaneous.R1_I2CDevice @ twim0 0x1b
+    label: "twim0@0x1b"
+twim0_p1c: Miscellaneous.R1_I2CDevice @ twim0 0x1c
+    label: "twim0@0x1c"
+twim0_p1d: Miscellaneous.R1_I2CDevice @ twim0 0x1d
+    label: "twim0@0x1d"
+twim0_p1e: Miscellaneous.R1_I2CDevice @ twim0 0x1e
+    label: "twim0@0x1e"
+twim0_p1f: Miscellaneous.R1_I2CDevice @ twim0 0x1f
+    label: "twim0@0x1f"
+twim0_p20: Miscellaneous.R1_I2CDevice @ twim0 0x20
+    label: "twim0@0x20"
+twim0_p21: Miscellaneous.R1_I2CDevice @ twim0 0x21
+    label: "twim0@0x21"
+twim0_p22: Miscellaneous.R1_I2CDevice @ twim0 0x22
+    label: "twim0@0x22"
+twim0_p23: Miscellaneous.R1_I2CDevice @ twim0 0x23
+    label: "twim0@0x23"
+twim0_p24: Miscellaneous.R1_I2CDevice @ twim0 0x24
+    label: "twim0@0x24"
+twim0_p25: Miscellaneous.R1_I2CDevice @ twim0 0x25
+    label: "twim0@0x25"
+twim0_p26: Miscellaneous.R1_I2CDevice @ twim0 0x26
+    label: "twim0@0x26"
+twim0_p27: Miscellaneous.R1_I2CDevice @ twim0 0x27
+    label: "twim0@0x27"
+twim0_p28: Miscellaneous.R1_I2CDevice @ twim0 0x28
+    label: "twim0@0x28"
+twim0_p29: Miscellaneous.R1_I2CDevice @ twim0 0x29
+    label: "twim0@0x29"
+twim0_p2a: Miscellaneous.R1_I2CDevice @ twim0 0x2a
+    label: "twim0@0x2a"
+twim0_p2b: Miscellaneous.R1_I2CDevice @ twim0 0x2b
+    label: "twim0@0x2b"
+twim0_p2c: Miscellaneous.R1_I2CDevice @ twim0 0x2c
+    label: "twim0@0x2c"
+twim0_p2d: Miscellaneous.R1_I2CDevice @ twim0 0x2d
+    label: "twim0@0x2d"
+twim0_p2e: Miscellaneous.R1_I2CDevice @ twim0 0x2e
+    label: "twim0@0x2e"
+twim0_p2f: Miscellaneous.R1_I2CDevice @ twim0 0x2f
+    label: "twim0@0x2f"
+twim0_p30: Miscellaneous.R1_I2CDevice @ twim0 0x30
+    label: "twim0@0x30"
+twim0_p31: Miscellaneous.R1_I2CDevice @ twim0 0x31
+    label: "twim0@0x31"
+twim0_p32: Miscellaneous.R1_I2CDevice @ twim0 0x32
+    label: "twim0@0x32"
+twim0_p33: Miscellaneous.R1_I2CDevice @ twim0 0x33
+    label: "twim0@0x33"
+twim0_p34: Miscellaneous.R1_I2CDevice @ twim0 0x34
+    label: "twim0@0x34"
+twim0_p35: Miscellaneous.R1_I2CDevice @ twim0 0x35
+    label: "twim0@0x35"
+twim0_p36: Miscellaneous.R1_I2CDevice @ twim0 0x36
+    label: "twim0@0x36"
+twim0_p37: Miscellaneous.R1_I2CDevice @ twim0 0x37
+    label: "twim0@0x37"
+twim0_p38: Miscellaneous.R1_I2CDevice @ twim0 0x38
+    label: "twim0@0x38"
+twim0_p39: Miscellaneous.R1_I2CDevice @ twim0 0x39
+    label: "twim0@0x39"
+twim0_p3a: Miscellaneous.R1_I2CDevice @ twim0 0x3a
+    label: "twim0@0x3a"
+twim0_p3b: Miscellaneous.R1_I2CDevice @ twim0 0x3b
+    label: "twim0@0x3b"
+twim0_p3c: Miscellaneous.R1_I2CDevice @ twim0 0x3c
+    label: "twim0@0x3c"
+twim0_p3d: Miscellaneous.R1_I2CDevice @ twim0 0x3d
+    label: "twim0@0x3d"
+twim0_p3e: Miscellaneous.R1_I2CDevice @ twim0 0x3e
+    label: "twim0@0x3e"
+twim0_p3f: Miscellaneous.R1_I2CDevice @ twim0 0x3f
+    label: "twim0@0x3f"
+twim0_p40: Miscellaneous.R1_I2CDevice @ twim0 0x40
+    label: "twim0@0x40"
+twim0_p41: Miscellaneous.R1_I2CDevice @ twim0 0x41
+    label: "twim0@0x41"
+twim0_p42: Miscellaneous.R1_I2CDevice @ twim0 0x42
+    label: "twim0@0x42"
+twim0_p43: Miscellaneous.R1_I2CDevice @ twim0 0x43
+    label: "twim0@0x43"
+twim0_p44: Miscellaneous.R1_I2CDevice @ twim0 0x44
+    label: "twim0@0x44"
+twim0_p45: Miscellaneous.R1_I2CDevice @ twim0 0x45
+    label: "twim0@0x45"
+twim0_p46: Miscellaneous.R1_I2CDevice @ twim0 0x46
+    label: "twim0@0x46"
+twim0_p47: Miscellaneous.R1_I2CDevice @ twim0 0x47
+    label: "twim0@0x47"
+twim0_p48: Miscellaneous.R1_I2CDevice @ twim0 0x48
+    label: "twim0@0x48"
+twim0_p49: Miscellaneous.R1_I2CDevice @ twim0 0x49
+    label: "twim0@0x49"
+twim0_p4a: Miscellaneous.R1_I2CDevice @ twim0 0x4a
+    label: "twim0@0x4a"
+twim0_p4b: Miscellaneous.R1_I2CDevice @ twim0 0x4b
+    label: "twim0@0x4b"
+twim0_p4c: Miscellaneous.R1_I2CDevice @ twim0 0x4c
+    label: "twim0@0x4c"
+twim0_p4d: Miscellaneous.R1_I2CDevice @ twim0 0x4d
+    label: "twim0@0x4d"
+twim0_p4e: Miscellaneous.R1_I2CDevice @ twim0 0x4e
+    label: "twim0@0x4e"
+twim0_p4f: Miscellaneous.R1_I2CDevice @ twim0 0x4f
+    label: "twim0@0x4f"
+twim0_p50: Miscellaneous.R1_I2CDevice @ twim0 0x50
+    label: "twim0@0x50"
+twim0_p51: Miscellaneous.R1_I2CDevice @ twim0 0x51
+    label: "twim0@0x51"
+twim0_p52: Miscellaneous.R1_I2CDevice @ twim0 0x52
+    label: "twim0@0x52"
+twim0_p53: Miscellaneous.R1_I2CDevice @ twim0 0x53
+    label: "twim0@0x53"
+twim0_p54: Miscellaneous.R1_I2CDevice @ twim0 0x54
+    label: "twim0@0x54"
+twim0_p55: Miscellaneous.R1_I2CDevice @ twim0 0x55
+    label: "twim0@0x55"
+twim0_p56: Miscellaneous.R1_Iqs7211e @ twim0 0x56
+    label: "twim0@0x56"
+twim0_p57: Miscellaneous.R1_I2CDevice @ twim0 0x57
+    label: "twim0@0x57"
+twim0_p58: Miscellaneous.R1_I2CDevice @ twim0 0x58
+    label: "twim0@0x58"
+twim0_p59: Miscellaneous.R1_I2CDevice @ twim0 0x59
+    label: "twim0@0x59"
+twim0_p5a: Miscellaneous.R1_I2CDevice @ twim0 0x5a
+    label: "twim0@0x5a"
+twim0_p5b: Miscellaneous.R1_I2CDevice @ twim0 0x5b
+    label: "twim0@0x5b"
+twim0_p5c: Miscellaneous.R1_I2CDevice @ twim0 0x5c
+    label: "twim0@0x5c"
+twim0_p5d: Miscellaneous.R1_I2CDevice @ twim0 0x5d
+    label: "twim0@0x5d"
+twim0_p5e: Miscellaneous.R1_I2CDevice @ twim0 0x5e
+    label: "twim0@0x5e"
+twim0_p5f: Miscellaneous.R1_I2CDevice @ twim0 0x5f
+    label: "twim0@0x5f"
+twim0_p60: Miscellaneous.R1_I2CDevice @ twim0 0x60
+    label: "twim0@0x60"
+twim0_p61: Miscellaneous.R1_I2CDevice @ twim0 0x61
+    label: "twim0@0x61"
+twim0_p62: Miscellaneous.R1_I2CDevice @ twim0 0x62
+    label: "twim0@0x62"
+twim0_p63: Miscellaneous.R1_I2CDevice @ twim0 0x63
+    label: "twim0@0x63"
+twim0_p64: Miscellaneous.R1_I2CDevice @ twim0 0x64
+    label: "twim0@0x64"
+twim0_p65: Miscellaneous.R1_I2CDevice @ twim0 0x65
+    label: "twim0@0x65"
+twim0_p66: Miscellaneous.R1_I2CDevice @ twim0 0x66
+    label: "twim0@0x66"
+twim0_p67: Miscellaneous.R1_I2CDevice @ twim0 0x67
+    label: "twim0@0x67"
+twim0_p68: Miscellaneous.R1_I2CDevice @ twim0 0x68
+    label: "twim0@0x68"
+twim0_p69: Miscellaneous.R1_I2CDevice @ twim0 0x69
+    label: "twim0@0x69"
+twim0_p6a: Miscellaneous.R1_I2CDevice @ twim0 0x6a
+    label: "twim0@0x6a"
+twim0_p6b: Miscellaneous.R1_I2CDevice @ twim0 0x6b
+    label: "twim0@0x6b"
+twim0_p6c: Miscellaneous.R1_I2CDevice @ twim0 0x6c
+    label: "twim0@0x6c"
+twim0_p6d: Miscellaneous.R1_I2CDevice @ twim0 0x6d
+    label: "twim0@0x6d"
+twim0_p6e: Miscellaneous.R1_I2CDevice @ twim0 0x6e
+    label: "twim0@0x6e"
+twim0_p6f: Miscellaneous.R1_I2CDevice @ twim0 0x6f
+    label: "twim0@0x6f"
+twim0_p70: Miscellaneous.R1_I2CDevice @ twim0 0x70
+    label: "twim0@0x70"
+twim0_p71: Miscellaneous.R1_I2CDevice @ twim0 0x71
+    label: "twim0@0x71"
+twim0_p72: Miscellaneous.R1_I2CDevice @ twim0 0x72
+    label: "twim0@0x72"
+twim0_p73: Miscellaneous.R1_I2CDevice @ twim0 0x73
+    label: "twim0@0x73"
+twim0_p74: Miscellaneous.R1_I2CDevice @ twim0 0x74
+    label: "twim0@0x74"
+twim0_p75: Miscellaneous.R1_I2CDevice @ twim0 0x75
+    label: "twim0@0x75"
+twim0_p76: Miscellaneous.R1_I2CDevice @ twim0 0x76
+    label: "twim0@0x76"
+twim0_p77: Miscellaneous.R1_I2CDevice @ twim0 0x77
+    label: "twim0@0x77"
+twim1_p08: Miscellaneous.R1_I2CDevice @ twim1 0x08
+    label: "twim1@0x08"
+twim1_p09: Miscellaneous.R1_I2CDevice @ twim1 0x09
+    label: "twim1@0x09"
+twim1_p0a: Miscellaneous.R1_I2CDevice @ twim1 0x0a
+    label: "twim1@0x0a"
+twim1_p0b: Miscellaneous.R1_I2CDevice @ twim1 0x0b
+    label: "twim1@0x0b"
+twim1_p0c: Miscellaneous.R1_I2CDevice @ twim1 0x0c
+    label: "twim1@0x0c"
+twim1_p0d: Miscellaneous.R1_I2CDevice @ twim1 0x0d
+    label: "twim1@0x0d"
+twim1_p0e: Miscellaneous.R1_I2CDevice @ twim1 0x0e
+    label: "twim1@0x0e"
+twim1_p0f: Miscellaneous.R1_I2CDevice @ twim1 0x0f
+    label: "twim1@0x0f"
+twim1_p10: Miscellaneous.R1_I2CDevice @ twim1 0x10
+    label: "twim1@0x10"
+twim1_p11: Miscellaneous.R1_I2CDevice @ twim1 0x11
+    label: "twim1@0x11"
+twim1_p12: Miscellaneous.R1_Qma6100 @ twim1 0x12
+    label: "twim1@0x12"
+twim1_p13: Miscellaneous.R1_I2CDevice @ twim1 0x13
+    label: "twim1@0x13"
+twim1_p14: Miscellaneous.R1_I2CDevice @ twim1 0x14
+    label: "twim1@0x14"
+twim1_p15: Miscellaneous.R1_I2CDevice @ twim1 0x15
+    label: "twim1@0x15"
+twim1_p16: Miscellaneous.R1_I2CDevice @ twim1 0x16
+    label: "twim1@0x16"
+twim1_p17: Miscellaneous.R1_I2CDevice @ twim1 0x17
+    label: "twim1@0x17"
+twim1_p18: Miscellaneous.R1_I2CDevice @ twim1 0x18
+    label: "twim1@0x18"
+twim1_p19: Miscellaneous.R1_I2CDevice @ twim1 0x19
+    label: "twim1@0x19"
+twim1_p1a: Miscellaneous.R1_I2CDevice @ twim1 0x1a
+    label: "twim1@0x1a"
+twim1_p1b: Miscellaneous.R1_I2CDevice @ twim1 0x1b
+    label: "twim1@0x1b"
+twim1_p1c: Miscellaneous.R1_I2CDevice @ twim1 0x1c
+    label: "twim1@0x1c"
+twim1_p1d: Miscellaneous.R1_I2CDevice @ twim1 0x1d
+    label: "twim1@0x1d"
+twim1_p1e: Miscellaneous.R1_I2CDevice @ twim1 0x1e
+    label: "twim1@0x1e"
+twim1_p1f: Miscellaneous.R1_I2CDevice @ twim1 0x1f
+    label: "twim1@0x1f"
+twim1_p20: Miscellaneous.R1_I2CDevice @ twim1 0x20
+    label: "twim1@0x20"
+twim1_p21: Miscellaneous.R1_I2CDevice @ twim1 0x21
+    label: "twim1@0x21"
+twim1_p22: Miscellaneous.R1_I2CDevice @ twim1 0x22
+    label: "twim1@0x22"
+twim1_p23: Miscellaneous.R1_I2CDevice @ twim1 0x23
+    label: "twim1@0x23"
+twim1_p24: Miscellaneous.R1_I2CDevice @ twim1 0x24
+    label: "twim1@0x24"
+twim1_p25: Miscellaneous.R1_I2CDevice @ twim1 0x25
+    label: "twim1@0x25"
+twim1_p26: Miscellaneous.R1_I2CDevice @ twim1 0x26
+    label: "twim1@0x26"
+twim1_p27: Miscellaneous.R1_I2CDevice @ twim1 0x27
+    label: "twim1@0x27"
+twim1_p28: Miscellaneous.R1_I2CDevice @ twim1 0x28
+    label: "twim1@0x28"
+twim1_p29: Miscellaneous.R1_I2CDevice @ twim1 0x29
+    label: "twim1@0x29"
+twim1_p2a: Miscellaneous.R1_I2CDevice @ twim1 0x2a
+    label: "twim1@0x2a"
+twim1_p2b: Miscellaneous.R1_I2CDevice @ twim1 0x2b
+    label: "twim1@0x2b"
+twim1_p2c: Miscellaneous.R1_I2CDevice @ twim1 0x2c
+    label: "twim1@0x2c"
+twim1_p2d: Miscellaneous.R1_I2CDevice @ twim1 0x2d
+    label: "twim1@0x2d"
+twim1_p2e: Miscellaneous.R1_I2CDevice @ twim1 0x2e
+    label: "twim1@0x2e"
+twim1_p2f: Miscellaneous.R1_I2CDevice @ twim1 0x2f
+    label: "twim1@0x2f"
+twim1_p30: Miscellaneous.R1_I2CDevice @ twim1 0x30
+    label: "twim1@0x30"
+twim1_p31: Miscellaneous.R1_I2CDevice @ twim1 0x31
+    label: "twim1@0x31"
+twim1_p32: Miscellaneous.R1_I2CDevice @ twim1 0x32
+    label: "twim1@0x32"
+twim1_p33: Miscellaneous.R1_I2CDevice @ twim1 0x33
+    label: "twim1@0x33"
+twim1_p34: Miscellaneous.R1_I2CDevice @ twim1 0x34
+    label: "twim1@0x34"
+twim1_p35: Miscellaneous.R1_I2CDevice @ twim1 0x35
+    label: "twim1@0x35"
+twim1_p36: Miscellaneous.R1_I2CDevice @ twim1 0x36
+    label: "twim1@0x36"
+twim1_p37: Miscellaneous.R1_I2CDevice @ twim1 0x37
+    label: "twim1@0x37"
+twim1_p38: Miscellaneous.R1_I2CDevice @ twim1 0x38
+    label: "twim1@0x38"
+twim1_p39: Miscellaneous.R1_I2CDevice @ twim1 0x39
+    label: "twim1@0x39"
+twim1_p3a: Miscellaneous.R1_I2CDevice @ twim1 0x3a
+    label: "twim1@0x3a"
+twim1_p3b: Miscellaneous.R1_I2CDevice @ twim1 0x3b
+    label: "twim1@0x3b"
+twim1_p3c: Miscellaneous.R1_I2CDevice @ twim1 0x3c
+    label: "twim1@0x3c"
+twim1_p3d: Miscellaneous.R1_I2CDevice @ twim1 0x3d
+    label: "twim1@0x3d"
+twim1_p3e: Miscellaneous.R1_I2CDevice @ twim1 0x3e
+    label: "twim1@0x3e"
+twim1_p3f: Miscellaneous.R1_I2CDevice @ twim1 0x3f
+    label: "twim1@0x3f"
+twim1_p40: Miscellaneous.R1_I2CDevice @ twim1 0x40
+    label: "twim1@0x40"
+twim1_p41: Miscellaneous.R1_I2CDevice @ twim1 0x41
+    label: "twim1@0x41"
+twim1_p42: Miscellaneous.R1_I2CDevice @ twim1 0x42
+    label: "twim1@0x42"
+twim1_p43: Miscellaneous.R1_I2CDevice @ twim1 0x43
+    label: "twim1@0x43"
+twim1_p44: Miscellaneous.R1_I2CDevice @ twim1 0x44
+    label: "twim1@0x44"
+twim1_p45: Miscellaneous.R1_I2CDevice @ twim1 0x45
+    label: "twim1@0x45"
+twim1_p46: Miscellaneous.R1_I2CDevice @ twim1 0x46
+    label: "twim1@0x46"
+twim1_p47: Miscellaneous.R1_I2CDevice @ twim1 0x47
+    label: "twim1@0x47"
+twim1_p48: Miscellaneous.R1_I2CDevice @ twim1 0x48
+    label: "twim1@0x48"
+twim1_p49: Miscellaneous.R1_I2CDevice @ twim1 0x49
+    label: "twim1@0x49"
+twim1_p4a: Miscellaneous.R1_I2CDevice @ twim1 0x4a
+    label: "twim1@0x4a"
+twim1_p4b: Miscellaneous.R1_I2CDevice @ twim1 0x4b
+    label: "twim1@0x4b"
+twim1_p4c: Miscellaneous.R1_I2CDevice @ twim1 0x4c
+    label: "twim1@0x4c"
+twim1_p4d: Miscellaneous.R1_I2CDevice @ twim1 0x4d
+    label: "twim1@0x4d"
+twim1_p4e: Miscellaneous.R1_I2CDevice @ twim1 0x4e
+    label: "twim1@0x4e"
+twim1_p4f: Miscellaneous.R1_I2CDevice @ twim1 0x4f
+    label: "twim1@0x4f"
+twim1_p50: Miscellaneous.R1_I2CDevice @ twim1 0x50
+    label: "twim1@0x50"
+twim1_p51: Miscellaneous.R1_I2CDevice @ twim1 0x51
+    label: "twim1@0x51"
+twim1_p52: Miscellaneous.R1_I2CDevice @ twim1 0x52
+    label: "twim1@0x52"
+twim1_p53: Miscellaneous.R1_I2CDevice @ twim1 0x53
+    label: "twim1@0x53"
+twim1_p54: Miscellaneous.R1_I2CDevice @ twim1 0x54
+    label: "twim1@0x54"
+twim1_p55: Miscellaneous.R1_I2CDevice @ twim1 0x55
+    label: "twim1@0x55"
+twim1_p56: Miscellaneous.R1_I2CDevice @ twim1 0x56
+    label: "twim1@0x56"
+twim1_p57: Miscellaneous.R1_I2CDevice @ twim1 0x57
+    label: "twim1@0x57"
+twim1_p58: Miscellaneous.R1_I2CDevice @ twim1 0x58
+    label: "twim1@0x58"
+twim1_p59: Miscellaneous.R1_I2CDevice @ twim1 0x59
+    label: "twim1@0x59"
+twim1_p5a: Miscellaneous.R1_I2CDevice @ twim1 0x5a
+    label: "twim1@0x5a"
+twim1_p5b: Miscellaneous.R1_I2CDevice @ twim1 0x5b
+    label: "twim1@0x5b"
+twim1_p5c: Miscellaneous.R1_I2CDevice @ twim1 0x5c
+    label: "twim1@0x5c"
+twim1_p5d: Miscellaneous.R1_I2CDevice @ twim1 0x5d
+    label: "twim1@0x5d"
+twim1_p5e: Miscellaneous.R1_I2CDevice @ twim1 0x5e
+    label: "twim1@0x5e"
+twim1_p5f: Miscellaneous.R1_I2CDevice @ twim1 0x5f
+    label: "twim1@0x5f"
+twim1_p60: Miscellaneous.R1_I2CDevice @ twim1 0x60
+    label: "twim1@0x60"
+twim1_p61: Miscellaneous.R1_I2CDevice @ twim1 0x61
+    label: "twim1@0x61"
+twim1_p62: Miscellaneous.R1_I2CDevice @ twim1 0x62
+    label: "twim1@0x62"
+twim1_p63: Miscellaneous.R1_I2CDevice @ twim1 0x63
+    label: "twim1@0x63"
+twim1_p64: Miscellaneous.R1_I2CDevice @ twim1 0x64
+    label: "twim1@0x64"
+twim1_p65: Miscellaneous.R1_I2CDevice @ twim1 0x65
+    label: "twim1@0x65"
+twim1_p66: Miscellaneous.R1_I2CDevice @ twim1 0x66
+    label: "twim1@0x66"
+twim1_p67: Miscellaneous.R1_I2CDevice @ twim1 0x67
+    label: "twim1@0x67"
+twim1_p68: Miscellaneous.R1_I2CDevice @ twim1 0x68
+    label: "twim1@0x68"
+twim1_p69: Miscellaneous.R1_I2CDevice @ twim1 0x69
+    label: "twim1@0x69"
+twim1_p6a: Miscellaneous.R1_I2CDevice @ twim1 0x6a
+    label: "twim1@0x6a"
+twim1_p6b: Miscellaneous.R1_I2CDevice @ twim1 0x6b
+    label: "twim1@0x6b"
+twim1_p6c: Miscellaneous.R1_I2CDevice @ twim1 0x6c
+    label: "twim1@0x6c"
+twim1_p6d: Miscellaneous.R1_I2CDevice @ twim1 0x6d
+    label: "twim1@0x6d"
+twim1_p6e: Miscellaneous.R1_I2CDevice @ twim1 0x6e
+    label: "twim1@0x6e"
+twim1_p6f: Miscellaneous.R1_I2CDevice @ twim1 0x6f
+    label: "twim1@0x6f"
+twim1_p70: Miscellaneous.R1_I2CDevice @ twim1 0x70
+    label: "twim1@0x70"
+twim1_p71: Miscellaneous.R1_I2CDevice @ twim1 0x71
+    label: "twim1@0x71"
+twim1_p72: Miscellaneous.R1_I2CDevice @ twim1 0x72
+    label: "twim1@0x72"
+twim1_p73: Miscellaneous.R1_I2CDevice @ twim1 0x73
+    label: "twim1@0x73"
+twim1_p74: Miscellaneous.R1_I2CDevice @ twim1 0x74
+    label: "twim1@0x74"
+twim1_p75: Miscellaneous.R1_I2CDevice @ twim1 0x75
+    label: "twim1@0x75"
+twim1_p76: Miscellaneous.R1_I2CDevice @ twim1 0x76
+    label: "twim1@0x76"
+twim1_p77: Miscellaneous.R1_I2CDevice @ twim1 0x77
+    label: "twim1@0x77"
+twim2_p08: Miscellaneous.R1_I2CDevice @ twim2 0x08
+    label: "twim2@0x08"
+twim2_p09: Miscellaneous.R1_I2CDevice @ twim2 0x09
+    label: "twim2@0x09"
+twim2_p0a: Miscellaneous.R1_I2CDevice @ twim2 0x0a
+    label: "twim2@0x0a"
+twim2_p0b: Miscellaneous.R1_I2CDevice @ twim2 0x0b
+    label: "twim2@0x0b"
+twim2_p0c: Miscellaneous.R1_I2CDevice @ twim2 0x0c
+    label: "twim2@0x0c"
+twim2_p0d: Miscellaneous.R1_I2CDevice @ twim2 0x0d
+    label: "twim2@0x0d"
+twim2_p0e: Miscellaneous.R1_I2CDevice @ twim2 0x0e
+    label: "twim2@0x0e"
+twim2_p0f: Miscellaneous.R1_I2CDevice @ twim2 0x0f
+    label: "twim2@0x0f"
+twim2_p10: Miscellaneous.R1_I2CDevice @ twim2 0x10
+    label: "twim2@0x10"
+twim2_p11: Miscellaneous.R1_I2CDevice @ twim2 0x11
+    label: "twim2@0x11"
+twim2_p12: Miscellaneous.R1_I2CDevice @ twim2 0x12
+    label: "twim2@0x12"
+twim2_p13: Miscellaneous.R1_I2CDevice @ twim2 0x13
+    label: "twim2@0x13"
+twim2_p14: Miscellaneous.R1_I2CDevice @ twim2 0x14
+    label: "twim2@0x14"
+twim2_p15: Miscellaneous.R1_I2CDevice @ twim2 0x15
+    label: "twim2@0x15"
+twim2_p16: Miscellaneous.R1_I2CDevice @ twim2 0x16
+    label: "twim2@0x16"
+twim2_p17: Miscellaneous.R1_I2CDevice @ twim2 0x17
+    label: "twim2@0x17"
+twim2_p18: Miscellaneous.R1_I2CDevice @ twim2 0x18
+    label: "twim2@0x18"
+twim2_p19: Miscellaneous.R1_I2CDevice @ twim2 0x19
+    label: "twim2@0x19"
+twim2_p1a: Miscellaneous.R1_I2CDevice @ twim2 0x1a
+    label: "twim2@0x1a"
+twim2_p1b: Miscellaneous.R1_I2CDevice @ twim2 0x1b
+    label: "twim2@0x1b"
+twim2_p1c: Miscellaneous.R1_I2CDevice @ twim2 0x1c
+    label: "twim2@0x1c"
+twim2_p1d: Miscellaneous.R1_I2CDevice @ twim2 0x1d
+    label: "twim2@0x1d"
+twim2_p1e: Miscellaneous.R1_I2CDevice @ twim2 0x1e
+    label: "twim2@0x1e"
+twim2_p1f: Miscellaneous.R1_I2CDevice @ twim2 0x1f
+    label: "twim2@0x1f"
+twim2_p20: Miscellaneous.R1_I2CDevice @ twim2 0x20
+    label: "twim2@0x20"
+twim2_p21: Miscellaneous.R1_I2CDevice @ twim2 0x21
+    label: "twim2@0x21"
+twim2_p22: Miscellaneous.R1_I2CDevice @ twim2 0x22
+    label: "twim2@0x22"
+twim2_p23: Miscellaneous.R1_I2CDevice @ twim2 0x23
+    label: "twim2@0x23"
+twim2_p24: Miscellaneous.R1_I2CDevice @ twim2 0x24
+    label: "twim2@0x24"
+twim2_p25: Miscellaneous.R1_I2CDevice @ twim2 0x25
+    label: "twim2@0x25"
+twim2_p26: Miscellaneous.R1_I2CDevice @ twim2 0x26
+    label: "twim2@0x26"
+twim2_p27: Miscellaneous.R1_I2CDevice @ twim2 0x27
+    label: "twim2@0x27"
+twim2_p28: Miscellaneous.R1_I2CDevice @ twim2 0x28
+    label: "twim2@0x28"
+twim2_p29: Miscellaneous.R1_I2CDevice @ twim2 0x29
+    label: "twim2@0x29"
+twim2_p2a: Miscellaneous.R1_I2CDevice @ twim2 0x2a
+    label: "twim2@0x2a"
+twim2_p2b: Miscellaneous.R1_I2CDevice @ twim2 0x2b
+    label: "twim2@0x2b"
+twim2_p2c: Miscellaneous.R1_I2CDevice @ twim2 0x2c
+    label: "twim2@0x2c"
+twim2_p2d: Miscellaneous.R1_I2CDevice @ twim2 0x2d
+    label: "twim2@0x2d"
+twim2_p2e: Miscellaneous.R1_I2CDevice @ twim2 0x2e
+    label: "twim2@0x2e"
+twim2_p2f: Miscellaneous.R1_I2CDevice @ twim2 0x2f
+    label: "twim2@0x2f"
+twim2_p30: Miscellaneous.R1_I2CDevice @ twim2 0x30
+    label: "twim2@0x30"
+twim2_p31: Miscellaneous.R1_I2CDevice @ twim2 0x31
+    label: "twim2@0x31"
+twim2_p32: Miscellaneous.R1_I2CDevice @ twim2 0x32
+    label: "twim2@0x32"
+twim2_p33: Miscellaneous.R1_I2CDevice @ twim2 0x33
+    label: "twim2@0x33"
+twim2_p34: Miscellaneous.R1_I2CDevice @ twim2 0x34
+    label: "twim2@0x34"
+twim2_p35: Miscellaneous.R1_I2CDevice @ twim2 0x35
+    label: "twim2@0x35"
+twim2_p36: Miscellaneous.R1_I2CDevice @ twim2 0x36
+    label: "twim2@0x36"
+twim2_p37: Miscellaneous.R1_I2CDevice @ twim2 0x37
+    label: "twim2@0x37"
+twim2_p38: Miscellaneous.R1_I2CDevice @ twim2 0x38
+    label: "twim2@0x38"
+twim2_p39: Miscellaneous.R1_I2CDevice @ twim2 0x39
+    label: "twim2@0x39"
+twim2_p3a: Miscellaneous.R1_I2CDevice @ twim2 0x3a
+    label: "twim2@0x3a"
+twim2_p3b: Miscellaneous.R1_I2CDevice @ twim2 0x3b
+    label: "twim2@0x3b"
+twim2_p3c: Miscellaneous.R1_I2CDevice @ twim2 0x3c
+    label: "twim2@0x3c"
+twim2_p3d: Miscellaneous.R1_I2CDevice @ twim2 0x3d
+    label: "twim2@0x3d"
+twim2_p3e: Miscellaneous.R1_I2CDevice @ twim2 0x3e
+    label: "twim2@0x3e"
+twim2_p3f: Miscellaneous.R1_I2CDevice @ twim2 0x3f
+    label: "twim2@0x3f"
+twim2_p40: Miscellaneous.R1_I2CDevice @ twim2 0x40
+    label: "twim2@0x40"
+twim2_p41: Miscellaneous.R1_I2CDevice @ twim2 0x41
+    label: "twim2@0x41"
+twim2_p42: Miscellaneous.R1_I2CDevice @ twim2 0x42
+    label: "twim2@0x42"
+twim2_p43: Miscellaneous.R1_I2CDevice @ twim2 0x43
+    label: "twim2@0x43"
+twim2_p44: Miscellaneous.R1_I2CDevice @ twim2 0x44
+    label: "twim2@0x44"
+twim2_p45: Miscellaneous.R1_I2CDevice @ twim2 0x45
+    label: "twim2@0x45"
+twim2_p46: Miscellaneous.R1_I2CDevice @ twim2 0x46
+    label: "twim2@0x46"
+twim2_p47: Miscellaneous.R1_I2CDevice @ twim2 0x47
+    label: "twim2@0x47"
+twim2_p48: Miscellaneous.R1_I2CDevice @ twim2 0x48
+    label: "twim2@0x48"
+twim2_p49: Miscellaneous.R1_I2CDevice @ twim2 0x49
+    label: "twim2@0x49"
+twim2_p4a: Miscellaneous.R1_I2CDevice @ twim2 0x4a
+    label: "twim2@0x4a"
+twim2_p4b: Miscellaneous.R1_I2CDevice @ twim2 0x4b
+    label: "twim2@0x4b"
+twim2_p4c: Miscellaneous.R1_I2CDevice @ twim2 0x4c
+    label: "twim2@0x4c"
+twim2_p4d: Miscellaneous.R1_I2CDevice @ twim2 0x4d
+    label: "twim2@0x4d"
+twim2_p4e: Miscellaneous.R1_I2CDevice @ twim2 0x4e
+    label: "twim2@0x4e"
+twim2_p4f: Miscellaneous.R1_I2CDevice @ twim2 0x4f
+    label: "twim2@0x4f"
+twim2_p50: Miscellaneous.R1_I2CDevice @ twim2 0x50
+    label: "twim2@0x50"
+twim2_p51: Miscellaneous.R1_I2CDevice @ twim2 0x51
+    label: "twim2@0x51"
+twim2_p52: Miscellaneous.R1_I2CDevice @ twim2 0x52
+    label: "twim2@0x52"
+twim2_p53: Miscellaneous.R1_I2CDevice @ twim2 0x53
+    label: "twim2@0x53"
+twim2_p54: Miscellaneous.R1_I2CDevice @ twim2 0x54
+    label: "twim2@0x54"
+twim2_p55: Miscellaneous.R1_I2CDevice @ twim2 0x55
+    label: "twim2@0x55"
+twim2_p56: Miscellaneous.R1_I2CDevice @ twim2 0x56
+    label: "twim2@0x56"
+twim2_p57: Miscellaneous.R1_I2CDevice @ twim2 0x57
+    label: "twim2@0x57"
+twim2_p58: Miscellaneous.R1_I2CDevice @ twim2 0x58
+    label: "twim2@0x58"
+twim2_p59: Miscellaneous.R1_I2CDevice @ twim2 0x59
+    label: "twim2@0x59"
+twim2_p5a: Miscellaneous.R1_I2CDevice @ twim2 0x5a
+    label: "twim2@0x5a"
+twim2_p5b: Miscellaneous.R1_I2CDevice @ twim2 0x5b
+    label: "twim2@0x5b"
+twim2_p5c: Miscellaneous.R1_I2CDevice @ twim2 0x5c
+    label: "twim2@0x5c"
+twim2_p5d: Miscellaneous.R1_I2CDevice @ twim2 0x5d
+    label: "twim2@0x5d"
+twim2_p5e: Miscellaneous.R1_I2CDevice @ twim2 0x5e
+    label: "twim2@0x5e"
+twim2_p5f: Miscellaneous.R1_I2CDevice @ twim2 0x5f
+    label: "twim2@0x5f"
+twim2_p60: Miscellaneous.R1_I2CDevice @ twim2 0x60
+    label: "twim2@0x60"
+twim2_p61: Miscellaneous.R1_I2CDevice @ twim2 0x61
+    label: "twim2@0x61"
+twim2_p62: Miscellaneous.R1_I2CDevice @ twim2 0x62
+    label: "twim2@0x62"
+twim2_p63: Miscellaneous.R1_I2CDevice @ twim2 0x63
+    label: "twim2@0x63"
+twim2_p64: Miscellaneous.R1_I2CDevice @ twim2 0x64
+    label: "twim2@0x64"
+twim2_p65: Miscellaneous.R1_I2CDevice @ twim2 0x65
+    label: "twim2@0x65"
+twim2_p66: Miscellaneous.R1_I2CDevice @ twim2 0x66
+    label: "twim2@0x66"
+twim2_p67: Miscellaneous.R1_I2CDevice @ twim2 0x67
+    label: "twim2@0x67"
+twim2_p68: Miscellaneous.R1_I2CDevice @ twim2 0x68
+    label: "twim2@0x68"
+twim2_p69: Miscellaneous.R1_I2CDevice @ twim2 0x69
+    label: "twim2@0x69"
+twim2_p6a: Miscellaneous.R1_I2CDevice @ twim2 0x6a
+    label: "twim2@0x6a"
+twim2_p6b: Miscellaneous.R1_I2CDevice @ twim2 0x6b
+    label: "twim2@0x6b"
+twim2_p6c: Miscellaneous.R1_I2CDevice @ twim2 0x6c
+    label: "twim2@0x6c"
+twim2_p6d: Miscellaneous.R1_I2CDevice @ twim2 0x6d
+    label: "twim2@0x6d"
+twim2_p6e: Miscellaneous.R1_I2CDevice @ twim2 0x6e
+    label: "twim2@0x6e"
+twim2_p6f: Miscellaneous.R1_I2CDevice @ twim2 0x6f
+    label: "twim2@0x6f"
+twim2_p70: Miscellaneous.R1_I2CDevice @ twim2 0x70
+    label: "twim2@0x70"
+twim2_p71: Miscellaneous.R1_I2CDevice @ twim2 0x71
+    label: "twim2@0x71"
+twim2_p72: Miscellaneous.R1_I2CDevice @ twim2 0x72
+    label: "twim2@0x72"
+twim2_p73: Miscellaneous.R1_I2CDevice @ twim2 0x73
+    label: "twim2@0x73"
+twim2_p74: Miscellaneous.R1_I2CDevice @ twim2 0x74
+    label: "twim2@0x74"
+twim2_p75: Miscellaneous.R1_I2CDevice @ twim2 0x75
+    label: "twim2@0x75"
+twim2_p76: Miscellaneous.R1_I2CDevice @ twim2 0x76
+    label: "twim2@0x76"
+twim2_p77: Miscellaneous.R1_I2CDevice @ twim2 0x77
+    label: "twim2@0x77"

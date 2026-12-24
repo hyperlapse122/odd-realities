@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = [
+  "apps/emulator/rust/crates/even-emulator-core",
+  "apps/emulator/rust/crates/even-emulator-cli",
+  "apps/emulator/rust/crates/even-emulator-bridge",
+  "apps/emulator/rust/crates/even-emulator-node",
+  "apps/emulator/rust/crates/even-emulator-gpui",
+]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+sha2 = "0.10"
+png = "0.17"
+base64 = "0.22"
+clap = { version = "4", features = ["derive"] }
+signal-hook = "0.3"
+napi = { version = "3", default-features = false, features = ["napi9", "serde-json"] }
+napi-derive = "3"
+napi-build = "2"
+gpui-kit = "1"

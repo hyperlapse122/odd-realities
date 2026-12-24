@@ -1,0 +1,8 @@
+{
+  "name": "even-notifications",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Android Expo module for notification access and captured notification events",
+  "main": "index.ts",
+  "license": "Apache-2.0"
+}

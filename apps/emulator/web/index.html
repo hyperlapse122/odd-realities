@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Even Emulator · G2 + R1</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">◉</span>
+    <div>
+      <h1>Even Emulator</h1>
+      <p>G2 + R1 firmware workbench</p>
+    </div>
+  </div>
+  <div class="status-strip" id="status-strip">
+    <span class="pill" id="backend-pill">backend: …</span>
+    <span class="pill" id="time-pill">t = 0 ms</span>
+    <span class="pill" id="fw-pill">firmware: …</span>
+    <span class="pill" id="events-pill">0 events</span>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage">
+    <div class="panel lens-panel">
+      <div class="panel-head">
+        <h2>G2 lens <span class="dim">576 × 288 · 4-bit</span></h2>
+        <div class="head-actions">
+          <button class="ghost" id="btn-screenshot">Save PNG</button>
+          <button class="ghost" id="btn-advance">+250 ms</button>
+        </div>
+      </div>
+      <div class="lens-wrap">
+        <canvas id="lens" width="576" height="288" aria-label="Even G2 lens framebuffer"></canvas>
+        <div class="lens-scan"></div>
+        <div class="lens-label">EVEN G2 · RIGHT LENS</div>
+      </div>
+      <div class="touch-row">
+        <div class="touchpad" id="touchpad" title="Click / double-click / long-press / drag to scroll">
+          <span>TAP · DOUBLE · LONG · DRAG</span>
+        </div>
+        <div class="gesture-grid">
+          <button data-gesture="click">Click</button>
+          <button data-gesture="double_click">Double</button>
+          <button data-gesture="triple_click">Triple</button>
+          <button data-gesture="long_press">Long press</button>
+          <button data-gesture="scroll_up">Scroll ↑</button>
+          <button data-gesture="scroll_down">Scroll ↓</button>
+          <button data-gesture="head_up">Head up</button>
+          <button data-gesture="head_down">Head down</button>
+          <button id="btn-wake-word">“Hey Even”</button>
+          <button id="btn-case">Case event</button>
+          <button id="btn-eai">EvenAI wake</button>
+        </div>
+      </div>
+      <div class="slider-row">
+        <label>Battery <input type="range" id="battery" min="0" max="100" value="84"><output id="battery-val">84%</output></label>
+        <label>ALS lux <input type="range" id="als" min="0" max="4095" value="320"><output id="als-val">320</output></label>
+        <label>IMU pitch <input type="range" id="pitch" min="-90" max="90" value="0"><output id="pitch-val">0°</output></label>
+        <label>Mic gain <input type="range" id="mic-gain" min="0" max="60" value="30"><output id="mic-gain-val">30</output></label>
+      </div>
+    </div>
+
+    <div class="panel events-panel">
+      <div class="panel-head">
+        <h2>Event stream</h2>
+        <div class="head-actions">
+          <select id="event-filter">
+            <option value="">all devices</option>
+            <option value="g2">g2</option>
+            <option value="g2_l">g2_l</option>
+            <option value="r1">r1</option>
+            <option value="phone">phone</option>
+          </select>
+          <button class="ghost" id="btn-clear-events">Clear view</button>
+        </div>
+      </div>
+      <div class="event-list" id="event-list"></div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="g2">G2 protocol</button>
+      <button class="tab" data-tab="r1">R1 ring</button>
+      <button class="tab" data-tab="hardware">Hardware</button>
+      <button class="tab" data-tab="features">Features</button>
+      <button class="tab" data-tab="schema">Schema</button>
+      <button class="tab" data-tab="scenarios">Scenarios</button>
+      <button class="tab" data-tab="state">State</button>
+    </nav>
+
+    <div class="tab-body active" data-panel="g2">
+      <h3>Send service message</h3>
+      <div class="field-grid">
+        <label>Service
+          <select id="g2-sid">
+            <option value="0x80">0x80 DevCfg</option>
+            <option value="0x09">0x09 G2Setting</option>
+            <option value="0xE0">0xE0 EvenHub</option>
+            <option value="0x07">0x07 EvenAI</option>
+            <option value="0x04">0x04 Notification</option>
+            <option value="0x0C">0x0C Quicklist</option>
+            <option value="0x0E">0x0E Health</option>
+            <option value="0x1F">0x1F DashboardExt</option>
+            <option value="0x01">0x01 Dashboard</option>
+            <option value="0x03">0x03 Menu</option>
+            <option value="0x05">0x05 Translate</option>
+            <option value="0x06">0x06 Teleprompt</option>
+            <option value="0x08">0x08 Navigation</option>
+            <option value="0x0B">0x0B Conversate</option>
+            <option value="0x12">0x12 Note</option>
+            <option value="0x20">0x20 ModuleConfig</option>
+            <option value="0x30">0x30 Terminal</option>
+            <option value="0x81">0x81 GlassesCase</option>
+            <option value="0x91">0x91 RingRelay</option>
+            <option value="0x0A">0x0A Transcribe</option>
+            <option value="0x0D">0x0D SyncInfo</option>
+            <option value="0x10">0x10 Onboarding</option>
+            <option value="0x0F">0x0F Logger</option>
+            <option value="0x11">0x11 Tracepoint</option>
+            <option value="0x13">0x13 AudioReport</option>
+          </select>
+        </label>
+        <label>Message
+          <input id="g2-message" list="message-list" placeholder="DevCfgDataPackage" value="DevCfgDataPackage">
+          <datalist id="message-list"></datalist>
+        </label>
+      </div>
+      <label>Fields (JSON, schema-driven)
+        <textarea id="g2-fields" rows="7" spellcheck="false">{"commandId": 4, "magicRandom": 1, "authMgr": {"secAuth": true, "phoneType": 4}}</textarea>
+      </label>
+      <div class="preset-row">
+        <button class="mini" data-preset="auth">Auth</button>
+        <button class="mini" data-preset="role">Role RIGHT</button>
+        <button class="mini" data-preset="time">Time sync</button>
+        <button class="mini" data-preset="settings">Settings report</button>
+        <button class="mini" data-preset="evenhub">EvenHub text page</button>
+        <button class="mini" data-preset="eai">EvenAI wake</button>
+        <button class="mini" data-preset="notif">Notification ctrl</button>
+      </div>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="g2-syncboth" checked> syncBoth (flag 0x20)</label>
+        <button id="btn-g2-send" class="primary">Send G2 message</button>
+      </div>
+      <hr>
+      <h3>Raw AA wire</h3>
+      <div class="raw-row">
+        <select id="g2-channel"><option value="g2_r">g2_r</option><option value="g2_l">g2_l</option></select>
+        <input id="g2-raw" placeholder="AA 21 … hex">
+        <button id="btn-g2-raw">Send raw</button>
+      </div>
+      <div class="audit-result" id="g2-result"></div>
+    </div>
+
+    <div class="tab-body" data-panel="r1">
+      <h3>R1 vitals & sensors</h3>
+      <div class="field-grid">
+        <label>Heart rate <input type="number" id="r1-hr" value="72" min="30" max="220"></label>
+        <label>SpO₂ <input type="number" id="r1-spo2" value="98" min="70" max="100"></label>
+        <label>HRV (ms) <input type="number" id="r1-hrv" value="48"></label>
+        <label>Temp (°C) <input type="number" id="r1-temp" value="36.6" step="0.1"></label>
+        <label>Steps <input type="number" id="r1-steps" value="4200"></label>
+        <label>Battery <input type="number" id="r1-battery" value="78" min="0" max="100"></label>
+      </div>
+      <div class="preset-row">
+        <button class="mini" id="r1-wear-on">Wear on</button>
+        <button class="mini" id="r1-wear-off">Wear off</button>
+        <button class="mini" id="r1-push-hr">Push HR</button>
+        <button class="mini" id="r1-push-spo2">Push SpO₂</button>
+        <button class="mini" id="r1-push-hrv">Push HRV</button>
+        <button class="mini" id="r1-push-temp">Push temp</button>
+        <button class="mini" id="r1-push-battery">Push battery</button>
+        <button class="mini" id="r1-push-steps">Push steps</button>
+        <button class="mini" id="r1-sleep-start">Start sleep</button>
+        <button class="mini" id="r1-sleep-end">End sleep</button>
+        <button class="mini" id="r1-touch">Ring tap</button>
+        <button class="mini" id="r1-charge-on">Charging on</button>
+        <button class="mini" id="r1-dfu">DFU mode</button>
+      </div>
+      <h3>R1 v2 wire</h3>
+      <div class="field-grid three">
+        <label>Module
+          <select id="r1-module"><option value="system">system</option><option value="heartRate">heartRate</option><option value="spo2">spo2</option><option value="temperature">temperature</option><option value="hrv">hrv</option><option value="activity">activity</option><option value="sleep">sleep</option><option value="sportState">sportState</option><option value="vivo">vivo</option></select>
+        </label>
+        <label>cmd <input id="r1-cmd" value="0" placeholder="0 or heartRate"></label>
+        <label>sub <input id="r1-sub" value="deviceStatus" placeholder="deviceStatus or ordinal"></label>
+      </div>
+      <div class="field-grid three">
+        <label>status <input id="r1-status" value="0"></label>
+        <label>serial <input id="r1-serial" value="1"></label>
+        <label>CRC variant
+          <select id="r1-variant"><option value="firmware">firmware CRC32C LE</option><option value="app">app IEEE BE</option></select>
+        </label>
+      </div>
+      <label>Payload hex <input id="r1-payload" placeholder="optional hex"></label>
+      <button id="btn-r1-send" class="primary">Send R1 v2</button>
+      <div class="r1-cards" id="r1-cards"></div>
+      <div class="audit-result" id="r1-result"></div>
+    </div>
+
+    <div class="tab-body" data-panel="hardware">
+      <h3>Hardware controls</h3>
+      <div class="preset-row">
+        <button class="mini" data-hw="g2">G2 snapshot</button>
+        <button class="mini" data-hw="r1">R1 snapshot</button>
+      </div>
+      <div id="hardware-grid" class="hardware-grid"></div>
+      <h3>Backend</h3>
+      <div id="backend-detail" class="mono-box"></div>
+    </div>
+
+    <div class="tab-body" data-panel="features">
+      <h3>Feature catalog</h3>
+      <div id="features-list"></div>
+    </div>
+
+    <div class="tab-body" data-panel="schema">
+      <h3>Protobuf schema browser</h3>
+      <div class="row">
+        <input id="schema-search" placeholder="Filter messages…">
+        <button id="btn-schema-load">Load fields</button>
+      </div>
+      <div class="schema-list" id="schema-list"></div>
+      <pre class="mono-box" id="schema-fields"></pre>
+    </div>
+
+    <div class="tab-body" data-panel="scenarios">
+      <h3>Deterministic scenarios</h3>
+      <div class="row">
+        <select id="scenario-select"></select>
+        <button id="btn-scenario-run" class="primary">Run</button>
+      </div>
+      <pre class="mono-box" id="scenario-result"></pre>
+    </div>
+
+    <div class="tab-body" data-panel="state">
+      <h3>Snapshot</h3>
+      <pre class="mono-box" id="snapshot-json"></pre>
+      <h3>Capabilities</h3>
+      <pre class="mono-box" id="capabilities-json"></pre>
+    </div>
+  </aside>
+</main>
+<div id="toast" class="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

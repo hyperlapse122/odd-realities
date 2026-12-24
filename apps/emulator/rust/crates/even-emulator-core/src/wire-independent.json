@@ -1,0 +1,10 @@
+{
+  "messages": {
+    "DevCfgDataPackage": [[1, "commandId", "Command", false], [2, "magicRandom", "int", false], [3, "authMgr", "AuthMgr", false]],
+    "AuthMgr": [[1, "secAuth", "bool", false], [2, "phoneType", "PhoneType", false], [3, "result", "Result", false]],
+    "List_ItemContainerProperty": [[1, "ItemCount", "int", false], [2, "ItemWidth", "int", false], [3, "selectBorder", "int", false], [4, "ItemName", "string", true]],
+    "rWeatherStatus": [[1, "temperature", "float", false]],
+    "Stock": [[3, "marketCap", "double", false]]
+  },
+  "enums": {"Command": {}, "PhoneType": {}, "Result": {}}
+}

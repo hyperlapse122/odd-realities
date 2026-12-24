@@ -1,0 +1,21 @@
+[package]
+name = "even-emulator-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "even-emu command line, HTTP and stdio surfaces for the Even G2/R1 emulator"
+
+[[bin]]
+name = "even-emu"
+path = "src/main.rs"
+
+[features]
+full-schema-tests = ["even-emulator-core/full-schema-tests"]
+
+[dependencies]
+even-emulator-core = { path = "../even-emulator-core" }
+even-emulator-bridge = { path = "../even-emulator-bridge" }
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+signal-hook.workspace = true

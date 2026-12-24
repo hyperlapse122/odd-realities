@@ -1,0 +1,15 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+allowBuilds:
+  esbuild: true
+
+catalog:
+  expo: "~58.1.4"
+  react: "19.3.0"
+  react-native: "0.88.2"
+  typescript: "~6.0.3"
+
+overrides:
+  "minimatch@10.2.6": "11.0.22"

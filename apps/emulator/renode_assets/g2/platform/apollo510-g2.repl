@@ -1,0 +1,180 @@
+// g2emu FAST platform = apollo510-m1-stream.repl with every Python.PythonPeripheral replaced by its
+// native C# port from g2emu/cs/ (G2emu.* classes; same addresses, sizes, IRQs and behaviour).
+// The classes are compiled on the fly by `include @cs/<Name>.cs` in boot-fast.resc, which must run
+// BEFORE this file is loaded. Select with G2EMU_PERIPH=cs (default) / py (Python fallback).
+//
+// (Python flavour: apollo510-m1-stream.repl = the bring-up dashboard platform with the
+// STREAMING Nema capture g2emu/py/nema_gpu_stream.py.)
+// Even G2 -- Apollo510B (Cortex-M55) M1 platform.
+// Extends the probe (apollo510.repl) with behavioral peripheral models so
+// apollo_main gets past C startup, the ADC board-revision detect, and the
+// am_hal_delay_us / power-init sequence that follow it.
+//
+// Peripheral bases/offsets: apollo510_regs.py (AmbiqSuite SDK5.1.0 apollo510.h).
+// MMIO not covered by a model stays plain memory (reads 0 / stores silently)
+// so stray accesses don't fault -- same permissive approach as the probe and
+// as Renode's own ambiq-apollo4 platform (which SilenceRange's MCUCTRL).
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m55"
+    nvic: nvic
+    PerformanceInMips: 250
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    -> cpu@0
+
+// ITCM. The am_hal_delay_us cycle-delay helper lives at ITCM 0x40 and is
+// called via `bl 0x40` (fw 0x48ac6e). apollo_main's own C-startup copies the
+// delay loop (`subs r0,#1; bne` ... `bx lr`) into ITCM 0x40 before any delay
+// is issued -- verified: ITCM[0x40]=0x3801 after startup -- so no stub is
+// needed here (an earlier 0x40 'lockup' was just the emulator sampling PC
+// inside that legitimate, long busy-wait loop).
+bootrom: Memory.MappedMemory @ sysbus 0x02000000
+    size: 0x00020000
+
+itcm: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x00040000
+
+mram: Memory.MappedMemory @ sysbus 0x00400000
+    size: 0x00400000
+
+dtcm_ssram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x00400000
+
+// --- peripheral MMIO, carved around the modelled blocks -------------------
+periph_lo0: Memory.MappedMemory @ sysbus 0x40000000
+    size: 0x00004000
+
+clkgen: G2emu.G2ClkgenRtc @ sysbus 0x40004000
+    size: 0x1000
+
+periph_lo1: Memory.MappedMemory @ sysbus 0x40005000
+    size: 0x00003000
+
+// CTIMER block (0x40008000). A clock-calibration routine (fw 0x4e984c) spins
+// reading the counter at 0x400083c4 until it advances; it must tick. Renode's
+// Apollo4 timer model drives these counters off virtual time.
+timer: G2emu.G2Timer @ sysbus 0x40008000
+    size: 0x800
+    0 -> nvic@67
+    1 -> nvic@68
+    2 -> nvic@69
+    3 -> nvic@70
+    4 -> nvic@71
+    5 -> nvic@72
+    6 -> nvic@73
+    7 -> nvic@74
+    8 -> nvic@75
+    9 -> nvic@76
+    10 -> nvic@77
+    11 -> nvic@78
+    12 -> nvic@79
+    13 -> nvic@80
+    14 -> nvic@81
+    15 -> nvic@82
+
+stimer: G2emu.G2Stimer @ sysbus 0x40008800
+    size: 0x800
+    0 -> nvic@32
+    1 -> nvic@33
+    2 -> nvic@34
+    3 -> nvic@35
+    4 -> nvic@36
+    5 -> nvic@37
+    6 -> nvic@38
+    7 -> nvic@39
+    8 -> nvic@40
+
+// MCUCTRL (0x40020000) lives in this block -> permissive plain memory.
+periph_lo2a: Memory.MappedMemory @ sysbus 0x40009000
+    size: 0x00007000
+
+// GPIO block 0x40010000 (PAD config + input/output words; GPIO117 GPIO156 GPIO27 strap model).
+gpio: G2emu.G2Gpio @ sysbus 0x40010000
+    size: 0x1000
+    codec: uart3
+
+periph_lo2b: Memory.MappedMemory @ sysbus 0x40011000
+    size: 0x00010000
+
+pwrctrl: G2emu.G2Pwrctrl @ sysbus 0x40021000
+    size: 0x1000
+    domainStatus: true
+
+periph_lo3: Memory.MappedMemory @ sysbus 0x40022000
+    size: 0x00016000
+
+// Behavioral ADC board-detect model (see adc_boarddetect.py; C# port cs/G2AdcBoardDetect.cs).
+adc: G2emu.G2AdcBoardDetect @ sysbus 0x40038000
+    size: 0x1000
+
+// UART0..3 (PL011-compatible). UART0=0x40039000 is the master/slave lens sync link (TX DMA,
+// TinyFrame); G2Uart index 0 answers as the slave lens. Bases per
+// apollo510_regs.py (stride 0x1000).
+// g2emu: the firmware's FreeRTOS+CLI shell (`uart_shell`) and its log output live on UART1
+// (verified live: the log comes out of UART1, the HAL instance table @0x20002ae0 entry 1 has the
+// shell RX callback 0x562acf). UART1 is a custom model (cs/G2Uart1Shell.cs, port of uart_shell.py) because the HAL hands RX
+// bytes to the shell only on the PL011 receive-timeout interrupt and waits for an Ambiq TX-complete
+// interrupt after each write, neither of which Renode's UART.PL011 raises. Type into the shell with
+// `sysbus WriteDoubleWord 0x4003aff4 <up to 4 bytes LE>`; output goes to $G2_CAPTURE_OUT/uart1.txt.
+// UART2 exposes the raw charging-case link for RX injection and TX capture.
+uart0: G2emu.G2Uart @ sysbus 0x40039000
+    uartIndex: 0
+
+uart1: G2emu.G2Uart1Shell @ sysbus 0x4003A000
+    size: 0x1000
+
+uart2: G2emu.G2Uart @ sysbus 0x4003B000
+    uartIndex: 2
+
+uart3: G2emu.G2Uart @ sysbus 0x4003C000
+    uartIndex: 3
+
+periph_hi0: Memory.MappedMemory @ sysbus 0x4003D000
+    size: 0x00013000
+
+// IOM0..7 (I2C/SPI masters), 0x40050000 stride 0x1000. The nPMx PMIC backend
+// (npmx_backend_i2c_read/write) drives the PMIC over one of these; the HAL's
+// blocking transfer must complete for npmx_backend_init to populate device
+// slots. See iom_i2c.py (C# port: cs/G2Iom.cs).
+iom: G2emu.G2Iom @ sysbus 0x40050000
+    size: 0x8000
+
+periph_hi1: Memory.MappedMemory @ sysbus 0x40058000
+    size: 0x00008000
+
+// MSPI0..3 (0x40060000 stride 0x1000) -- external QSPI flash + microLED panel
+// controllers. Readiness stub so board-init's MSPI bring-up polls terminate.
+mspi: G2emu.G2Mspi @ sysbus 0x40060000
+    size: 0x4000
+
+periph_hi2: Memory.MappedMemory @ sysbus 0x40064000
+    size: 0x0002C000
+
+// Nema GPU (0x40090000, IRQ 28 pended via NVIC ISPR0 by the model). See
+// draw-deps.md s1: HW ID 0x1ec must read 0x86362000 or every draw no-ops.
+nema: G2emu.G2NemaStream @ sysbus 0x40090000
+    size: 0x1000
+
+// PDM0 (0x40201000, IRQ48) and I2S0 (0x40208000, IRQ44) audio capture peripherals.
+pdm0: G2emu.G2Pdm @ sysbus 0x40201000
+    size: 0x1000
+
+periph_hi3a: Memory.MappedMemory @ sysbus 0x40091000
+    size: 0x00170000
+
+periph_hi3b: Memory.MappedMemory @ sysbus 0x40202000
+    size: 0x00006000
+
+i2s0: G2emu.G2I2s @ sysbus 0x40208000
+    size: 0x1000
+
+periph_hi3c: Memory.MappedMemory @ sysbus 0x40209000
+    size: 0x0FDF7000
+
+xip: Memory.MappedMemory @ sysbus 0x80000000
+    size: 0x02000000
+
+// Emulator-only scratch registers for CPU-hook counters and runner status (not a firmware device).
+trace: G2emu.G2Trace @ sysbus 0x5F001000
+    size: 0x1000

@@ -1,0 +1,30 @@
+[package]
+name = "even-emulator-gpui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Headed GPUI + gpui-kit workbench for the Even G2/R1 emulator"
+
+[lib]
+name = "even_emulator_gpui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "even-emu-gpui"
+path = "src/main.rs"
+
+[features]
+default = []
+driver = ["gpui-kit/driver"]
+full-schema-tests = ["even-emulator-core/full-schema-tests"]
+
+[dependencies]
+even-emulator-core = { path = "../even-emulator-core" }
+even-emulator-bridge = { path = "../even-emulator-bridge" }
+futures = "0.3"
+gpui-kit.workspace = true
+image = { version = "0.25", default-features = false }
+serde_json.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }

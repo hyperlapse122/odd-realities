@@ -1,0 +1,16 @@
+{
+  "name": "G2 + R1 offline pairing",
+  "description": "Authenticate G2, sync time, bind R1 via pairAuth and linkToGlasses, read settings and device info.",
+  "steps": [
+    {"op": "reset", "device": "all"},
+    {"op": "g2_message", "message": "DevCfgDataPackage", "sid": "0x80", "fields": {"commandId": 4, "magicRandom": 1, "authMgr": {"secAuth": true, "phoneType": 4}}},
+    {"op": "g2_message", "message": "DevCfgDataPackage", "sid": "0x80", "fields": {"commandId": 5, "magicRandom": 2, "roleChange": {"asCmdRole": 1}}},
+    {"op": "g2_message", "message": "DevCfgDataPackage", "sid": "0x80", "fields": {"commandId": 128, "magicRandom": 3, "timeSync": {"timestamp": 1797504000, "timezone": 0}}},
+    {"op": "r1_send", "module": "system", "cmd": 0, "sub": "pairAuth", "status": 2, "payload": "01"},
+    {"op": "r1_send", "module": "system", "cmd": 0, "sub": "systemSettingsStatus", "status": 0},
+    {"op": "r1_send", "module": "system", "cmd": 0, "sub": "healthSettingsStatus", "status": 0},
+    {"op": "r1_send", "module": "system", "cmd": 0, "sub": "linkToGlasses", "status": 2, "payload": "010203040506111213141516"},
+    {"op": "g2_message", "message": "DevCfgDataPackage", "sid": "0x80", "fields": {"commandId": 6, "magicRandom": 4, "ringInfo": {"connectRing": true, "ringMac": [1, 2, 3, 4, 5, 6], "ringName": "EVEN R1_010203"}}},
+    {"op": "advance", "ms": 1000}
+  ]
+}

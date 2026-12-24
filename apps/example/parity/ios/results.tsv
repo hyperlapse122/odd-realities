@@ -1,0 +1,5 @@
+action	platform	result	evidence
+action-glassapps-g2-set-language-index	ios	pass	wire_in g2_r/5401#1680 g2 sid=0x20 cmd=0 fields=3
+action-glassapps-g2-set-dashboard-auto-close	ios	pass	wire_in g2_r/5401#1716 g2 sid=0x20 cmd=0 fields=4
+action-settings-g2-set-universe	ios	pass	wire_in g2_r/5401#1735 g2 sid=0x09 cmd=1 fields=3 | wire_in g2_r/5401#1735 g2 sid=0x09 cmd=1 fields=3 | wire_in g2_r/5401#1735 g2 sid=0x09 cmd=1 fields=3 | wire_in g2_r/5401#1735 g2 sid=0x09 cmd=1 fields=3 | wire_in g2_r/5401#1735 g2 sid=0x09 cmd=1 fields=3 | ui settings-last-ack="Settings: G2_UNIVERSE_TX saved"
+action-console-g2-refresh-config	ios	pass	wire_in g2_r/5401#1812 g2 sid=0x09 cmd=2 fields=4 | ui console-feedback-ok="Settings refreshed from glasses"

@@ -1,0 +1,15 @@
+# cargo nextest runs each test in its own process, so the Renode monitor port lease
+# (backend/renode/process.rs) is what keeps parallel Renode tests apart.
+
+[test-groups]
+# One Renode test at a time: a test can boot G2 and R1 together (two Renode processes),
+# and each one keeps a core busy. Raise this on an idle host.
+renode = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = 'package(even-emulator-core) & binary(/^renode/)'
+test-group = 'renode'
+slow-timeout = { period = "120s", terminate-after = 5 }
+
+[profile.default]
+fail-fast = false

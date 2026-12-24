@@ -1,0 +1,16 @@
+{
+  "name": "G2 EvenHub text page",
+  "description": "Authenticate the G2, set the pipe role, push an EvenHub text page, then trigger a click event.",
+  "steps": [
+    {"op": "reset", "device": "g2"},
+    {"op": "g2_message", "message": "DevCfgDataPackage", "sid": "0x80", "fields": {"commandId": 4, "magicRandom": 1, "authMgr": {"secAuth": true, "phoneType": 4}}},
+    {"op": "advance", "ms": 250},
+    {"op": "g2_message", "message": "DevCfgDataPackage", "sid": "0x80", "fields": {"commandId": 5, "magicRandom": 2, "roleChange": {"asCmdRole": 1}}},
+    {"op": "advance", "ms": 100},
+    {"op": "g2_message", "message": "evenhub_main_msg_ctx", "sid": "0xE0", "flags": 32, "fields": {"Cmd": 0, "MagicRandom": 3, "CreateMessage": {"ContainerTotalNum": 1, "TextObject": [{"ContainerID": 1, "ContainerName": "main", "IsEventCapture": 1, "Content": "Even Emulator\nHello from the lens", "XPosition": 12, "YPosition": 12, "Width": 280, "Height": 80}], "widgetId": 10000}}},
+    {"op": "advance", "ms": 200},
+    {"op": "inject", "device": "g2", "kind": "gesture", "payload": {"action": "click"}},
+    {"op": "advance", "ms": 100},
+    {"op": "screenshot", "device": "g2", "path": "g2_evenhub_page.png", "scale": 2}
+  ]
+}

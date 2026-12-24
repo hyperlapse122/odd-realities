@@ -1,0 +1,59 @@
+{
+  "name": "@odd-realities/emulator",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Rust Even G2/R1 emulator with Node bindings, Vitest/Bun test helpers, and a GPUI headed workbench",
+  "scripts": {
+    "build:native": "node scripts/build-native.mjs",
+    "build": "pnpm build:native && pnpm build:ts",
+    "test": "vitest run",
+    "test:bun": "bun test tests/bun",
+    "test:rust": "bash scripts/with-linux-deps.sh cargo test --workspace",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "cli": "cargo run -p even-emulator-cli --",
+    "gpui": "bash scripts/gpui-dev.sh",
+    "build:ts": "tsc -p tsconfig.build.json",
+    "prepublishOnly": "pnpm build",
+    "check:rust": "bash scripts/with-linux-deps.sh cargo check --workspace",
+    "verify": "bash scripts/verify.sh",
+    "build:gpui": "bash scripts/with-linux-deps.sh cargo build -p even-emulator-gpui",
+    "gatt-bridge": "node scripts/gatt-bridge.mjs",
+    "test:rust:parallel": "bash scripts/with-linux-deps.sh mise x cargo:cargo-nextest@0.9.150 -- cargo-nextest nextest run --workspace"
+  },
+  "dependencies": {
+    "@hyperlapse122/odd-realities-protocol": "workspace:*",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@hyperlapse122/odd-realities-react-native": "workspace:*",
+    "@types/bun": "^1.4.5",
+    "@types/node": "^24.0.0",
+    "@types/ws": "^8.18.2",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "bun": "./src/index.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "bun": "./src/testing.ts",
+      "import": "./dist/testing.js",
+      "default": "./dist/testing.js"
+    },
+    "./bridge": {
+      "types": "./dist/gatt-bridge.d.ts",
+      "bun": "./src/gatt-bridge.ts",
+      "import": "./dist/gatt-bridge.js",
+      "default": "./dist/gatt-bridge.js"
+    }
+  },
+  "license": "Apache-2.0"
+}

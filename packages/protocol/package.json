@@ -1,0 +1,44 @@
+{
+  "name": "@hyperlapse122/odd-realities-protocol",
+  "version": "0.0.1",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./transport": {
+      "types": "./dist/transport/index.d.ts",
+      "default": "./dist/transport/index.js"
+    }
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build",
+    "test:firmware": "node scripts/test-firmware.mjs"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "^5.1.2"
+  },
+  "description": "Platform-independent codecs and protocol helpers for Even Realities G2 and R1",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hyperlapse122/odd-realities.git",
+    "directory": "packages/protocol"
+  },
+  "files": [
+    "dist",
+    "NOTICE.md",
+    "README.md",
+    "LICENSE",
+    "LICENSE-DOCS"
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "tag": "next"
+  }
+}

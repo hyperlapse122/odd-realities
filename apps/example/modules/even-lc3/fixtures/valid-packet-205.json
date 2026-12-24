@@ -1,0 +1,18 @@
+{
+  "name": "even-lc3-valid-205",
+  "config": {
+    "dtUs": 10000,
+    "srHz": 16000,
+    "channels": 1,
+    "frameBytes": 40
+  },
+  "packetLength": 205,
+  "streamLength": 200,
+  "metadataLength": 5,
+  "packetBase64": "FcD7xYUMfcZbq59MLmZaJLVw+lETSdx/gWlN9kPOgUUZTKPrGxHWmX9Ls0ojWdTVjFxoUW/obp56Ue/9fyZ7uxRonHm8ZPlTSuiuRlsR0pkZWkYxMuu/rPUl9MZbu1EgaL+eA1AHRikeJb4J8L88L8S8oiQbFdSXE3f6rX/sy8wG14Vp5xtecM2jK7TXNdHkmQnjB5glSrfF4GCEGxXUmQUjEOJVD9q+Dtr2Hq91VtrHJKFztMcHb7d14z743ijvxL8SiBsV1JkAAQIDBA==",
+  "streamBase64": "FcD7xYUMfcZbq59MLmZaJLVw+lETSdx/gWlN9kPOgUUZTKPrGxHWmX9Ls0ojWdTVjFxoUW/obp56Ue/9fyZ7uxRonHm8ZPlTSuiuRlsR0pkZWkYxMuu/rPUl9MZbu1EgaL+eA1AHRikeJb4J8L88L8S8oiQbFdSXE3f6rX/sy8wG14Vp5xtecM2jK7TXNdHkmQnjB5glSrfF4GCEGxXUmQUjEOJVD9q+Dtr2Hq91VtrHJKFztMcHb7d14z743ijvxL8SiBsV1Jk=",
+  "metadataBase64": "AAECAwQ=",
+  "packetSha256": "b534e9b67724453cc70a6ea8d9216a0d304d93ad22a9092fb520f901e88e5128",
+  "streamSha256": "a3fc29e79a1a1a48aa95743448e80d21fbe8142f5bb2ac6a336c3f7b50fb51d7",
+  "metadataSha256": "08bb5e5d6eaac1049ede0893d30ed022b1a4d9b5b48db414871f51c9cb35283d"
+}

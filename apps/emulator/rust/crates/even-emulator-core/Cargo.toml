@@ -1,0 +1,21 @@
+[package]
+name = "even-emulator-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Rust core for the Even G2/R1 firmware emulator: protocol codecs, Renode firmware executor, session API"
+
+[features]
+full-schema-tests = []
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+png.workspace = true
+flate2 = "1"
+base64.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

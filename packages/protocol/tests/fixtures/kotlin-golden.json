@@ -1,0 +1,481 @@
+{
+  "sourceKotlinSha256": "d1515c9ee115b59a56a5a21efc48b2aaaacd175faf8fd93744f8a9b1d6015e1c",
+  "cases": [
+    {
+      "id": "dashboard-ext-custom-user-layout",
+      "category": "dashboard-ext",
+      "description": "DashboardExtLayout.encode of a custom left-position layout with non-default watchface fields, packed widgetSeq, and expanded/mini user widgets plus icon bytes; includes embedded SHA-256 hash.",
+      "input": {
+        "pbFileVersion": "2.6.0-custom",
+        "pos": 0,
+        "widgetSeq": [
+          0,
+          3,
+          6,
+          7
+        ],
+        "watchfaceLayout": {
+          "clockType": 2,
+          "leftSelect": 5,
+          "rightSelect": 8,
+          "alignIndex": 1,
+          "dateEn": 0,
+          "temperatureEn": 0,
+          "worldClockCnt": 3
+        },
+        "userExtCfg": [
+          {
+            "name": "Custom Weather",
+            "widgetPositionIndex": 2,
+            "userExtIndex": 5,
+            "containerType": 4,
+            "mini": false,
+            "layoutX": 12,
+            "layoutY": 24,
+            "layoutHeight": 48,
+            "layoutLength": 132,
+            "iconDataHex": "01020304",
+            "setupStatus": 7
+          },
+          {
+            "name": "Mini",
+            "widgetPositionIndex": 1,
+            "userExtIndex": 1,
+            "containerType": 2,
+            "mini": true,
+            "layoutX": 0,
+            "layoutY": 0,
+            "layoutHeight": 32,
+            "layoutLength": 144,
+            "iconDataHex": "",
+            "setupStatus": 1
+          }
+        ]
+      },
+      "hex": "0a0c322e362e302d637573746f6d124066633735303830343835366537346263626132323035356365653435626565666633326365396666646334346464646566306131303937656636613330393535180020043204000306073a1e0a0608021005180812060801100218001a06080110001800220408011003422b0a0e437573746f6d2057656174686572220401020304280730021a0f080210051804200c28183030388401421b0a044d696e6928013001120f080110011802200028003020389001"
+    },
+    {
+      "id": "dashboard-ext-send-file-compressed-fragment",
+      "category": "dashboard-ext",
+      "description": "DashboardExtProto.sendPbFileData envelope for a non-zero compression-mode fragment with non-default magic, session, total size, and raw data.",
+      "input": {
+        "magic": 13,
+        "sessionId": 4660,
+        "totalSize": 5000,
+        "fragmentIndex": 1,
+        "fragmentPacketSize": 4094,
+        "compressMode": 1,
+        "dataHex": "00017f80ff55aa"
+      },
+      "hex": "0805100d421608b4241088271801200128fe1f320700017f80ff55aa"
+    },
+    {
+      "id": "dashboard-ext-widget-ctx-response",
+      "category": "dashboard-ext",
+      "description": "DashboardExtProto.widgetCtxResponse packet with non-default subcommand, widget position, user extension index, session id, and fragment index.",
+      "input": {
+        "magic": 19,
+        "subCmd": 2,
+        "widgetPositionIndex": 2,
+        "userExtIndex": 5,
+        "mapSessionId": 77,
+        "mapFragmentIndex": 3
+      },
+      "hex": "08091013620c0802100018022005284d3003"
+    },
+    {
+      "id": "efs-android-notification-start-payload",
+      "category": "efs",
+      "description": "EfsTransmitProto.buildStartPayload with the Android notification file type, notification JSON bytes, and a long explicit path truncated to the 63-byte slot.",
+      "input": {
+        "fileType": 1,
+        "path": "user/notifications/0123456789abcdef0123456789abcdef0123456789abcdef.json",
+        "notification": {
+          "msgId": 9876543210123,
+          "appIdentifier": "com.example.chat",
+          "title": "Quote \" and \\ slash",
+          "subtitle": "Line\tTab",
+          "message": "First\nSecond\rThird • café",
+          "timeSec": 1765000123,
+          "timeMs": 1765000123000,
+          "displayName": "Chat App",
+          "action": 3
+        }
+      },
+      "hex": "00000000000b0100008266e212757365722f6e6f74696669636174696f6e732f30313233343536373839616263646566303132333435363738396162636465663031323334353637383961620000000000000000000000000000000000"
+    },
+    {
+      "id": "evenai-history-item-prompt-agent-topic",
+      "category": "evenai",
+      "description": "EvenAiProto.historyPageItem with a NEWER direction, Unicode topic, large 64-bit ids, and a history record covering ask, reply, prompt, and agentSwitchInfo branches.",
+      "input": {
+        "magic": 9,
+        "sessionId": 4,
+        "requestId": 21,
+        "direction": 3,
+        "itemIndex": 5,
+        "record": {
+          "createdAtUtcS": 1900000000,
+          "ask": {
+            "cmdCnt": 2,
+            "streamEnable": 1,
+            "textMode": 0,
+            "text": "Find\nnext",
+            "errorCode": 4096,
+            "replaceFrom": 3,
+            "turnId": 123456789012,
+            "id": 98765432100
+          },
+          "reply": {
+            "cmdCnt": 3,
+            "streamEnable": 1,
+            "textMode": 0,
+            "text": "Next train in 4 min",
+            "errorCode": 2048,
+            "fTextEnd": 1,
+            "turnId": 123456789012,
+            "id": 98765432101
+          },
+          "prompt": {
+            "promptType": 6,
+            "errorCode": 17,
+            "turnId": 55,
+            "id": 66,
+            "text": "Prompt • text"
+          },
+          "agentSwitchInfo": {
+            "id": 77,
+            "primaryText": "Even AI",
+            "secondaryText": "Muse",
+            "anchorId": 88
+          }
+        },
+        "topic": {
+          "topicId": 501,
+          "anchorId": 502,
+          "title": "Planning • trip",
+          "startAtUtcS": 1800000000,
+          "endAtUtcS": 1800003600,
+          "recordCount": 8,
+          "timeText": "12-18 09:00"
+        }
+      },
+      "hex": "080c10098201d00108021acb01081510031805223408f50310f6031a11506c616e6e696e6720e280a220747269702080a4a7da062890c0a7da0630083a0b31322d31382030393a30302a8c010880e6fe89071224080210011800220946696e640a6e65787428802030033894b4e4f4cb0340a4ca83f7ef021a2e08031001180022134e65787420747261696e20696e2034206d696e28801030014094b4e4f4cb0348a5ca83f7ef022a1908061011183720422a0f50726f6d707420e280a220746578743213084d12074576656e2041491a044d75736520587004"
+    },
+    {
+      "id": "evenai-history-page-end-error-newer",
+      "category": "evenai",
+      "description": "EvenAiProto.historyPageEnd with ERROR status, NEWER direction, false/true pagination flags, and non-default item count.",
+      "input": {
+        "magic": 12,
+        "sessionId": 6,
+        "requestId": 22,
+        "direction": 3,
+        "status": 1,
+        "itemCount": 7,
+        "hasOlder": false,
+        "hasNewer": true
+      },
+      "hex": "080c100c82010e0803220a081610031801200730017006"
+    },
+    {
+      "id": "evenai-skill-action-confirm-error",
+      "category": "evenai",
+      "description": "EvenAiProto.skillActionConfirm with non-zero error code and multiple selected action ids including explicit zero.",
+      "input": {
+        "magic": 13,
+        "sessionId": 8,
+        "skillInstanceId": 909,
+        "selectedActionIds": [
+          0,
+          7,
+          12
+        ],
+        "errorCode": 5
+      },
+      "hex": "0808100d520f080610052209088d0710001007100c7008"
+    },
+    {
+      "id": "evenai-skill-multiselect-actions",
+      "category": "evenai",
+      "description": "EvenAiProto.skill carrying a multi-select action sheet, selected action ids including zero, sparse distance-only value UI, and non-zero error/file-end fields.",
+      "input": {
+        "magic": 68,
+        "sessionId": 6,
+        "info": {
+          "streamEnable": 1,
+          "skillId": 7,
+          "skillParam": 9,
+          "text": "Choose items",
+          "errorCode": 3,
+          "fTextEnd": 1,
+          "skillInstanceId": 808,
+          "actionUi": {
+            "primaryText": "Pick",
+            "secondaryText": "Multi select",
+            "actions": [
+              {
+                "actionId": 4,
+                "text": "Apply"
+              },
+              {
+                "actionId": 9,
+                "text": "Reset"
+              }
+            ],
+            "focusedActionId": 4,
+            "selectionMode": 1,
+            "selectedActionIds": [
+              0,
+              4,
+              9
+            ],
+            "minSelectionCount": 1,
+            "maxSelectionCount": 3
+          },
+          "valueUi": {
+            "distance": 120,
+            "resultText": "Distance 120m"
+          },
+          "turnId": 12345678901,
+          "id": 12345678902
+        }
+      },
+      "hex": "080610444274080110071809220c43686f6f7365206974656d732803300138a80642380a045069636b120c4d756c74692073656c6563741a09080412054170706c791a09080912055265736574200428013000300430093801400352111078220d44697374616e6365203132306d68b5b8f0fe2d70b6b8f0fe2d7006"
+    },
+    {
+      "id": "evenhub-image-page-mixed-layout",
+      "category": "evenhub",
+      "description": "EvenHubProto.createImagePage with three differently positioned image containers, a Unicode title, non-default widget/session ids, and a non-zero magic.",
+      "input": {
+        "title": "Gallery • 1",
+        "images": [
+          {
+            "x": 0,
+            "y": 32,
+            "width": 288,
+            "height": 128,
+            "id": 10,
+            "name": "hero"
+          },
+          {
+            "x": 288,
+            "y": 32,
+            "width": 288,
+            "height": 128,
+            "id": 11,
+            "name": "side"
+          },
+          {
+            "x": 144,
+            "y": 160,
+            "width": 288,
+            "height": 96,
+            "id": 12,
+            "name": "lower"
+          }
+        ],
+        "widgetId": 10001,
+        "sessionId": 7,
+        "magic": 42
+      },
+      "hex": "0800102a1a7108041a290800100018c00420202800300038004002480152036e61765801620d47616c6c65727920e280a2203122120800102018a002208001280a32046865726f221308a002102018a002208001280b320473696465221408900110a00118a0022060280c32056c6f77657228914e3807"
+    },
+    {
+      "id": "evenhub-image-raw-fragment",
+      "category": "evenhub",
+      "description": "EvenHubProto.imageRawData compressed fragment carrying non-zero compression mode and binary payload bytes.",
+      "input": {
+        "magic": 51,
+        "containerId": 12,
+        "containerName": "tile-1",
+        "mapSessionId": 77,
+        "mapTotalSize": 4096,
+        "compressMode": 1,
+        "fragmentIndex": 2,
+        "fragmentPacketSize": 1536,
+        "dataHex": "deadbeef007f"
+      },
+      "hex": "080310332a1e080c120674696c652d31184d2080202801300238800c4206deadbeef007f"
+    },
+    {
+      "id": "evenhub-menu-page-nested-layout",
+      "category": "evenhub",
+      "description": "EvenHubProto.createMenuPage with nested sub-items, mixed checked-index presence/null, newline title, and non-default widget/session/magic values.",
+      "input": {
+        "title": "Menu\nEx",
+        "items": [
+          {
+            "name": "News",
+            "itemId": 101,
+            "position": 0,
+            "subItems": [
+              {
+                "name": "World",
+                "itemId": 201
+              },
+              {
+                "name": "Tech",
+                "itemId": 202
+              }
+            ],
+            "checkedIndex": 1
+          },
+          {
+            "name": "Health",
+            "itemId": 102,
+            "position": 1,
+            "subItems": [],
+            "checkedIndex": null
+          },
+          {
+            "name": "Apps",
+            "itemId": 103,
+            "position": 2,
+            "subItems": [
+              {
+                "name": "Notes",
+                "itemId": 301
+              }
+            ],
+            "checkedIndex": 0
+          }
+        ],
+        "widgetId": 10002,
+        "sessionId": 9,
+        "magic": 11
+      },
+      "hex": "0800100b1a7b08011a230800100018c004202c2800300038004004480152036e6176580162074d656e750a4578324d0a230a044e65777310651800220a0a05576f726c6410c90122090a045465636810ca0128010a0c0a064865616c7468106618010a180a044170707310671802220a0a054e6f74657310ad02280028924e3809"
+    },
+    {
+      "id": "gomore-local-key-deterministic",
+      "category": "gomore",
+      "description": "GoMoreLocal.localKeyForDevice preferring a UUID with surrounding whitespace over a serial, producing a deterministic 64-character local key.",
+      "input": {
+        "uuid": "  ring-uuid-7F3A  ",
+        "serial": "serial-ignored"
+      },
+      "hex": "65616366343138656161626136346563336631663163343334616431316235346532663435633038313237356637666362666339613936666266353630373034"
+    },
+    {
+      "id": "gomore-offline-health-ready-json",
+      "category": "gomore",
+      "description": "GoMoreLocal.buildOfflineHealth and readyJson for a fixed UTC timestamp/seed with heart rate, temperature, ACK exclusion, and sport RAW frames merged into deterministic baseline output.",
+      "input": {
+        "nowSec": 1765000000,
+        "seed": "ring-7f3a",
+        "generatedAtMs": 1765000123456,
+        "rawFrames": [
+          {
+            "time": "12:00:00.000",
+            "metric": "heartRate",
+            "summary": "heartRate bpm=91",
+            "hex": "5b",
+            "values": {
+              "bpm": 91
+            },
+            "epochMs": 1764999900000,
+            "moduleWire": 2,
+            "cmdWire": 1,
+            "subWire": 2,
+            "status": 0
+          },
+          {
+            "time": "12:01:00.000",
+            "metric": "temperature",
+            "summary": "temperature 3682",
+            "hex": "620e",
+            "values": {
+              "temperature": 3682
+            },
+            "epochMs": 1764999960000,
+            "moduleWire": 2,
+            "cmdWire": 3,
+            "subWire": 1,
+            "status": 0
+          },
+          {
+            "time": "12:01:00.500",
+            "metric": "heartRate",
+            "summary": "ACK",
+            "hex": "ff",
+            "values": {
+              "bpm": 200
+            },
+            "epochMs": 1764999961000,
+            "moduleWire": 2,
+            "cmdWire": 1,
+            "subWire": 2,
+            "status": 1
+          },
+          {
+            "time": "12:01:30.000",
+            "metric": "sportRunData",
+            "summary": "sport",
+            "hex": "00",
+            "values": {
+              "duration": 480,
+              "distance": 2100,
+              "calories": 140
+            },
+            "epochMs": 1764999990000,
+            "moduleWire": 3,
+            "cmdWire": 8,
+            "subWire": 0,
+            "status": 0
+          }
+        ]
+      },
+      "hex": "7b0a202022736f75726365223a20224275696c742d696e206c6f63616c206461746120286e6f20476f4d6f72652041504929222c0a20202267656e65726174656441744d73223a20313736353030303132333435362c0a2020227261774672616d65436f756e74223a20342c0a2020227261774170706c696564223a20332c0a2020226c6174657374223a207b0a202020202268656172745261746542706d223a2039312c0a20202020226872764d73223a2034382c0a202020202273706f3250657263656e74223a2039372c0a2020202022736b696e54656d7043223a2033362e38322c0a20202020227374657073223a20373438300a20207d2c0a202022736c6565704e6967687473223a205b0a202020207b2264617465223a2022323032352d31312d3330222c202273636f7265223a2037362c2022746f74616c4d696e223a203438342c2022646565704d696e223a203130302c202272656d4d696e223a2039372c20226c696768744d696e223a203237352c202277616b654d696e223a2031322c20226872417667223a2036342c2022687276417667223a2034342c202274656d7041766743223a2033362e337d2c0a202020207b2264617465223a2022323032352d31322d3031222c202273636f7265223a2038332c2022746f74616c4d696e223a203433382c2022646565704d696e223a2036392c202272656d4d696e223a203130342c20226c696768744d696e223a203235342c202277616b654d696e223a2031312c20226872417667223a2036332c2022687276417667223a2034362c202274656d7041766743223a2033362e347d2c0a202020207b2264617465223a2022323032352d31322d3032222c202273636f7265223a2037382c2022746f74616c4d696e223a203435322c2022646565704d696e223a203130302c202272656d4d696e223a2038332c20226c696768744d696e223a203236312c202277616b654d696e223a20382c20226872417667223a2035382c2022687276417667223a2034352c202274656d7041766743223a2033362e347d2c0a202020207b2264617465223a2022323032352d31322d3033222c202273636f7265223a2037372c2022746f74616c4d696e223a203432332c2022646565704d696e223a2036392c202272656d4d696e223a2039302c20226c696768744d696e223a203234302c202277616b654d696e223a2032342c20226872417667223a2035372c2022687276417667223a2034322c202274656d7041766743223a2033362e347d2c0a202020207b2264617465223a2022323032352d31322d3034222c202273636f7265223a2038302c2022746f74616c4d696e223a203433312c2022646565704d696e223a2037302c202272656d4d696e223a2039372c20226c696768744d696e223a203235352c202277616b654d696e223a20392c20226872417667223a2036302c2022687276417667223a2035382c202274656d7041766743223a2033362e347d2c0a202020207b2264617465223a2022323032352d31322d3035222c202273636f7265223a2037392c2022746f74616c4d696e223a203433372c2022646565704d696e223a2037332c202272656d4d696e223a203130342c20226c696768744d696e223a203235302c202277616b654d696e223a2031302c20226872417667223a2035392c2022687276417667223a2034322c202274656d7041766743223a2033362e337d2c0a202020207b2264617465223a2022323032352d31322d3036222c202273636f7265223a2038322c2022746f74616c4d696e223a203431392c2022646565704d696e223a2039342c202272656d4d696e223a2038372c20226c696768744d696e223a203232352c202277616b654d696e223a2031332c20226872417667223a2036322c2022687276417667223a2035382c202274656d7041766743223a2033362e337d0a20205d2c0a20202273706f727453657373696f6e73223a205b0a202020207b22737461727465644174223a202231322d30362030333a3436222c202274797065223a202252756e6e696e67222c20226475726174696f6e536563223a20313832302c202264697374616e63654d223a20353230302c202263616c6f72696573223a203331302c20226176674872223a203134322c20227374617465223a20224c6f63616c2064617461227d2c0a202020207b22737461727465644174223a202231322d30352030333a3436222c202274797065223a202257616c6b696e67222c20226475726174696f6e536563223a20323430302c202264697374616e63654d223a20333130302c202263616c6f72696573223a203136302c20226176674872223a203130342c20227374617465223a20224c6f63616c2064617461227d2c0a202020207b22737461727465644174223a202231322d30362030353a3436222c202274797065223a202253706f7274202852415729222c20226475726174696f6e536563223a203438302c202264697374616e63654d223a20323130302c202263616c6f72696573223a203134302c20226176674872223a2039312c20227374617465223a2022524157227d0a20205d2c0a202022686561727452617465536572696573223a205b7b226174223a202231322d30362030303a3136222c202276616c7565223a2037317d2c207b226174223a202231322d30362030303a3436222c202276616c7565223a2035317d2c207b226174223a202231322d30362030313a3136222c202276616c7565223a2035387d2c207b226174223a202231322d30362030313a3436222c202276616c7565223a2035397d2c207b226174223a202231322d30362030323a3136222c202276616c7565223a2036367d2c207b226174223a202231322d30362030323a3436222c202276616c7565223a2037367d2c207b226174223a202231322d30362030333a3136222c202276616c7565223a2037347d2c207b226174223a202231322d30362030333a3436222c202276616c7565223a2037327d2c207b226174223a202231322d30362030343a3136222c202276616c7565223a2036317d2c207b226174223a202231322d30362030343a3436222c202276616c7565223a2035307d2c207b226174223a202231322d30362030353a3136222c202276616c7565223a2035317d2c207b226174223a202231322d30362030353a3435222c202276616c7565223a2039317d2c207b226174223a202231322d30362030353a3436222c202276616c7565223a2036347d5d2c0a202022687276536572696573223a205b7b226174223a202231322d30362030303a3136222c202276616c7565223a2035347d2c207b226174223a202231322d30362030303a3436222c202276616c7565223a2034307d2c207b226174223a202231322d30362030313a3136222c202276616c7565223a2034347d2c207b226174223a202231322d30362030313a3436222c202276616c7565223a2034367d2c207b226174223a202231322d30362030323a3136222c202276616c7565223a2035307d2c207b226174223a202231322d30362030323a3436222c202276616c7565223a2035367d2c207b226174223a202231322d30362030333a3136222c202276616c7565223a2035367d2c207b226174223a202231322d30362030333a3436222c202276616c7565223a2035347d2c207b226174223a202231322d30362030343a3136222c202276616c7565223a2034367d2c207b226174223a202231322d30362030343a3436222c202276616c7565223a2034307d2c207b226174223a202231322d30362030353a3136222c202276616c7565223a2034307d2c207b226174223a202231322d30362030353a3436222c202276616c7565223a2034387d5d2c0a20202273706f32536572696573223a205b7b226174223a202231322d30362030303a3136222c202276616c7565223a2039382e30307d2c207b226174223a202231322d30362030303a3436222c202276616c7565223a2039362e36307d2c207b226174223a202231322d30362030313a3136222c202276616c7565223a2039372e30307d2c207b226174223a202231322d30362030313a3436222c202276616c7565223a2039372e32307d2c207b226174223a202231322d30362030323a3136222c202276616c7565223a2039372e36307d2c207b226174223a202231322d30362030323a3436222c202276616c7565223a2039382e32307d2c207b226174223a202231322d30362030333a3136222c202276616c7565223a2039382e32307d2c207b226174223a202231322d30362030333a3436222c202276616c7565223a2039382e30307d2c207b226174223a202231322d30362030343a3136222c202276616c7565223a2039372e32307d2c207b226174223a202231322d30362030343a3436222c202276616c7565223a2039362e36307d2c207b226174223a202231322d30362030353a3136222c202276616c7565223a2039362e36307d2c207b226174223a202231322d30362030353a3436222c202276616c7565223a2039372e34307d5d2c0a202022736b696e54656d70536572696573223a205b7b226174223a202231322d30362030303a3136222c202276616c7565223a2033362e36307d2c207b226174223a202231322d30362030303a3436222c202276616c7565223a2033352e39307d2c207b226174223a202231322d30362030313a3136222c202276616c7565223a2033362e31307d2c207b226174223a202231322d30362030313a3436222c202276616c7565223a2033362e32307d2c207b226174223a202231322d30362030323a3136222c202276616c7565223a2033362e34307d2c207b226174223a202231322d30362030323a3436222c202276616c7565223a2033362e37307d2c207b226174223a202231322d30362030333a3136222c202276616c7565223a2033362e37307d2c207b226174223a202231322d30362030333a3436222c202276616c7565223a2033362e36307d2c207b226174223a202231322d30362030343a3136222c202276616c7565223a2033362e32307d2c207b226174223a202231322d30362030343a3436222c202276616c7565223a2033352e39307d2c207b226174223a202231322d30362030353a3136222c202276616c7565223a2033352e39307d2c207b226174223a202231322d30362030353a3436222c202276616c7565223a2033362e38327d2c207b226174223a202231322d30362030353a3436222c202276616c7565223a2033362e33307d5d0a7d0a"
+    },
+    {
+      "id": "notification-json-special",
+      "category": "notification",
+      "description": "NotificationFileJson.notificationJson with escaped quotes/backslashes/newlines/tabs/CR, Unicode text, action=3, and UTC date formatting from a fixed timestamp.",
+      "input": {
+        "notification": {
+          "msgId": 9876543210123,
+          "appIdentifier": "com.example.chat",
+          "title": "Quote \" and \\ slash",
+          "subtitle": "Line\tTab",
+          "message": "First\nSecond\rThird • café",
+          "timeSec": 1765000123,
+          "timeMs": 1765000123000,
+          "displayName": "Chat App",
+          "action": 3
+        }
+      },
+      "hex": "7b22616e64726f69645f6e6f74696669636174696f6e223a7b226d73675f6964223a393837363534333231303132332c22616374696f6e223a332c226170705f6964656e746966696572223a22636f6d2e6578616d706c652e63686174222c227469746c65223a2251756f7465205c2220616e64205c5c20736c617368222c227375627469746c65223a224c696e655c74546162222c226d657373616765223a2246697273745c6e5365636f6e645c72546869726420e280a220636166c3a9222c2274696d655f73223a313736353030303132332c2264617465223a22323032353132303654303534383433222c22646973706c61795f6e616d65223a224368617420417070227d7d"
+    },
+    {
+      "id": "r1-v2-health-sport-run-start",
+      "category": "r1-v2",
+      "description": "R1HealthProtocol.sportRunStart with a non-default sequence id and a four-byte payload.",
+      "input": {
+        "seq": 262,
+        "payloadHex": "01020304"
+      },
+      "hex": "0045e1614d64036406010007001000576201020304"
+    },
+    {
+      "id": "r1-v2-health-temperature-day-selector",
+      "category": "r1-v2",
+      "description": "R1HealthProtocol.temperatureDaily with a four-byte little-endian day selector payload.",
+      "input": {
+        "seq": 260,
+        "dayIndex": 3
+      },
+      "hex": "00f7737055640264040100030110007c2e03000000"
+    },
+    {
+      "id": "r1-v2-time-sync-utc",
+      "category": "r1-v2",
+      "description": "RingProtocol.timeSync with a fixed timestamp and sequence id under a UTC JVM timezone, covering a 12-byte SET payload and v2 outer/model CRCs.",
+      "input": {
+        "seq": 6699,
+        "unixSec": 1765000123
+      },
+      "hex": "0080bfe9516401642b1a0200051800621d0000bbc33369000000000000"
+    }
+  ]
+}

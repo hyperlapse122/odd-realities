@@ -1,0 +1,5 @@
+{
+  "apps/emulator/rust/crates/even-emulator-core/fonts/lens-cjk.gz": "836f92448ddd5b0a7be050754fcbba68bad1d659b667b212450ab192e5bb6643",
+  "apps/example/e2e/fixtures/gallery-pick.png": "7a886fd3293d2bdf78580efc1ad257f117bea0c8c8e2833261ee7a8b408c624f",
+  "examples/android/gradle/wrapper/gradle-wrapper.jar": "81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f"
+}

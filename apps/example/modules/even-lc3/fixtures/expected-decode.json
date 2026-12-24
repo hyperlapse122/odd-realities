@@ -1,0 +1,82 @@
+{
+  "generator": "apps/example/modules/even-lc3/scripts/generate-fixture.mjs",
+  "encoder": "google/liblc3 f9c127fd35975a0494b9e187589501ee984dc4b6 lc3_encode LC3_PCM_FORMAT_S16",
+  "config": {
+    "dtUs": 10000,
+    "srHz": 16000,
+    "channels": 1,
+    "frameBytes": 40
+  },
+  "packetLength": 204,
+  "streamLength": 200,
+  "metadataLength": 4,
+  "frameCount": 5,
+  "pcmBytes": 1600,
+  "sampleCount": 800,
+  "pcmSha256": "b9c4867731fcabf2be4bea2b8605a2e3f73fe0a02d206ac76fe2e8401530e492",
+  "perFrameSha256": [
+    "100ad9d32ee60ba254ef98655d2605cd766e7a4741f82e2484f4ddf86073c035",
+    "464d5028670f6c49da9b1e544eef5853d65b8be39ec2325579cb6449eb1a8dff",
+    "75e30938760e2a9a9282303e28dd250e7c8b05fcd9f9ce4c2e9ede2d42354abb",
+    "091ba9d600f9e76570501121db9b24af7232fa9f32a5245f5c903383c2548622",
+    "12d642cd0d658d7b44c872edc6ccaff1d4955279f39dbc7c9115492e5681cbbb"
+  ],
+  "firstSamples": [
+    -1,
+    16,
+    71,
+    -32,
+    174,
+    216,
+    -439,
+    -21
+  ],
+  "lastSamples": [
+    13527,
+    -5192,
+    -13489,
+    607,
+    237,
+    10758,
+    5598,
+    -4707
+  ],
+  "encodeStatus": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "decodeStatus": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "inputPcmSha256": "3654f978342d26ed370957242406da676059cde0fb846c36a9e684dfdff563b7",
+  "inputPcmBase64": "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",
+  "plc": {
+    "streamBase64": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8=",
+    "packetBase64": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8AAQID",
+    "packetSha256": "6909d50631b89abd6d5f7157c02e85bc65d504266ecc5fb3199065366ebd88f1",
+    "decodeStatus": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "pcmBytes": 1600,
+    "pcmSha256": "e61f41d57db208c5f92a35c4ce7198570924a3fc87eeba83441fceee5d6a2865",
+    "perFrameSha256": [
+      "7b6436b0c98f62380866d9432c2af0ee08ce16a171bda6951aecd95ee1307d61",
+      "7b6436b0c98f62380866d9432c2af0ee08ce16a171bda6951aecd95ee1307d61",
+      "7b6436b0c98f62380866d9432c2af0ee08ce16a171bda6951aecd95ee1307d61",
+      "7b6436b0c98f62380866d9432c2af0ee08ce16a171bda6951aecd95ee1307d61",
+      "7b6436b0c98f62380866d9432c2af0ee08ce16a171bda6951aecd95ee1307d61"
+    ]
+  },
+  "note": "LC3 is lossy. This pins deterministic host decoder output for the generated packet, not near-lossless audio."
+}

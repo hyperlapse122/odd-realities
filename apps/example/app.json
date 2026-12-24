@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "Odd Realities",
+    "slug": "odd-realities-example",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "platforms": [
+      "ios",
+      "android"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.oddrealities.example",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Transcribe phone or glasses recordings on this device when Apple Speech is selected.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": false,
+          "NSAllowsLocalNetworking": true
+        },
+        "NSMicrophoneUsageDescription": "Even AI captures phone microphone audio when you start phone mic capture.",
+        "NSLocalNetworkUsageDescription": "Finds and connects to Even emulator bridges on your local network.",
+        "NSBonjourServices": [
+          "_even-emu._tcp"
+        ]
+      }
+    },
+    "android": {
+      "package": "com.oddrealities.example",
+      "predictiveBackGestureEnabled": true,
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "react-native-ble-plx",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Odd Realities opens your photos so you can show a picture on the glasses.",
+          "cameraPermission": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
+    ],
+    "scheme": "oddrealities"
+  }
+}

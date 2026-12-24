@@ -1,0 +1,8 @@
+{
+  "name": "even-adb-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Android Expo module for the localhost ADB BLE bridge socket and its adb broadcast control",
+  "main": "index.ts",
+  "license": "Apache-2.0"
+}

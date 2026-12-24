@@ -1,0 +1,74 @@
+name: Release SDK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-sdk
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'hyperlapse122/odd-realities' && startsWith(github.ref, 'refs/tags/v') && !github.event.repository.private
+    environment: release
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          registry-url: https://npm.pkg.github.com
+          scope: '@hyperlapse122'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
+      - name: Require tested main commit and matching versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_SHA" = "$(git rev-parse origin/main)"
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./packages/protocol/package.json').version")"
+          node -e "const p=require('./packages/protocol/package.json'), n=require('./packages/react-native/package.json'); if (p.version!==n.version || n.peerDependencies[p.name]!==p.version) process.exit(1)"
+          gh run list --workflow sdk.yml --commit "$GITHUB_SHA" --branch main --event push --status success --json databaseId | jq -e 'length > 0'
+          python3 scripts/public-check.py --history
+      - run: pnpm install --frozen-lockfile
+      - name: Build and inspect archives
+        run: |
+          mkdir artifacts
+          for pkg in protocol react-native; do
+            pnpm --dir "packages/$pkg" pack --pack-destination "$PWD/artifacts"
+          done
+          cd artifacts
+          python3 ../scripts/check-pack.py ./*.tgz
+          sha256sum ./*.tgz >SHA256SUMS
+      - name: Publish and verify registry integrity
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          temp=$(mktemp -d)
+          cp artifacts/*.tgz "$temp/"
+          cd "$temp"
+          registry=https://npm.pkg.github.com
+          for pkg in protocol react-native; do
+            file="hyperlapse122-odd-realities-$pkg-${GITHUB_REF_NAME#v}.tgz"
+            spec="@hyperlapse122/odd-realities-$pkg@${GITHUB_REF_NAME#v}"
+            expected="sha512-$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)"
+            if ! npm view "$spec" dist.integrity --registry="$registry" >integrity 2>error; then
+              grep -q E404 error || { cat error; exit 1; }
+              npm publish "./$file" --ignore-scripts --tag next --registry="$registry"
+              npm view "$spec" dist.integrity --prefer-online --registry="$registry" >integrity
+            fi
+            test "$(cat integrity)" = "$expected"
+          done
+      - name: Create preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" artifacts/*.tgz artifacts/SHA256SUMS --verify-tag --prerelease --generate-notes

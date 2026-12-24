@@ -1,0 +1,138 @@
+# Odd Realities
+
+Odd Realities is an independent React Native SDK for Even Realities G2 glasses
+and the R1 ring. Use it to discover peripherals, open GATT links, exchange
+frames and decode notifications. The BLE path needs no account or server.
+The SDK is experimental. Hardware coverage varies by firmware.
+This project supports interoperability research and is not affiliated with Even Realities.
+No license to third-party materials is granted. Product names belong to their
+owners and imply no endorsement.
+
+## Quick start
+
+Use an Expo 58.1.4 development build with React Native 0.88.2, React 19.3.0
+and Node 26. For GitHub Packages, use a personal access token (classic)
+with read:packages and read access to both packages. Enter your GitHub
+username and use the token as the password. Keep credentials out of Git.
+Check the [releases](https://github.com/hyperlapse122/odd-realities/releases)
+for availability before installing.
+
+```sh
+npm login --scope=@hyperlapse122 --auth-type=legacy --registry=https://npm.pkg.github.com
+npm install @hyperlapse122/odd-realities-protocol@0.0.1 @hyperlapse122/odd-realities-react-native@0.0.1 expo-modules-core@58.2.3 react-native-ble-plx@3.5.1
+```
+
+Add `react-native-ble-plx` to the Expo plugins array. In Android's manifest
+declare BLUETOOTH_SCAN and BLUETOOTH_CONNECT for API 31+, plus BLUETOOTH,
+BLUETOOTH_ADMIN and ACCESS_FINE_LOCATION for older devices. Check the merged
+manifest after prebuild. On iOS supply an NSBluetoothAlwaysUsageDescription
+that explains the purpose. For optional emulator discovery add
+NSLocalNetworkUsageDescription and `_even-emu._tcp` in NSBonjourServices.
+See the [example configuration](apps/example/app.json). Build a new native
+app with `pnpm exec expo run:android` or `pnpm exec expo run:ios` on macOS.
+Expo Go lacks these modules. Bare React Native requires Expo Modules and
+autolinking. Tested versions and limitations are listed below.
+
+## Connect a session
+
+Start from a user action. Update your device picker from the immutable
+snapshot and pass the selected device to `connect`. Keep the session alive
+while using the devices. Call `close` on teardown.
+
+```ts
+import { createBlePlxTransport, type ScannedDevice } from '@hyperlapse122/odd-realities-react-native';
+import { CompanionSession, type CompanionSnapshot } from '@hyperlapse122/odd-realities-react-native/session';
+
+export function openSession(update: (snapshot: CompanionSnapshot) => void) {
+  const session = new CompanionSession({ transport: createBlePlxTransport() });
+  const unsubscribe = session.subscribe(() => update(session.getSnapshot()));
+  return {
+    async scan() {
+      await session.refreshBluetoothAccess();
+      if (session.getSnapshot().bluetooth.status === 'ready') session.startScan();
+    },
+    async connect(device: ScannedDevice) {
+      if (device.role === 'unknown') throw new Error('Choose a G2 lens or R1');
+      session.stopScan();
+      await session.connectToDevice(device.role, device);
+      return session.getSnapshot();
+    },
+    syncGlassesClock: () => session.sendG2TimeSync(),
+    async close() {
+      unsubscribe();
+      await session.dispose();
+    },
+  };
+}
+```
+
+Read `scan.devices` for selectable peripherals and `errorState` for failures.
+Connect the desired G2 lenses separately. Check link readiness and the R1 pair
+state before issuing commands. Call `syncGlassesClock()` only after G2 authentication and user consent. OS pairing may require a user prompt.
+
+## Direct GATT access
+
+Call this function from a user action. Pass the role you intend to connect
+to and cancel the controller when leaving the screen. Only use devices you own.
+
+```ts
+import { createBlePlxTransport as createTransport, type GattConnection } from '@hyperlapse122/odd-realities-react-native';
+
+export async function visit(role: 'g2_l' | 'g2_r' | 'r1', signal: AbortSignal,
+  use: (link: GattConnection) => Promise<void>) {
+  const ble = createTransport();
+  try {
+    const access = await ble.checkAccess(signal);
+    if (!access.ok) throw new Error(access.error.message);
+    for await (const device of ble.scan(signal)) {
+      if (device.role !== role) continue;
+      const result = await ble.connect(device, signal);
+      if (!result.ok) throw new Error(result.error.message);
+      try {
+        await use(result.value);
+      } finally {
+        await result.value.disconnect();
+      }
+      return;
+    }
+  } finally {
+    await ble.dispose();
+  }
+}
+```
+
+A GATT connection alone does not authenticate a session. See the
+[session implementation](packages/react-native/src/session) for G2 left/right
+coordination and R1 pairing. No physical-device compatibility is claimed
+for this release. Check the [version matrix](knowledge/compatibility.json)
+before testing a particular firmware.
+
+## Guides
+
+- [React Native API and native bindings](packages/react-native/README.md)
+- [Protocol API](packages/protocol/README.md) and [wire specifications](knowledge/docs/protocols/README.md)
+- [Architecture](packages/README.md) and [integration example](apps/example/README.md)
+- [Emulator setup and firmware prerequisites](apps/emulator/README.md)
+- [Development and testing](CONTRIBUTING.md), [maintenance](docs/maintenance.md) and [changes](CHANGELOG.md)
+- [Security](SECURITY.md), [third-party notices](THIRD_PARTY_NOTICES.md)
+
+## Development without devices
+
+Run `pnpm install --frozen-lockfile`, `pnpm build` and
+`cargo test --locked -p even-emulator-core -p even-emulator-bridge --lib`
+from the repository root. These tests need no firmware. See the emulator
+guide above for optional runtime inputs and the bridge.
+
+## License
+
+[Apache-2.0](LICENSE) covers original code, examples and machine interfaces.
+[CC BY 4.0](LICENSE-DOCS) covers original prose. See [NOTICE](NOTICE) for attribution.
+
+### Bare React Native
+
+For a Community CLI project, configure Expo Modules before installing the SDK.
+Use `npx install-expo-modules@0.18.3 --sdk-version 58.0.0` and align Expo
+to 58.1.4 and expo-modules-core to 58.2.3. The installer may select Expo 58.0.x,
+which does not satisfy the SDK peer range. Install pods again on iOS.
+The native SDK requires Expo Modules. For a host without Expo, install only
+the protocol package and supply your own transport.

@@ -1,0 +1,41 @@
+:name: Even G2 2.5.0.14 bootloader -> main experimental boot recipe
+:description: Loads s200_bootloader.bin at 0x410000 (SP 0x2007fb00, reset 0x432cb2) and leaves the
+:description: main image at 0x438000 so the bootloader's no-update path can jump to it. EXPERIMENTAL:
+:description: the verified boot path in this directory is boot-main.resc; see docs/renode-g2.md.
+
+$fw_boot ?= "/tmp/fw/g2/s200_bootloader.bin"
+$fw_main ?= "/tmp/fw/g2/main.bin"
+$nor_image ?= "/tmp/g2_nor_ff.bin"
+$rtc_start ?= 789004800
+$mips ?= 200
+$quantum ?= "0.01"
+$delay_patch_word ?= 0x47704770
+
+include $ORIGIN/cs/G2ClkgenRtc.cs
+include $ORIGIN/cs/G2Pwrctrl.cs
+include $ORIGIN/cs/G2Uart.cs
+include $ORIGIN/cs/G2Gpio.cs
+include $ORIGIN/cs/G2AdcBoardDetect.cs
+include $ORIGIN/cs/G2Uart1Shell.cs
+include $ORIGIN/cs/G2Iom.cs
+include $ORIGIN/cs/G2Mspi.cs
+include $ORIGIN/cs/G2NemaStream.cs
+include $ORIGIN/cs/G2Pacer.cs
+include $ORIGIN/cs/G2Timer.cs
+include $ORIGIN/cs/G2Stimer.cs
+include $ORIGIN/cs/G2Trace.cs
+
+mach create "g2"
+machine LoadPlatformDescription $ORIGIN/platform/apollo510-g2.repl
+sysbus LoadBinary $fw_boot 0x410000
+sysbus LoadBinary $fw_main 0x438000
+sysbus LoadBinary $nor_image 0x80000000
+sysbus WriteDoubleWord 0x40004ff0 $rtc_start
+cpu PerformanceInMips $mips
+emulation SetGlobalQuantum $quantum
+cpu VectorTableOffset 0x410000
+cpu SP 0x2007fb00
+cpu PC 0x432cb2
+machine LoadPlatformDescriptionFromString "pacer: G2emu.G2Pacer @ sysbus 0x5F000000"
+sysbus WriteDoubleWord 0x5F000000 0
+logLevel 3

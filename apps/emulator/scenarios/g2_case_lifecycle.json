@@ -1,0 +1,11 @@
+{
+  "name": "G2 case lifecycle",
+  "description": "Insert the right lens, repeat insertion, remove it, and repeat removal.",
+  "steps": [
+    {"op": "inject", "device": "g2", "kind": "case_insert", "payload": {"soc": 81, "charging": true, "lid_status": 1}},
+    {"op": "inject", "device": "g2", "kind": "case_insert", "payload": {"soc": 42, "charging": false, "lid_status": 0}},
+    {"op": "advance", "ms": 150},
+    {"op": "inject", "device": "g2", "kind": "case_remove"},
+    {"op": "inject", "device": "g2", "kind": "case_remove"}
+  ]
+}

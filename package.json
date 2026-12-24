@@ -1,0 +1,24 @@
+{
+  "name": "odd-realities",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Independent React Native SDK and interoperability tools for Even G2 and R1",
+  "scripts": {
+    "test": "python3 knowledge/tools/update/verify_assets.py",
+    "test:parallel": "node scripts/test-parallel.mjs",
+    "test:scripts": "node --test scripts/*.test.mjs",
+    "build": "pnpm --filter @hyperlapse122/odd-realities-protocol build && pnpm --filter @hyperlapse122/odd-realities-react-native build"
+  },
+  "keywords": [],
+  "author": "",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.29.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.29.0",
+  "type": "module",
+  "license": "Apache-2.0"
+}

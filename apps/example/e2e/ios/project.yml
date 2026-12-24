@@ -1,0 +1,28 @@
+name: ExampleShellE2E
+options:
+  bundleIdPrefix: com.oddrealities.example
+  deploymentTarget:
+    iOS: "16.4"
+settings:
+  base:
+    CODE_SIGNING_ALLOWED: NO
+    IPHONEOS_DEPLOYMENT_TARGET: "16.4"
+    SWIFT_VERSION: "5.0"
+targets:
+  ExampleShellUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.oddrealities.example.uitests
+schemes:
+  ExampleShellE2E:
+    build:
+      targets:
+        ExampleShellUITests: [test]
+    test:
+      targets:
+        - ExampleShellUITests
