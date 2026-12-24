@@ -14,7 +14,9 @@ The repository README includes a complete connection example.
   address and RSSI. Stop by breaking or aborting. Scanning can throw
   `BleTransportError` with code and retryable fields. Only one scan can run per transport.
   A concurrent scan throws a retryable `scan_in_progress` error. If you abort
-  and immediately restart, the new scan waits for bounded native cleanup.
+  and immediately restart, the new scan waits for native cleanup. If the
+  wait times out, retry after the native stop finishes or recreate the
+  transport. Aborting the restart cancels the wait.
 - `connect(device, signal)` returns an Outcome. Narrow on `ok` to access
   `value` or `error` (code, message, retryable and optional cause).
   Inspect link capabilities, generation and MTU. Use `BLE_PLX_UUIDS` for identifiers.

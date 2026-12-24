@@ -974,8 +974,7 @@ export class BlePlxTransport implements GattTransport {
   private readonly platform: BlePlxPlatform;
   private readonly config: BlePlxTransportConfig;
   private readonly activeLinks = new Set<BlePlxLink>();
-  private scanning = false;
-  private stoppingScan: Promise<void> | null = null;
+  private scanState: 'active' | Promise<void> | null = null;
   private readonly disposeController = new AbortController();
   private generationCounter = 0;
   private disposed = false;
@@ -998,12 +997,18 @@ export class BlePlxTransport implements GattTransport {
   }
 
   async *scan(signal: AbortSignal): AsyncGenerator<ScannedDevice> {
-    if (this.stoppingScan !== null) await this.stoppingScan;
+    if (this.scanState !== null && this.scanState !== 'active') {
+      const result = await this.waitForScanStop(this.scanState, signal);
+      if (result.kind === 'error') {
+        const { code, message, retryable, cause } = result.error;
+        throw new BleTransportError(code, message, retryable, cause);
+      }
+    }
     if (this.disposed) {
       throw new BleTransportError('transport_disposed', 'Transport was disposed', false);
     }
     if (signal.aborted) return;
-    if (this.scanning) {
+    if (this.scanState !== null) {
       throw new BleTransportError('scan_in_progress', 'A BLE scan is already active', true);
     }
     const combined = linkSignals(signal, this.disposeController.signal);
@@ -1024,12 +1029,12 @@ export class BlePlxTransport implements GattTransport {
       if (stopPromise !== null) return stopPromise;
       scanFinished = true;
       notify();
-      const stopped = startAttempted ? this.stopDeviceScanBounded() : Promise.resolve();
-      stopPromise = stopped.finally(() => {
-        this.stoppingScan = null;
-        this.scanning = false;
+      const stopped = startAttempted ? runBle(() => this.manager.stopDeviceScan()) : Promise.resolve();
+      const pending = stopped.finally(() => {
+        this.scanState = null;
       });
-      this.stoppingScan = stopPromise;
+      this.scanState = pending;
+      stopPromise = this.waitForScanStop(pending).then(() => {});
       return stopPromise;
     };
     const takeScanError = (): AppError | null => {
@@ -1042,7 +1047,7 @@ export class BlePlxTransport implements GattTransport {
       notify();
     };
 
-    this.scanning = true;
+    this.scanState = 'active';
     combined.signal.addEventListener('abort', onAbort, { once: true });
     try {
       const ready = await this.ensureReady(combined.signal);
@@ -1302,7 +1307,9 @@ export class BlePlxTransport implements GattTransport {
     this.disposed = true;
     this.disposeController.abort();
     this.disposePromise = (async () => {
-      await this.stoppingScan;
+      if (this.scanState !== null && this.scanState !== 'active') {
+        await this.waitForScanStop(this.scanState);
+      }
       const links = [...this.activeLinks];
       await Promise.allSettled(links.map((link) => link.disposeFromTransport()));
       await raceWithBound(runBle(() => this.manager.destroy()), {
@@ -1482,8 +1489,10 @@ export class BlePlxTransport implements GattTransport {
     }
   }
 
-  private async stopDeviceScanBounded(): Promise<void> {
-    await raceWithBound(runBle(() => this.manager.stopDeviceScan()), {
+  private waitForScanStop(pending: Promise<void>, signal?: AbortSignal): Promise<BoundResult<void>> {
+    return raceWithBound(pending, {
+      signal,
+      linkSignal: signal ? this.disposeController.signal : undefined,
       timeoutMs: this.config.disconnectTimeoutMs,
       timeoutError: () =>
         appError('scan_stop_timeout', 'Timed out stopping BLE scan', true),

@@ -212,6 +212,44 @@ describe('BlePlxTransport scan classification', () => {
     await next.return(undefined);
   });
 
+  it('cancels a queued restart and fences a late native stop after timeout', async () => {
+    vi.useFakeTimers();
+    const stop = createDeferred<void>();
+    try {
+      const { manager, transport } = setup({ config: { disconnectTimeoutMs: 100 } });
+      manager.stopScanHandler = () => stop.promise;
+      const first = new AbortController();
+      const scanning = transport.scan(first.signal).next();
+      await flushAsync();
+      first.abort();
+      const restart = new AbortController();
+      let cancelled = false;
+      const queued = transport.scan(restart.signal).next().then(({ done }) => { cancelled = !!done; });
+      restart.abort();
+      await flushAsync();
+      expect(cancelled).toBe(true);
+      await queued;
+      await vi.advanceTimersByTimeAsync(100);
+      expect((await scanning).done).toBe(true);
+      const retry = transport.scan(new AbortController().signal).next();
+      const failed = expect(retry).rejects.toMatchObject({ code: 'scan_stop_timeout', retryable: true });
+      await vi.advanceTimersByTimeAsync(100);
+      expect(manager.startScanCalls).toHaveLength(1);
+      await failed;
+      stop.resolve(undefined);
+      await flushAsync();
+      const resumed = new AbortController();
+      const pending = transport.scan(resumed.signal).next();
+      await flushAsync();
+      expect(manager.startScanCalls).toHaveLength(2);
+      resumed.abort();
+      await pending;
+    } finally {
+      stop.resolve(undefined);
+      vi.useRealTimers();
+    }
+  });
+
   it('classifies G2 right, G2 left, and R1, ignores unknown names and duplicates', async () => {
     const { manager, transport } = setup();
     const iterator = transport.scan(new AbortController().signal);
