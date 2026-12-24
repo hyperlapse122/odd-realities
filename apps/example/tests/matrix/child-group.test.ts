@@ -37,6 +37,15 @@ afterEach(() => {
 });
 
 describe('a child group', () => {
+  it('rejects executable overrides before spawning', () => {
+    expect(() => spawnGroup('/bin/sh', ['-c', 'exit 0'])).toThrow(/unsupported matrix executable/);
+  });
+
+  it.each(['node', 'bash'])('starts %s without searching the child PATH', async (command) => {
+    const child = spawnGroup(command, ['--version'], { env: { PATH: '' }, stdio: 'ignore' });
+    await expect(new Promise((resolve, reject) => child.once('error', reject).once('close', resolve))).resolves.toBe(0);
+  });
+
   it('stops at once on a signal while its Node process waits in spawnSync', async () => {
     const child = spawnGroup(process.execPath, ['-e', BLOCKED], { stdio: ['ignore', 'pipe', 'ignore'] });
     leftovers.push(child.pid!);
@@ -70,7 +79,7 @@ describe('a child group', () => {
   });
 
   it('is not an error to signal a child that never started', async () => {
-    const child = spawnGroup('/nonexistent/even-child', [], { stdio: 'ignore' });
+    const child = spawnGroup('node', [], { cwd: '/nonexistent/even-child', stdio: 'ignore' });
     const failed = new Promise((resolve) => child.once('error', resolve));
     expect(() => signalGroup(child)).not.toThrow();
     await failed;
