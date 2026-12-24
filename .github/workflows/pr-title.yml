@@ -1,0 +1,33 @@
+name: Pull request title
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions: {}
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    name: Conventional PR title
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Validate Conventional Commits subject
+        shell: python
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          import os
+          import re
+          import sys
+
+          types = "build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test"
+          pattern = rf"(?:{types})(?:\([^()\s]+\))?!?: \S(?:.*\S)?"
+          if not re.fullmatch(pattern, os.environ["PR_TITLE"]):
+              sys.exit(
+                  "Use type(scope)!: description with optional scope and !. "
+                  f"Allowed types: {types.replace('|', ', ')}. "
+                  "Examples: fix: handle missing data or feat(sdk)!: change the API"
+              )
