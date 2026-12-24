@@ -107,6 +107,17 @@ jobs:
           pnpm exec expo prebuild --platform android --no-install
           cd android
           ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64 --max-workers=2
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2
+          aapt="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)"
+          test -x "$aapt"
+          release_badging="$("$aapt" dump badging app/build/outputs/apk/release/app-release.apk)"
+          debug_badging="$("$aapt" dump badging app/build/outputs/apk/debug/app-debug.apk)"
+          grep -q '^package: ' <<< "$release_badging"
+          if grep -q '^application-debuggable$' <<< "$release_badging"; then
+            echo 'Release APK is debuggable' >&2
+            exit 1
+          fi
+          grep -q '^application-debuggable$' <<< "$debug_badging"
       - name: Build example on iOS
         if: matrix.app == 'example' && matrix.platform == 'ios'
         working-directory: apps/example
