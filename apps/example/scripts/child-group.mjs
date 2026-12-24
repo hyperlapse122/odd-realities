@@ -4,12 +4,18 @@
  * until its own child exits, so signalling only the Node process would wait out that command.
  */
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 
 const closedChildren = new WeakSet();
 
 /** `spawn` with the child as the leader of a new process group. */
 export function spawnGroup(command, args, options = {}) {
-  const child = spawn(command, args, { ...options, shell: false, detached: true });
+  let executable;
+  if (command === 'node' || command === process.execPath) executable = process.execPath;
+  else if (command === 'bash') executable = existsSync('/bin/bash') ? '/bin/bash' : '/run/current-system/sw/bin/bash';
+  else if (command === 'sh') executable = '/bin/sh';
+  else throw new Error('unsupported matrix executable');
+  const child = spawn(executable, args, { ...options, shell: false, detached: true });
   child.once('close', () => closedChildren.add(child));
   return child;
 }
