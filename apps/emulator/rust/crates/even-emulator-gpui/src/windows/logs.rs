@@ -485,7 +485,7 @@ impl LogsView {
         } else {
             count(self.lines.len(), "line", "lines")
         };
-        let dropped = self.feed.read(cx).dropped();
+        let dropped = self.feed.read(cx).total_dropped();
         StatusBar::new()
             .px_3()
             .left(Label::new(shown).id("logs-count"))

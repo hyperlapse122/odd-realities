@@ -35,8 +35,10 @@ origin and rights of underlying protocol constants, codecs, fixtures and their
 Kotlin predecessors require a separate provenance review before publication.
 No manufacturer software or firmware is required to build this package. Some
 firmware integration tests are opt-in. Run `pnpm test:firmware` from this
-package with the official bundle in the documented external cache to validate
-it. The normal suite skips this test, and the opt-in command fails if the
+package after caching both official G2 bundles. From the repository root, run
+`python3 knowledge/tools/update/fetch_firmware.py ensure --device g2` and repeat
+with `--version 2.5.1.12`. The latest pin is 2.5.1.12. For a previous capture,
+call `EvenOta.assertPinned(bundle, '2.5.0.14')`. The normal suite skips this test, and the opt-in command fails if the
 fixture is unavailable.
 
 ## Controller obligations
@@ -116,3 +118,13 @@ value that would otherwise be indistinguishable from an integer is returned as
 `MiniJsonReal`; `stringify` accepts that wrapper for explicit real output.
 Non-finite values serialize as `null`. `__proto__` is parsed and stringified as
 an ordinary own key without changing object prototypes.
+
+### R1 init packets
+
+`R1DfuProto.VERSION` identifies the 2.5.1.0007 pin. `R1DfuProto.PREVIOUS` retains the 2.5.0.0005 hashes and sizes for explicit archived-package validation. Package pins verify bytes and do not authenticate a signer or establish hardware compatibility.
+
+`parseR1InitPacket(dat)` reads the signed command's `signatureType` separately from `bootValidationTypes`. Call `assertValidR1InitPacket(packet, { firmware: bin, requireSigned: true })` to compare the declared length and Nordic SHA-256 with the actual application bytes. The check covers the digest and signature structure only. Keep the original signed pair and verify independent release pins. See the [inspection procedure](../../knowledge/docs/analysis/release-251.md).
+
+### R1 health frames
+
+`R1HealthProtocol.parse(packet, { allowHeuristics: false })` keeps the metric and frame summary but skips heuristic sensor values and the zero fallback for truncated sport calories. The Example uses this mode before decoding the individual daily and point layouts. Omitting the option preserves legacy parsing. Do not treat daily headers as point measurements.

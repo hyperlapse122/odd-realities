@@ -27,6 +27,34 @@ function frame(overrides: Partial<R1HealthFrameUi> = {}): R1HealthFrameUi {
 }
 
 describe('GoMore RAW repository and storage adapters', () => {
+  it('isolates hardware, Renode and legacy frames across restarts', async () => {
+    const storage = new MemoryTextFileStorage();
+    const legacy = new GoMoreRawRepository(storage);
+    const emulated = new GoMoreRawRepository(storage, undefined, 'renode');
+    const hardware = new GoMoreRawRepository(storage, undefined, 'hardware');
+    await legacy.append(frame({ values: { bpm: 50 } }));
+    await emulated.append(frame({ values: { bpm: 60 } }));
+    await hardware.initialize();
+    expect(hardware.frames()).toEqual([]);
+    await hardware.append(frame({ values: { bpm: 70 } }));
+    const hardwareAfterRestart = new GoMoreRawRepository(storage, undefined, 'hardware');
+    const emulatorAfterRestart = new GoMoreRawRepository(storage, undefined, 'renode');
+    await hardwareAfterRestart.initialize();
+    await emulatorAfterRestart.initialize();
+    expect(hardwareAfterRestart.frames()[0]?.values.bpm).toBe(70);
+    expect(emulatorAfterRestart.frames()[0]?.values.bpm).toBe(60);
+    expect((await emulatorAfterRestart.exportRaw())?.text).toContain('# Transport source: renode');
+    expect((await hardwareAfterRestart.exportRaw())?.text).toContain('# Transport source: hardware');
+    expect(await storage.read(RAW_TSV_FILE)).toContain('bpm=50');
+    expect(await storage.read('go_more_raw_export.renode.tsv')).toContain('bpm=60');
+    expect(await storage.read('go_more_raw_export.hardware.tsv')).toContain('bpm=70');
+    await hardwareAfterRestart.clear();
+    expect(await storage.read('go_more_raw_export.hardware.tsv')).toBeNull();
+    expect(await storage.read('go_more_raw_export.renode.tsv')).toContain('bpm=60');
+    expect(await storage.read(RAW_TSV_FILE)).toContain('bpm=50');
+    expect(emulatorAfterRestart.frames()[0]?.values.bpm).toBe(60);
+  });
+
   it('persists, reloads, exports, and clears TSV through the injected memory storage', async () => {
     const storage = new MemoryTextFileStorage();
     const repository = new GoMoreRawRepository(storage);

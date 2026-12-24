@@ -1,4 +1,5 @@
 /** Firmware sets for tests. A test boots only the devices it drives: each boot costs tens of seconds. */
+import { EvenHubProto } from '@hyperlapse122/odd-realities-protocol';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { RawGattClient } from '../../src/gatt-client.ts';
@@ -6,16 +7,21 @@ import type { Emulator, EmulatorOptions } from '../../src/index.ts';
 
 const cache = process.env.EVEN_FIRMWARE_CACHE ?? join(homedir(), '.cache/odd-realities/firmware');
 
+export const G2_251_BUNDLE = join(cache, 'g2/2.5.1.12/bundle.bin');
 export const G2_BUNDLE = join(cache, 'g2/2.5.0.14/bundle.bin');
+export const R1_251 = {
+  r1App: join(cache, 'r1/2.5.1.0007/application.bin'),
+  r1Dat: join(cache, 'r1/2.5.1.0007/application.dat'),
+} satisfies EmulatorOptions;
 export const R1_APPLICATION = join(cache, 'r1/2.5.0.0005/application.bin');
 export const R1_INIT_PACKET = join(cache, 'r1/2.5.0.0005/application.dat');
 
 export const G2_ONLY = { seed: 7, g2Bundle: G2_BUNDLE } satisfies EmulatorOptions;
 export const R1_ONLY = { seed: 7, r1App: R1_APPLICATION, r1Dat: R1_INIT_PACKET } satisfies EmulatorOptions;
 /** Right lens and ring. */
-export const PAIR = { seed: 7 } satisfies EmulatorOptions;
+export const PAIR = { ...G2_ONLY, ...R1_ONLY } satisfies EmulatorOptions;
 /** Both lenses and ring; only this set has a left mic. */
-export const DUAL = { seed: 7, g2DualFirmware: true } satisfies EmulatorOptions;
+export const DUAL = { ...PAIR, g2DualFirmware: true } satisfies EmulatorOptions;
 /** `DUAL` with the G2 OTA services and the reboot after a transfer. */
 export const DUAL_OTA = { ...DUAL, g2OtaReboot: true } satisfies EmulatorOptions;
 
@@ -23,11 +29,15 @@ export const DUAL_OTA = { ...DUAL, g2OtaReboot: true } satisfies EmulatorOptions
  * Makes the left lens stream mic frames. The firmware does so only for an authorized phone that has
  * an open EvenHub page and asked for audio. Needs `DUAL` or `DUAL_OTA`.
  */
-export function openLeftMic(emulator: Emulator): void {
+export function openLeftMic(emulator: Emulator, keepAlive?: () => void): void {
   emulator.g2.auth();
-  emulator.g2.createTextPage('mic', { magic: 2 });
+  const page = EvenHubProto.createPage('Audio', 'mic', 2);
+  emulator.g2.send('0xE0', Buffer.from(page).toString('hex'), { flags: 0x20 });
   // The firmware drops an audio command that arrives before the page is up.
+  // Synchronous Renode calls can starve timers past the bridge idle deadline.
+  keepAlive?.();
   emulator.advance(500);
+  keepAlive?.();
   const since = emulator.lastEventSeq();
   emulator.g2.send('0xE0', '080f10669201020801', { flags: 0x20 });
   emulator.advance(100);

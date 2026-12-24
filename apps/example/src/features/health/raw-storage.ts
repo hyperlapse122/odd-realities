@@ -57,7 +57,16 @@ export class GoMoreRawRepository {
   constructor(
     private readonly storage: TextFileStorage,
     private readonly maxLines: number = GoMoreRawStore.MAX_LINES,
+    private readonly backend?: 'hardware' | 'renode' | 'unknown',
   ) {}
+
+  private get rawFile(): string {
+    return this.backend === undefined ? RAW_TSV_FILE : `go_more_raw.${this.backend}.tsv`;
+  }
+
+  private get exportFile(): string {
+    return this.backend === undefined ? RAW_EXPORT_FILE : `go_more_raw_export.${this.backend}.tsv`;
+  }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
     const run = this.queue.then(task, task);
@@ -87,7 +96,7 @@ export class GoMoreRawRepository {
   /** Runs inside the queue. Throws when the read fails, leaving the store unloaded. */
   private async loadAndMerge(): Promise<void> {
     const generationAtStart = this.generation;
-    const stored = await this.storage.read(RAW_TSV_FILE);
+    const stored = await this.storage.read(this.rawFile);
     if (generationAtStart !== this.generation) return;
     if (stored !== null && stored.trim().length > 0) {
       const loadedFrames = new GoMoreRawStore(stored).load(this.maxLines);
@@ -104,7 +113,7 @@ export class GoMoreRawRepository {
     await this.enqueue(async () => {
       await this.loadAndMerge();
       if (this.loaded && this.store.rawTsv.length > 0) {
-        await this.storage.write(RAW_TSV_FILE, this.store.rawTsv);
+        await this.storage.write(this.rawFile, this.store.rawTsv);
       }
     });
   }
@@ -120,7 +129,7 @@ export class GoMoreRawRepository {
     await this.enqueue(async () => {
       if (!this.loaded) await this.loadAndMerge();
       if (!this.loaded) return;
-      await this.storage.write(RAW_TSV_FILE, this.store.rawTsv);
+      await this.storage.write(this.rawFile, this.store.rawTsv);
     });
     return true;
   }
@@ -128,10 +137,11 @@ export class GoMoreRawRepository {
   async exportRaw(): Promise<RawExportResult | null> {
     return await this.enqueue(async () => {
       if (!this.loaded) await this.loadAndMerge();
-      const text = this.store.exportText();
-      if (text === null) return null;
-      await this.storage.write(RAW_EXPORT_FILE, text);
-      return { file: RAW_EXPORT_FILE, text };
+      const raw = this.store.exportText();
+      if (raw === null) return null;
+      const text = this.backend === undefined ? raw : `# Transport source: ${this.backend}\n${raw}`;
+      await this.storage.write(this.exportFile, text);
+      return { file: this.exportFile, text };
     });
   }
 
@@ -140,8 +150,8 @@ export class GoMoreRawRepository {
     this.store.clear();
     this.loaded = true;
     await this.enqueue(async () => {
-      await this.storage.remove(RAW_TSV_FILE);
-      await this.storage.remove(RAW_EXPORT_FILE);
+      await this.storage.remove(this.rawFile);
+      await this.storage.remove(this.exportFile);
     });
   }
 

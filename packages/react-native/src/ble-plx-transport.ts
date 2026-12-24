@@ -2,6 +2,7 @@ import { DeviceClassifier, DeviceFamily, Side } from '@hyperlapse122/odd-realiti
 
 import type {
   AppError,
+  DiscoveredGattService,
   DeviceRole,
   FirmwareLinkProfile,
   GattConnection,
@@ -241,6 +242,7 @@ class BlePlxLink implements GattConnection {
   private readonly deviceId: string;
   private readonly profile: LinkProfile;
   private readonly serviceByCharacteristic = new Map<string, string>();
+  private discoveredServices: readonly DiscoveredGattService[] | null = null;
   private readonly monitors = new Map<string, MonitorRecord>();
   private readonly listeners = new Set<(notification: GattNotification) => void>();
   private readonly writeQueue: WriteRequest[] = [];
@@ -269,6 +271,10 @@ class BlePlxLink implements GattConnection {
 
   get mtu(): number {
     return this.currentMtu;
+  }
+
+  get discoveredGatt(): readonly DiscoveredGattService[] | null {
+    return this.discoveredServices;
   }
 
   get connected(): boolean {
@@ -581,6 +587,7 @@ class BlePlxLink implements GattConnection {
       for (const [uuid, serviceUuid] of enumResult.value.serviceByCharacteristic) {
         this.serviceByCharacteristic.set(uuid, serviceUuid);
       }
+      this.discoveredServices = enumResult.value.services;
       const validationError = this.validateProfile(
         enumResult.value.serviceUuids,
         enumResult.value.serviceByCharacteristic,
@@ -641,10 +648,12 @@ class BlePlxLink implements GattConnection {
   private async enumerateServices(signal: AbortSignal): Promise<{
     readonly serviceUuids: ReadonlySet<string>;
     readonly serviceByCharacteristic: ReadonlyMap<string, string>;
+    readonly services: readonly DiscoveredGattService[];
   }> {
     const services = await this.manager.servicesForDevice(this.deviceId);
     const serviceUuids = new Set<string>();
     const serviceByCharacteristic = new Map<string, string>();
+    const inventory: DiscoveredGattService[] = [];
     for (const service of services) {
       if (signal.aborted || this.isClosed()) break;
       const serviceUuid = normalizeUuid(service.uuid);
@@ -654,11 +663,12 @@ class BlePlxLink implements GattConnection {
         service.uuid,
       );
       if (signal.aborted || this.isClosed()) break;
+      inventory.push({ uuid: serviceUuid, characteristics: characteristics.map((entry) => normalizeUuid(entry.uuid)) });
       for (const characteristic of characteristics) {
         serviceByCharacteristic.set(normalizeUuid(characteristic.uuid), serviceUuid);
       }
     }
-    return { serviceUuids, serviceByCharacteristic };
+    return { serviceUuids, serviceByCharacteristic, services: inventory };
   }
 
   private validateProfile(

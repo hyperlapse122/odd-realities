@@ -37,12 +37,19 @@ export type Outcome<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly error: AppError };
 
+export interface DiscoveredGattService {
+  readonly uuid: string;
+  readonly characteristics: readonly string[];
+}
+
 export interface GattConnection {
   readonly role: Exclude<DeviceRole, 'unknown'>;
   readonly generation: number;
   readonly mtu: number;
   readonly capabilities: TransportCapabilities;
   readonly connected: boolean;
+  /** Already discovered services, if the transport exposes them. */
+  readonly discoveredGatt?: readonly DiscoveredGattService[] | null;
   write(characteristic: string, data: Uint8Array, withResponse?: boolean): Promise<Outcome<void>>;
   read(characteristic: string): Promise<Outcome<Uint8Array>>;
   subscribe(characteristic: string): Promise<Outcome<void>>;

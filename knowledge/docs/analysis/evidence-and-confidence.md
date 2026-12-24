@@ -2,12 +2,14 @@
 
 This document traces the evidence behind each knowledge area's grade, such as **Confirmed**, **Implementation basis**, **Mock/substitute**, and **Unconfirmed**. When a claim changes in a new version, update this document and the corresponding protocol document together. The 2026-12-16 comparison of original firmware execution structure and handlers is in [knowledge/docs/firmware/](../firmware/README.md); facts that conflict with the app documentation are recorded separately as ISSUES.
 
+For current hashes and version scope see the [2.5.1 review](release-251.md) and [Android comparison](android-251.md).
+
 ## 1. Baseline versions and hashes
 
 | Subject | Version | File/identifier | Size | SHA-256 |
 |---|---|---|---|---|
-| [Settings and protobuf](../reference/g2-settings-codes.md) | `com.even.sg` 2.5.1 (251) | XAPK | User-provided package | `62deae05186b5d5b04af645d131b284e6536b26b55990b60e4b5876d374b49ff` |
-| Earlier app | `com.even.sg` 2.5.0 (250) | XAPK `even-realities-2.5.0.xapk` | Original used during analysis | Original not stored in this repository |
+| [Settings and protobuf](../reference/g2-settings-codes.md) | `com.even.sg` 2.5.1 (251) | App bundle | 461,055,775 B | `62deae05186b5d5b04af645d131b284e6536b26b55990b60e4b5876d374b49ff` |
+| Earlier app | `com.even.sg` 2.5.0 (250) | App bundle | 438,658,291 B | `50682e7b37d6b2a263dac5d9ba3e7e42ef2b7d3e9a5a8a34d8715df3d94d4b00` |
 | G2 EVENOTA bundle | 2.5.0.14 | `bundle.bin` (original CDN `c012331b….bin`) | 4,591,169 B | `f6a55cd1826634830cf054897c9e8dbfa56705054db7e71bafaef1af608b652e` |
 | G2 main component | 2.5.0.14 | `ota/s200_firmware_ota.bin` | 3,808,116 B | `9cdff7b287143c97ab47defa8f39a13b9aa5899c0b2847420770861d28ebffd9` |
 | G2 codec component | 2.5.0.14 | `firmware/codec.bin` | 329,884 B | `e5991247f9119b3f18d79af71f38c7ec744b323adea8ae01853fe3debaa0d4eb` |
@@ -91,6 +93,6 @@ This environment has no BLE adapter, so none of the following is verified yet. W
 ## 5. What the tests prove and do not prove
 
 - The 84 unit tests verify **pure logic in encoders/decoders/parsers/validators/state machines** and fixed vectors. Examples: AA CRC/fragmentation, protobuf round trip/explicit 0, EvenHub/image, EvenAI, R1 v2 CRC/cmdWire/subWire, EVENOTA CRC/bundle, G2 OTA golden frame, R1 DFU packets, GoMore local/RAW/ready JSON, LC3 frame size, DashboardExt layout (including `widgetSeq` field 6).
-- `verify_assets.py` checks schemas and hashes (362 messages/1,320 fields/135 enums/891 values) as well as firmware metadata provenance, that firmware binaries are not tracked in git, the G2 Hey Even extracted JSON keyword values (`hey_even` 567/100/1, `hi_even` 460/101/1), component hashes, the `parse_proto.py` tag-extraction regression (`widgetSeq=6`, repeated enum order 3/5/4, `aInt64`/`pPS` tags), the cloud API catalog 229 paths/counts by category and SHA-256, method hints 195 paths, OpenAPI 3.1 229 paths/200 operations/30 unknown, operationId uniqueness, response presence, and relative Markdown links in the docs. `extract_cloud_endpoints.py`, `extract_cloud_methods.py`, and `build_cloud_openapi.py` deterministically regenerate the three artifacts from `pp.txt`/`asm`.
+- `verify_assets.py` checks the G1/G2 schema subset and hashes (362 messages/1,320 fields/135 enums/891 values) as well as firmware metadata provenance, that firmware binaries are not tracked in git, the G2 Hey Even extracted JSON keyword values (`hey_even` 567/100/1, `hi_even` 460/101/1), component hashes, the `parse_proto.py` tag-extraction regression (`widgetSeq=6`, repeated enum order 3/5/4, `aInt64`/`pPS` tags), the cloud API catalog 229 paths/counts by category and SHA-256, method hints 195 paths, OpenAPI 3.1 229 paths/200 operations/30 unknown, operationId uniqueness, response presence, and relative Markdown links in the docs. `extract_cloud_endpoints.py`, `extract_cloud_methods.py`, and `build_cloud_openapi.py` deterministically regenerate the three artifacts from `pp.txt`/`asm`.
 - The emulator smoke test (AVD `even_test`, API 36) verifies APK installation, rendering of 8 tabs/12 sections, no crashes, and ADB bridge commands.
 - Neither proves **whether hardware/firmware actually accepts those bytes**. Add vectors to the tests when physical-device captures become available.

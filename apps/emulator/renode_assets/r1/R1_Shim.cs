@@ -42,8 +42,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         // (WFE until NVIC ISPR0|ISPR1 != 0) and rejoins the same continuation, so the SVC
         // jumps there instead of returning at once and spinning the idle loop at full MIPS.
         // Firmware without a WFE at that address gets the plain return.
-        private const ulong EvtWaitSvc = 0x9AC16;
-        private const ulong WfeUntilPending = 0x9AC20;
+        private ulong EvtWaitSvc => (release251 ? 0x9BE46u : 0x9AC16u);
+        private ulong WfeUntilPending => (release251 ? 0x9BE50u : 0x9AC20u);
         private const ushort Wfe = 0xBF20;
         private readonly int[] svcCounts = new int[256];
         private bool installed;
@@ -153,7 +153,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         {
             injectedWear = value > 0 ? 1 : 0;
             gh3.SetWear(injectedWear);
-            firmwareActions.Enqueue(new KeyValuePair<uint, uint>(0x57D05, 0));
+            firmwareActions.Enqueue(new KeyValuePair<uint, uint>((release251 ? 0x58D55u : 0x57D05u), 0));
         }
         public void SetInjectedTemp(int milliC)
         {
@@ -162,14 +162,14 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             gxt2.SetTemperatureMilliC(milliC);
             // Run the firmware's own AT^TEMP handler (FUN_00056c64), which samples the
             // modelled GXT310X parts and emits the firmware TEMP logs.
-            firmwareActions.Enqueue(new KeyValuePair<uint, uint>(0x56C65, 0));
+            firmwareActions.Enqueue(new KeyValuePair<uint, uint>((release251 ? 0x57CB5u : 0x56C65u), 0));
         }
         public void SetInjectedSteps(int value)
         {
             injectedSteps = Math.Max(0, value);
             // Run the firmware AT^ACTIVITY_READ handler (FUN_000565e8) against the injected
             // activity totals returned by the hooked FUN_00043ad8 accessor.
-            firmwareActions.Enqueue(new KeyValuePair<uint, uint>(0x565E9, 0));
+            firmwareActions.Enqueue(new KeyValuePair<uint, uint>((release251 ? 0x57639u : 0x565E9u), 0));
         }
         public void AddInjectedSteps(int delta)
         {
@@ -179,20 +179,20 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public void InjectSleepStart()
         {
             // Firmware sleep live update (FUN_0004e520(1)) logs the sleep candidate.
-            firmwareActions.Enqueue(new KeyValuePair<uint, uint>(0x4E521, 1));
+            firmwareActions.Enqueue(new KeyValuePair<uint, uint>((release251 ? 0x4F3D9u : 0x4E521u), 1));
         }
         public void InjectSleepEnd()
         {
             // Firmware sleep live clear + settlement attempt (FUN_0004e520(0), FUN_0004e7bc).
-            firmwareActions.Enqueue(new KeyValuePair<uint, uint>(0x4E521, 0));
-            firmwareActions.Enqueue(new KeyValuePair<uint, uint>(0x4E7BD, 0));
+            firmwareActions.Enqueue(new KeyValuePair<uint, uint>((release251 ? 0x4F3D9u : 0x4E521u), 0));
+            firmwareActions.Enqueue(new KeyValuePair<uint, uint>((release251 ? 0x4F675u : 0x4E7BDu), 0));
         }
         public void InjectTouchInit(int enable)
         {
             // Re-run the real controller init, then use the firmware's own AT command
             // to open or close the service and configure P0.17 SENSE_LOW/IRQ6.
-            firmwareActions.Enqueue(new KeyValuePair<uint, uint>(0x5DF59, 0));
-            firmwareActions.Enqueue(new KeyValuePair<uint, uint>(0x74C55, 0));
+            firmwareActions.Enqueue(new KeyValuePair<uint, uint>((release251 ? 0x5F049u : 0x5DF59u), 0));
+            firmwareActions.Enqueue(new KeyValuePair<uint, uint>((release251 ? 0x765C5u : 0x74C55u), 0));
             InjectAt("AT^TOUCH_INIT=" + (enable != 0 ? "1" : "0"));
             if(enable != 0 && touchGpio != null) touchGpio.SetPinLevel(TouchReadyPin, true);
             R1_Trace.Add(string.Format("R1LOGS|DBG|touch|init|enable={0}", enable != 0 ? 1 : 0));
@@ -393,7 +393,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 Put32(res, 0x18, 0);
                 WriteBytes(0x2003D100UL, res);
                 cpu.SetRegister(0, RegisterValue.Create(0x2003D000UL, 32));
-                cpu.PC = RegisterValue.Create(0x72681UL, 32);
+                cpu.PC = RegisterValue.Create(release251 ? 0x73FADUL : 0x72681UL, 32);
                 hrvEventPending = false;
             }
             else if(type == 3 && injectedWear >= 0)
@@ -418,6 +418,15 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public void SetGxtTemperature(int milliC) { gxt0.SetTemperatureMilliC(milliC); gxt2.SetTemperatureMilliC(milliC); }
         public void SetGxt0Temperature(int milliC) { gxt0.SetTemperatureMilliC(milliC); }
         public void SetGxt2Temperature(int milliC) { gxt2.SetTemperatureMilliC(milliC); }
+
+        // Selected by the host only for the pinned 2.5.1.0007 application digest.
+        private bool release251;
+        public void SelectRelease251()
+        {
+            if(installed || release251) return;
+            release251 = true;
+            foreach(var bus in bitBangBuses) bus.BaseAddr += 0x44;
+        }
 
         public void Install()
         {
@@ -450,8 +459,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             if(touchGpio != null) touchGpio.SetPinLevel(TouchReadyPin, true);
             // Board bring-up: initialize the touch bus and run the firmware IQS7211E
             // init sequence once after startup so touch readiness is observable.
-            firmwareActions.Enqueue(new KeyValuePair<uint, uint>(0x5DF59, 0));
-            firmwareActions.Enqueue(new KeyValuePair<uint, uint>(0x74C55, 0));
+            firmwareActions.Enqueue(new KeyValuePair<uint, uint>((release251 ? 0x5F049u : 0x5DF59u), 0));
+            firmwareActions.Enqueue(new KeyValuePair<uint, uint>((release251 ? 0x765C5u : 0x74C55u), 0));
             installed = true;
             TranslationCPU cpu = null;
             foreach(var c in machine.SystemBus.GetCPUs()) { cpu = c as TranslationCPU; if(cpu != null) break; }
@@ -462,42 +471,42 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             // instruction. In its place a stub sleeps (WFI; B back to WFI) with the reset stack
             // pointer, and its hook tells the adapter, which boots the application again.
             var bus = machine.SystemBus;
-            bus.WriteDoubleWord(0x0, 0x2003B6C8);
+            bus.WriteDoubleWord(0x0, (release251 ? 0x2003A7D0u : 0x2003B6C8u));
             bus.WriteDoubleWord(0x4, ResetStub | 1);
             bus.WriteWord(ResetStub, 0xBF30);
             bus.WriteWord(ResetStub + 2, 0xE7FD);
             cpu.AddHook(ResetStub, ResetStubHook);
 
             // Log capture: stub the firmware's internal log_emit.
-            cpu.AddHook(0x96AD0, LogHook);
-            cpu.AddHook(0x979F4, LogRecordHook);
-            cpu.AddHook(0x418A0, LogPrintfHook);
+            cpu.AddHook((release251 ? 0x97A08u : 0x96AD0u), LogHook);
+            cpu.AddHook((release251 ? 0x98AF4u : 0x979F4u), LogRecordHook);
+            cpu.AddHook((release251 ? 0x42364u : 0x418A0u), LogPrintfHook);
             // Firmware-owned touch path: GPIOTE callback, report reader, and
             // gesture callback. The adapter uses the final count for flow control.
-            cpu.AddHook(0x992C8, TouchIrqEntryHook);
-            cpu.AddHook(0x2DF58, TouchReportEntryHook);
-            cpu.AddHook(0x98BE0, TouchCallbackEntryHook);
+            cpu.AddHook((release251 ? 0x9A458u : 0x992C8u), TouchIrqEntryHook);
+            cpu.AddHook((release251 ? 0x2DF68u : 0x2DF58u), TouchReportEntryHook);
+            cpu.AddHook((release251 ? 0x99D0Cu : 0x98BE0u), TouchCallbackEntryHook);
             // The firmware asserts SCB->CPUID == 0x410FC241 (Cortex-M4 r0p1).
             // Renode's CPU reports its own value; supply the expected word
             // after the firmware's load so the rest of clock init runs.
-            cpu.AddHook(0x9C5D6, CpuIdHook);
+            cpu.AddHook((release251 ? 0x9D956u : 0x9C5D6u), CpuIdHook);
             // device_stacmd single-wire command transport (PMIC YHM2710).
             cpu.AddHook(0x288A4, StacmdReadHook);
             cpu.AddHook(0x28960, StacmdWriteHook);
-            cpu.AddHook(0x84D80, SensorReadEntryHook);
+            cpu.AddHook((release251 ? 0x85064u : 0x84D80u), SensorReadEntryHook);
             cpu.AddHook(0x2BBC8, Gh3PumpEntryHook);
-            cpu.AddHook(0x567BC, TempLogHook);
-            cpu.AddHook(0x2E2DC, AtReadEntryHook);
+            cpu.AddHook((release251 ? 0x5780Cu : 0x567BCu), TempLogHook);
+            cpu.AddHook((release251 ? 0x2E2ECu : 0x2E2DCu), AtReadEntryHook);
             cpu.AddHook(0x2003D200UL, DeferredActionReturnHook);
-            cpu.AddHook(0x513A4, WearStateEntryHook);
-            cpu.AddHook(0x51388, WearWireEntryHook);
-            cpu.AddHook(0x43AD8, ActivityTotalsEntryHook);
+            cpu.AddHook((release251 ? 0x52344u : 0x513A4u), WearStateEntryHook);
+            cpu.AddHook((release251 ? 0x52328u : 0x51388u), WearWireEntryHook);
+            cpu.AddHook((release251 ? 0x445A0u : 0x43AD8u), ActivityTotalsEntryHook);
             if(TraceSensors)
             {
                 var sensorHooks = new ulong[,] {
-                    { 0x8606c, 0x2edb8 }, { 0x3ddf0, 0x2fcc4 },
-                    { 0x84d80, 0x8cdc4 }, { 0x8cf88, 0x8cd4c },
-                    { 0x59a3c, 0x59a0c }, { 0x56c60, 0x56c64 }
+                    { (release251 ? 0x86358u : 0x8606cu), (release251 ? 0x2EDF0u : 0x2edb8u) }, { (release251 ? 0x3E89Cu : 0x3ddf0u), (release251 ? 0x2FCFCu : 0x2fcc4u) },
+                    { (release251 ? 0x85064u : 0x84d80u), (release251 ? 0x8E33Cu : 0x8cdc4u) }, { (release251 ? 0x8E500u : 0x8cf88u), (release251 ? 0x8E2C4u : 0x8cd4cu) },
+                    { (release251 ? 0x5AA8Cu : 0x59a3cu), (release251 ? 0x5AA5Cu : 0x59a0cu) }, { (release251 ? 0x57CB0u : 0x56c60u), (release251 ? 0x57CB4u : 0x56c64u) }
                 };
                 for(var h = 0; h < sensorHooks.GetLength(0); h++)
                 {
@@ -508,10 +517,10 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             }
             // Software bit-banged I2C buses 2..5 (firmware GPIO wrappers).
             var bbWrappers = new ulong[,] {
-                { 0x7c4e0, 0x7c7a8, 0x7c6fc },
-                { 0x7c4f4, 0x7c7bc, 0x7c712 },
-                { 0x7c508, 0x7c7d0, 0x7c728 },
-                { 0x7c51c, 0x7c7e4, 0x7c73e }
+                { (release251 ? 0x7C6C4u : 0x7c4e0u), (release251 ? 0x7C98Cu : 0x7c7a8u), (release251 ? 0x7C8E0u : 0x7c6fcu) },
+                { (release251 ? 0x7C6D8u : 0x7c4f4u), (release251 ? 0x7C9A0u : 0x7c7bcu), (release251 ? 0x7C8F6u : 0x7c712u) },
+                { (release251 ? 0x7C6ECu : 0x7c508u), (release251 ? 0x7C9B4u : 0x7c7d0u), (release251 ? 0x7C90Cu : 0x7c728u) },
+                { (release251 ? 0x7C700u : 0x7c51cu), (release251 ? 0x7C9C8u : 0x7c7e4u), (release251 ? 0x7C922u : 0x7c73eu) }
             };
             for(var b = 0; b < 4; b++)
             {
@@ -524,7 +533,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             var hookCount = 0;
             {
                 const ulong scanStart = 0x27000;
-                const int scanLen = 0x972F4;
+                int scanLen = (release251 ? 0x988D4 : 0x972F4);
                 var image = machine.GetSystemBus(this).ReadBytes(scanStart, scanLen);
                 for(var i = 0; i + 1 < image.Length; i += 2)
                 {
@@ -558,8 +567,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                     var v0 = Read32(tr0);
                     var v1 = v0 >= 0x20000000 && v0 < 0x20040000 ? Read32(v0) : 0u;
                     var v2 = v0 >= 0x20000000 && v0 < 0x20040000 ? Read32(v0 + 0x1c) : 0u;
-                    var st = Read32(0x200338cc + 8);
-                    var stb = Read32(0x200338cc);
+                    var st = Read32((release251 ? 0x200329D4u : 0x200338ccu) + 8);
+                    var stb = Read32((release251 ? 0x200329D4u : 0x200338ccu));
                     extra = string.Format("|m0=0x{0:X}|m1=0x{1:X}|m2=0x{2:X}|g0=0x{3:X}|g8=0x{4:X}", v0, v1, v2, stb, st);
                 }
                 catch { }
@@ -604,13 +613,13 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private void FrameCrcMissHook(ICpuSupportingGdb cpu, ulong address)
         {
             var sp = (ulong)cpu.GetRegister(13).RawValue;
-            firmwareLogs.Add(string.Format("R1LOGS|DBG|frame_crc_miss|sp=0x{0:X8}|sl=0x{1:X8}|r5=0x{2:X8}|r6=0x{3:X8}|arg0=0x{4:X8}|arg1=0x{5:X8}|cb=0x{6:X8}", sp, ReadReg(cpu, 10), ReadReg(cpu, 5), ReadReg(cpu, 6), Read32(sp + 4), Read32(sp + 8), Read32(0x20006a94)));
+            firmwareLogs.Add(string.Format("R1LOGS|DBG|frame_crc_miss|sp=0x{0:X8}|sl=0x{1:X8}|r5=0x{2:X8}|r6=0x{3:X8}|arg0=0x{4:X8}|arg1=0x{5:X8}|cb=0x{6:X8}", sp, ReadReg(cpu, 10), ReadReg(cpu, 5), ReadReg(cpu, 6), Read32(sp + 4), Read32(sp + 8), Read32((release251 ? 0x20006AA0u : 0x20006a94u))));
         }
 
         private void FrameCrcOkHook(ICpuSupportingGdb cpu, ulong address)
         {
             var sp = (ulong)cpu.GetRegister(13).RawValue;
-            firmwareLogs.Add(string.Format("R1LOGS|DBG|frame_crc_ok|sp=0x{0:X8}|r0=0x{1:X8}|r5=0x{2:X8}|r6=0x{3:X8}|arg0=0x{4:X8}|arg1=0x{5:X8}|cb0=0x{6:X8}|cb1=0x{7:X8}|cb2=0x{8:X8}|phone=0x{9:X4}|glasses=0x{10:X4}", sp, ReadReg(cpu, 0), ReadReg(cpu, 5), ReadReg(cpu, 6), Read32(sp + 4), Read32(sp + 8), Read32(0x20006a88 + 0xc), Read32(0x20006a94 + 0xc), Read32(0x20006aa0), Read16(0x200064f0), Read16(0x200064f2)));
+            firmwareLogs.Add(string.Format("R1LOGS|DBG|frame_crc_ok|sp=0x{0:X8}|r0=0x{1:X8}|r5=0x{2:X8}|r6=0x{3:X8}|arg0=0x{4:X8}|arg1=0x{5:X8}|cb0=0x{6:X8}|cb1=0x{7:X8}|cb2=0x{8:X8}|phone=0x{9:X4}|glasses=0x{10:X4}", sp, ReadReg(cpu, 0), ReadReg(cpu, 5), ReadReg(cpu, 6), Read32(sp + 4), Read32(sp + 8), Read32((release251 ? 0x20006A94u : 0x20006a88u) + 0xc), Read32((release251 ? 0x20006AA0u : 0x20006a94u) + 0xc), Read32((release251 ? 0x20006AACu : 0x20006aa0u)), Read16(0x200064f0), Read16(0x200064f2)));
         }
 
         private void BleMsgTxTraceHook(ICpuSupportingGdb cpu, ulong address)
@@ -644,7 +653,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             {
                 try { head = BitConverter.ToString(machine.GetSystemBus(this).ReadBytes(r1, 12)).Replace("-", ""); } catch { }
             }
-            firmwareLogs.Add(string.Format("R1LOGS|DBG|proto_dispatch|conn=0x{0:X4}|frame=0x{1:X8}|len={2}|head={3}|cb1=0x{4:X8}|cb2=0x{5:X8}", ReadReg(cpu, 0), r1, r2, head, Read32(0x20006ccc + 4), Read32(0x20006ccc + 8)));
+            firmwareLogs.Add(string.Format("R1LOGS|DBG|proto_dispatch|conn=0x{0:X4}|frame=0x{1:X8}|len={2}|head={3}|cb1=0x{4:X8}|cb2=0x{5:X8}", ReadReg(cpu, 0), r1, r2, head, Read32((release251 ? 0x20006CD8u : 0x20006cccu) + 4), Read32((release251 ? 0x20006CD8u : 0x20006cccu) + 8)));
         }
 
         private void ProtocolHandlerTraceHook(ICpuSupportingGdb cpu, ulong address)
@@ -768,8 +777,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 first = false;
                 sb.Append("\"0x").Append(i.ToString("X2")).Append("\":").Append(svcCounts[i]);
             }
-            sb.Append("},\"ram6a94\":").Append(Read32(0x20006A94)).Append(",\"ram6d5c\":").Append(Read32(0x20006D5C)).Append(",\"ram6d60\":").Append(Read32(0x20006D60)).Append(",\"gh3Slots\":\"").Append(BitConverter.ToString(machine.GetSystemBus(this).ReadBytes(0x2003716CUL, 80)).Replace("-", "")).Append("\",\"gh3Rates\":[");
-            for(var si = 0; si < 8; si++) { if(si > 0) sb.Append(','); sb.Append(Read16((ulong)(0x200371BC + si * 0x2B + 0x26))); }
+            sb.Append("},\"ram6a94\":").Append(Read32((release251 ? 0x20006AA0u : 0x20006A94u))).Append(",\"ram6d5c\":").Append(Read32((release251 ? 0x20006D68u : 0x20006D5Cu))).Append(",\"ram6d60\":").Append(Read32((release251 ? 0x20006D6Cu : 0x20006D60u))).Append(",\"gh3Slots\":\"").Append(BitConverter.ToString(machine.GetSystemBus(this).ReadBytes((release251 ? 0x20036274UL : 0x2003716CUL), 80)).Replace("-", "")).Append("\",\"gh3Rates\":[");
+            for(var si = 0; si < 8; si++) { if(si > 0) sb.Append(','); sb.Append(Read16((ulong)((release251 ? 0x200362C4u : 0x200371BCu) + si * 0x2B + 0x26))); }
             var qma = machine.GetPeripheralsOfType<R1_Qma6100>().FirstOrDefault();
             sb.Append("],\"gh3\":{\"queued\":").Append(gh3.FifoWordsQueued).Append(",\"read\":").Append(gh3.FifoWordsRead).Append(",\"statusReads\":").Append(gh3.StatusReads).Append(",\"statusWrites\":").Append(gh3.StatusWrites).Append(",\"bursts\":").Append(gh3.FifoBurstReads).Append("},\"gxt\":{\"temp0\":").Append(gxt0.TemperatureMilliC).Append(",\"temp2\":").Append(gxt2.TemperatureMilliC).Append("},\"qma\":{\"chipIdReads\":").Append(qma != null ? qma.ChipIdReads : 0).Append(",\"initWrites\":").Append(qma != null ? qma.InitWrites : 0).Append("},\"notifications\":[");
             for(var i = 0; i < notifications.Count; i++)
@@ -1221,7 +1230,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                     // Bootloader handshake: install callable table at 0x20033564.
                     if(vectorBase == BlAddr)
                     {
-                        var table = 0x20033564UL;
+                        var table = (release251 ? 0x2003266CUL : 0x20033564UL);
                         var stub = 0x2003C000UL;
                         // movs r0,#0; bx lr  -> 0x2000 0x4770
                         WriteBytes(stub, new byte[] { 0x00, 0x20, 0x70, 0x47 });
@@ -1260,7 +1269,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                             // Provide a valid vector table at the synthetic bootloader
                             // base so an unexpected exception never fetches 0xFFFFFFFF.
                             var vt = new byte[0x100];
-                            Put32(vt, 0, 0x2003B6C8);
+                            Put32(vt, 0, (release251 ? 0x2003A7D0u : 0x2003B6C8u));
                             for(var i = 1; i < vt.Length / 4; i++) Put32(vt, i * 4, 0x2003C001);
                             WriteBytes(BlAddr, vt);
                         }
@@ -1735,7 +1744,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private enum Phase { Idle, AddrBits, AddrAckLow2High, AddrAckWaitRise, AddrAckHighDone, WriteBits, WriteAckLow2High, WriteAckWaitRise, WriteAckHighDone, ReadBits, ReadAckWaitRise, ReadAckWaitFall, Ignored }
         private readonly int busId;
         private readonly IMachine machine;
-        public readonly uint BaseAddr;
+        public uint BaseAddr { get; internal set; }
         public uint PinScl;
         public uint PinSda;
         public bool PinsLoaded;

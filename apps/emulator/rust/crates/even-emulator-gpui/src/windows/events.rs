@@ -697,7 +697,7 @@ impl EventsView {
         } else {
             count(self.events.len(), "event", "events")
         };
-        let dropped = self.feed.read(cx).dropped();
+        let dropped = self.feed.read(cx).total_dropped();
         StatusBar::new()
             .px_3()
             .left(Label::new(shown).id("events-count"))

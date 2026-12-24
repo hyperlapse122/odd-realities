@@ -325,8 +325,8 @@ impl EmulatorConfig {
                 names.iter().map(|n| dir.join(n)).find(|p| p.is_file())
             };
             if fw.g2_bundle.is_none() {
-                fw.g2_bundle =
-                    find_first(&["bundle.bin", "g2/bundle.bin", "g2/2.5.0.14/bundle.bin"]);
+                fw.g2_bundle = find_first(&["bundle.bin", "g2/bundle.bin"])
+                    .or_else(|| newest_cached(dir, "g2", "bundle.bin"));
             }
             if fw.g2_boot.is_none() {
                 fw.g2_boot = find_first(&["s200_bootloader.bin", "g2/s200_bootloader.bin"]);
@@ -340,18 +340,16 @@ impl EmulatorConfig {
                 ]);
             }
             if fw.r1_app.is_none() {
-                fw.r1_app = find_first(&[
-                    "application.bin",
-                    "r1/application.bin",
-                    "r1/2.5.0.0005/application.bin",
-                ]);
+                fw.r1_app = find_first(&["application.bin", "r1/application.bin"])
+                    .or_else(|| newest_cached(dir, "r1", "application.bin"));
             }
             if fw.r1_dat.is_none() {
-                fw.r1_dat = find_first(&[
-                    "application.dat",
-                    "r1/application.dat",
-                    "r1/2.5.0.0005/application.dat",
-                ]);
+                // An incomplete release must never borrow another release's init packet.
+                fw.r1_dat = fw
+                    .r1_app
+                    .as_ref()
+                    .map(|app| app.with_file_name("application.dat"))
+                    .filter(|path| path.is_file());
             }
         }
         if self.names_firmware() {

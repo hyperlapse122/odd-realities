@@ -32,11 +32,14 @@ Download and verify the pinned G2/R1 firmware into the external cache.
 ```bash
 python3 knowledge/tools/update/fetch_firmware.py ensure --device g2|r1|all [--offline] [--json]
 python3 knowledge/tools/update/fetch_firmware.py check  --device g2|r1|all [--json]
+python3 knowledge/tools/update/fetch_firmware.py ensure --device g2 --version 2.5.1.12 [--offline] [--json]
 ```
 
 - `ensure` verifies cached binaries and downloads missing or invalid files from the pinned HTTPS URLs.
 - `check` validates cached binaries without network access.
 - Pinned URLs, sizes, and SHA-256 values come from `knowledge/specs/firmware/<device>-*.metadata.json`.
+- Explicit versions can also be selected from `knowledge/specs/firmware/versions/`.
+  The default remains the original pinned baseline. `--version` requires a single device.
 - The default cache is `$HOME/.cache/odd-realities/firmware`; use `--cache-dir` or `EVEN_FIRMWARE_CACHE` to override it.
 - Firmware binaries are not committed or redistributed in this repository.
 

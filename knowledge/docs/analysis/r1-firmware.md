@@ -180,7 +180,7 @@ Resolved (2026-12-16):
 - **Health handler comparison**: health table `0x9EE74` has 19 entries (dispatch `0x86410`), sport `0x9EFF0` has 1 entry (`0x0900`→`0x87B00` sportState only). No temperature cmd3 or sport cmd7/8; HRV measure sub3 is a no-op; test-open/force-awake require status `0x02`; report enable `0x86868` updates only RAM `0x20006844` without an ACK; sleep TST/builder field differences are in chapter 4 of [r1-protocol-handlers.md](../firmware/r1-protocol-handlers.md) and chapter 7 of [r1-health.md](../protocols/r1-health.md).
 - `AUTH_DEVICE_PHONE` and `AUTH_DEVICE_GLASSES` roles are separate; G2 uses DevCfg `RING_INFO` + R1 `linkToGlasses` (R/L MAC 12B) for separate binding.
 - The AT command surface (`AT^DFU`, `AT^FACRST`, `AT^RESET_RING`, etc.) is for factory/bring-up and is not used on the normal BLE path. App DFU uses the standard buttonless characteristic (`8EC90003`).
-- R1 `.dat`/`.bin` must be sent as an unchanged pair over DFU. The `.dat` `fw_hash` differs from standard SHA-256 and contains a signature, so regenerating it fails (chapter 5 of [firmware-ota.md](../protocols/firmware-ota.md)).
+- Keep the original DAT and BIN unchanged. In all 17 tested R1 packages through 2.5.0.0005, the DAT stores the BIN SHA-256 in reverse byte order in `fw_hash`. The signature is a separate field. Digest agreement does not verify the signature.
 - The R1 health/sleep payload layout from the app asm analysis is documented in [r1-health.md](../protocols/r1-health.md).
 
 ## 8. Next-version procedure summary

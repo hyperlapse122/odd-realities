@@ -10,7 +10,7 @@ import {
 import { openEmulator, type Emulator } from '../../src/index.ts';
 import { startGattBridge, type GattBridgeServer } from '../../src/gatt-bridge.ts';
 import { verifyEmulatorEvidence } from '../../../example/scripts/emulator-evidence.mjs';
-import { DUAL } from './renode.ts';
+import { DUAL, G2_251_BUNDLE, R1_251, R1_ONLY } from './renode.ts';
 
 const cleanups: Array<() => Promise<void> | void> = [];
 
@@ -44,8 +44,8 @@ interface Harness {
   readonly token: string;
 }
 
-async function createHarness(sockets?: WebSocket[]): Promise<Harness> {
-  const emulator = openEmulator(DUAL);
+async function createHarness(sockets: WebSocket[] | undefined, g2Bundle: string, ring: typeof R1_251): Promise<Harness> {
+  const emulator = openEmulator({ ...DUAL, ...ring, g2Bundle });
   const bridge = await startGattBridge({ emulator, pumpStepMs: 25 });
   cleanups.push(() => bridge.close());
   const startup = bridge.startup();
@@ -85,20 +85,31 @@ function labels(snapshot: CompanionSnapshot): string[] {
   return snapshot.logs.map((entry) => entry.label);
 }
 
+const extended = process.env.EVEN_FIRMWARE_TEST === '1';
+const releases = [
+  { version: '2.5.0.14', bundle: DUAL.g2Bundle },
+  ...(extended ? [{ version: '2.5.1.12', bundle: G2_251_BUNDLE }] : []),
+].flatMap((g2) => [
+  { ...g2, ringVersion: '2.5.0.0005', ring: R1_ONLY },
+  ...(extended ? [{ ...g2, ringVersion: '2.5.1.0007', ring: R1_251 }] : []),
+]);
+
 describe('companion session over raw GATT bridge + original firmware', () => {
-  it('restores ready roles on a fresh shared socket after an unexpected close', async () => {
+  it.each(releases)('restores ready roles on a fresh shared socket after an unexpected close on $version + $ringVersion', async ({ version, bundle, ring, ringVersion }) => {
     const sockets: WebSocket[] = [];
-    const { session } = await createHarness(sockets);
+    const { session } = await createHarness(sockets, bundle, ring);
     await scanAndStop(session);
     await Promise.all([session.connectToDevice('g2_r'), session.connectToDevice('g2_l'), session.connectToDevice('r1')]);
     const before = session.getSnapshot();
     expect(before.g2.right.ready && before.g2.left.ready && before.r1.link.ready).toBe(true);
     expect(sockets).toHaveLength(1);
+    const started = performance.now();
     sockets[0]!.terminate();
     await waitFor(() => {
       const { g2, r1 } = session.getSnapshot();
       return sockets.length > 1 && g2.right.ready && g2.left.ready && r1.link.ready;
     });
+    console.info('Renode reconnect', version, ringVersion, Math.round(performance.now() - started), 'ms');
     expect(sockets).toHaveLength(2);
     const { g2, r1 } = session.getSnapshot();
     expect(g2.auth.status).toBe('ok');
@@ -108,8 +119,8 @@ describe('companion session over raw GATT bridge + original firmware', () => {
     expect(session.getSnapshot().g2.settings.brightness).toBe(42);
   });
 
-  it('performs the G2 auth/config/settings and R1 pair/time sync vertical flow', async () => {
-    const { bridge, emulator, session, token } = await createHarness();
+  it.each(releases)('performs the G2 auth/config/settings and R1 pair/time sync vertical flow on $version + $ringVersion', async ({ version, bundle, ring, ringVersion }) => {
+    const { bridge, emulator, session, token } = await createHarness(undefined, bundle, ring);
     await scanAndStop(session);
 
     await Promise.all([
@@ -136,8 +147,9 @@ describe('companion session over raw GATT bridge + original firmware', () => {
     // A freshly booted lens reports neither switch.
     expect(snapshot.g2.settings.silentMode).toBeNull();
     expect(snapshot.g2.settings.wearDetection).toBeNull();
-    expect(snapshot.g2.settings.firmwareLeft).toBe('2.5.0.14');
-    expect(snapshot.g2.settings.firmwareRight).toBe('2.5.0.14');
+    expect(emulator.r1.snapshot()).toMatchObject({ firmware: { version: ringVersion } });
+    expect(snapshot.g2.settings.firmwareLeft).toBe(version);
+    expect(snapshot.g2.settings.firmwareRight).toBe(version);
     expect(snapshot.g2.configRequested).toBe(true);
     expect(snapshot.r1.link.phase).toBe('ready');
     expect(snapshot.r1.link.generation).toBe(1);
@@ -202,8 +214,8 @@ describe('companion session over raw GATT bridge + original firmware', () => {
     });
   });
 
-  it('serializes simultaneous per-role operations, increments generations and fences disconnect/reconnect', async () => {
-    const { emulator, session } = await createHarness();
+  it.each(releases)('serializes simultaneous per-role operations, increments generations and fences disconnect/reconnect on $version + $ringVersion', async ({ bundle, ring }) => {
+    const { emulator, session } = await createHarness(undefined, bundle, ring);
     await scanAndStop(session);
 
     await Promise.all([

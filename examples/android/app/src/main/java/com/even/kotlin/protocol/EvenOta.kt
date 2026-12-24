@@ -12,10 +12,10 @@ import java.security.MessageDigest
  * bootloader / charging-case wrappers before any BLE transfer.
  */
 object EvenOta {
-    const val VERSION = "2.5.0.14"
-    const val BUNDLE_SHA256 = "f6a55cd1826634830cf054897c9e8dbfa56705054db7e71bafaef1af608b652e"
-    const val MAIN_SHA256 = "9cdff7b287143c97ab47defa8f39a13b9aa5899c0b2847420770861d28ebffd9"
-    const val MAIN_SIZE = 3_808_116
+    const val VERSION = "2.5.1.12"
+    const val BUNDLE_SHA256 = "1d839251ef2e765e5a67c6316e7154860a2c60978ef3fa3710488d1a2c5ba5ce"
+    const val MAIN_SHA256 = "f2941280beab41f7b3ca0f17b6943910c42492767f963a1805d136f2fba82767"
+    const val MAIN_SIZE = 3_844_116
     const val APOLLO_BOOTLOADER_BASE = 0x00410000
     const val APOLLO_APPLICATION_BASE = 0x00438000
     const val APOLLO_UPDATE_FLAG_ADDRESS = 0x007FE000
@@ -232,8 +232,14 @@ object EvenOta {
 
     fun assertPinnedLatest(bundle: Bundle) {
         if (bundle.version != VERSION) throw OtaException("Bundle version ${bundle.version} != pinned $VERSION")
-        if (bundle.sha256 != BUNDLE_SHA256) throw OtaException("Bundle SHA-256 not pinned")
+        if (bundle.sha256 != BUNDLE_SHA256 || sha256Hex(bundle.bytes) != BUNDLE_SHA256) throw OtaException("Bundle SHA-256 not pinned")
         if (bundle.components.size != 6) throw OtaException("Pinned latest bundle requires 6 components")
+        val original = parse(bundle.bytes)
+        bundle.components.zip(original.components).forEach { (part, expected) ->
+            if (!part.header.contentEquals(expected.header) || !part.payload.contentEquals(expected.payload) ||
+                part.copy(header = expected.header, payload = expected.payload) != expected
+            ) throw OtaException("Component differs from pinned bundle")
+        }
         val main = bundle.components.first { it.typeId == 0 }
         if (main.payload.size != MAIN_SIZE) throw OtaException("Main component size mismatch")
         if (sha256Hex(main.payload) != MAIN_SHA256) throw OtaException("Main component SHA-256 not pinned")

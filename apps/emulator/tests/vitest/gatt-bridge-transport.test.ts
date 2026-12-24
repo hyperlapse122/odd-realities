@@ -348,7 +348,7 @@ describe('raw GATT WebSocket bridge transport', () => {
     expect(client.parseFailures).toEqual([]);
   });
 
-  it.skipIf(!process.env.ODD_EMULATOR_WIRE_SCHEMA)('enforces ATT MTU on writes without fragmenting notifications', async () => {
+  it('enforces ATT MTU on writes without fragmenting notifications', async () => {
     const bridge = await openBridge({ emulatorOptions: DUAL });
     openLeftMic(bridge.emulator);
     const client = await openClient(bridge);
@@ -493,12 +493,12 @@ describe('raw GATT WebSocket bridge transport', () => {
     expect(client.parseFailures).toEqual([]);
   });
 
-  it.skipIf(!process.env.ODD_EMULATOR_WIRE_SCHEMA)('starts new connections at the current event sequence and invalidates stale generations', async () => {
+  it('starts new connections at the current event sequence and invalidates stale generations', async () => {
     const bridge = await openBridge({ emulatorOptions: DUAL });
     const client = await openClient(bridge);
     const first = await connect(client, 'g2_l');
     await subscribe(client, first.connectionId, GATT_UUIDS.G2_RENDER_NOTIFY);
-    openLeftMic(bridge.emulator);
+    openLeftMic(bridge.emulator, () => client.socket.ping());
     speakIntoLeftMic(bridge.emulator);
     const firstNotification = await client.nextNotification((message) => message.connectionId === first.connectionId);
     expect(firstNotification.generation).toBe(1);
@@ -524,7 +524,7 @@ describe('raw GATT WebSocket bridge transport', () => {
     );
 
     // The microphone stopped when the phone left.
-    openLeftMic(bridge.emulator);
+    openLeftMic(bridge.emulator, () => client.socket.ping());
     speakIntoLeftMic(bridge.emulator);
     const secondNotification = await client.nextNotification((message) => message.connectionId === second.connectionId);
     expect(secondNotification.generation).toBe(2);

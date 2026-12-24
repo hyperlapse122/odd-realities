@@ -31,7 +31,7 @@ describe('Even G2 on original firmware (Vitest)', () => {
     expect(Array.isArray(setting.fields)).toBe(true);
   });
 
-  it.skipIf(!process.env.ODD_EMULATOR_WIRE_SCHEMA)('encodes the golden DevCfg auth vector and completes the handshake', () => {
+  it('encodes the golden DevCfg auth vector and completes the handshake', () => {
     const result = auth();
     expect(result.payload_hex).toBe('080410651a0408011004');
     expect(result.frames_sent.length).toBeGreaterThanOrEqual(1);
@@ -45,7 +45,7 @@ describe('Even G2 on original firmware (Vitest)', () => {
     expect(emulator.events().length).toBeGreaterThan(0);
   });
 
-  it.skipIf(!process.env.ODD_EMULATOR_WIRE_SCHEMA)('renders an EvenHub text page, captures touch and produces a PNG/4bpp frame', () => {
+  it('renders an EvenHub text page, captures touch and produces a PNG/4bpp frame', () => {
     emulator.g2.auth();
     emulator.advance(250);
     emulator.g2.setRole(1, 2);
@@ -67,7 +67,7 @@ describe('Even G2 on original firmware (Vitest)', () => {
     expect(frame).toHaveLength((576 * 288) / 2);
   });
 
-  it.skipIf(!process.env.ODD_EMULATOR_WIRE_SCHEMA)('runs the bundled G2 scenario and rejects unknown requests', () => {
+  it('runs the bundled G2 scenario and rejects unknown requests', () => {
     const result = emulator.scenarioRunFile('g2_evenhub_page.json');
     expect(Array.isArray(result.steps)).toBe(true);
     expect((result.steps as unknown[]).length).toBeGreaterThanOrEqual(6);

@@ -105,11 +105,28 @@ describe('pinned firmware verifier', () => {
       .toThrow(/signature length/);
   });
 
+  it('rejects mismatched Nordic hashes even when both external pins match', () => {
+    const { pins, r1 } = buildTestFirmwareFixture();
+    const changed = r1.bin.slice();
+    changed[0] = changed[0]! ^ 1;
+    const verifier = new PinnedFirmwareVerifier({
+      ...pins,
+      r1: { ...pins.r1, binSha256: sha256Hex(changed) },
+    });
+    expect(() => verifier.verifyR1Package(r1.dat, changed)).toThrow(/firmware hash mismatch/);
+    const packet = parseR1InitPacket(r1.dat);
+    for (const invalid of [{ hashType: 2 }, { fwHash: packet.fwHash.slice(1) }]) {
+      expect(validateR1InitPacket({ ...packet, ...invalid }, { firmware: r1.bin }))
+        .toContain('expected Nordic SHA-256 firmware hash');
+    }
+  });
+
   it('parses R1 init packets and rejects malformed protobuf/wrapper inputs', () => {
     const dat = buildTinyR1InitPacket({ firmwareSize: 123 });
     const packet = parseR1InitPacket(dat);
     expect(packet.packetType).toBe(1);
-    expect(packet.signatureType).toBe(1);
+    expect(packet.signatureType).toBe(0);
+    expect(packet.bootValidationTypes).toEqual([1]);
     expect(packet.hashType).toBe(3);
     expect(packet.fwHash).toHaveLength(32);
     expect(validateR1InitPacket(packet, { firmwareLength: 123, requireSigned: true })).toEqual([]);
@@ -261,5 +278,32 @@ describe('createVerifiedFirmwareCache', () => {
     expect(FIRMWARE_R1_SPEC.version).toBe(R1DfuProto.VERSION);
     expect(FIRMWARE_R1_SPEC.artifacts.map((artifact) => artifact.name).sort())
       .toEqual(['application.bin', 'application.dat']);
+  });
+});
+
+describe.skipIf(process.env.EVEN_FIRMWARE_TEST !== '1')('R1 official archive compatibility', () => {
+  it('extracts and validates both pinned releases and rejects mixed components', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { homedir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { FIRMWARE_R1_PREVIOUS_SPEC } = await import('../../../src/firmware/specs');
+    const { extractZipMembers } = await import('../../../src/firmware/zip');
+    const { DEFAULT_FIRMWARE_PINS, PREVIOUS_R1_FIRMWARE_PINS } = await import('../../../src/features/health/firmware/verify');
+    const cache = process.env.EVEN_FIRMWARE_CACHE ?? join(homedir(), '.cache/odd-realities/firmware');
+    const packages = [FIRMWARE_R1_PREVIOUS_SPEC, FIRMWARE_R1_SPEC].map((spec) => {
+      const archive = readFileSync(join(cache, 'r1', spec.version, 'source.zip'));
+      expect(archive.length).toBe(spec.sourceSize);
+      expect(sha256Hex(archive)).toBe(spec.sourceSha256);
+      const members = extractZipMembers(archive, spec.artifacts.map((item) => ({
+        name: item.name, member: item.member, expectedSize: item.size, expectedSha256: item.sha256,
+      })));
+      return { dat: members.get('application.dat')!, bin: members.get('application.bin')! };
+    });
+    const prior = new PinnedFirmwareVerifier({ ...DEFAULT_FIRMWARE_PINS, r1: PREVIOUS_R1_FIRMWARE_PINS });
+    const current = new PinnedFirmwareVerifier();
+    expect(prior.verifyR1Package(packages[0]!.dat, packages[0]!.bin).version).toBe(R1DfuProto.PREVIOUS.VERSION);
+    expect(current.verifyR1Package(packages[1]!.dat, packages[1]!.bin).version).toBe(R1DfuProto.VERSION);
+    expect(() => current.verifyR1Package(packages[0]!.dat, packages[1]!.bin)).toThrow(FirmwareVerifyError);
+    expect(() => prior.verifyR1Package(packages[1]!.dat, packages[0]!.bin)).toThrow(FirmwareVerifyError);
   });
 });

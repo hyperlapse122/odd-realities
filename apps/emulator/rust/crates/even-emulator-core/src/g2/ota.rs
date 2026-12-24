@@ -35,10 +35,16 @@ pub const APOLLO_BOOTLOADER_BASE: u32 = 0x0041_0000;
 pub const APOLLO_APPLICATION_BASE: u32 = 0x0043_8000;
 pub const APOLLO_UPDATE_FLAG_ADDRESS: u32 = 0x007F_E000;
 pub const UPDATE_FLAG: u32 = 0x5555_5555;
-pub const VERSION: &str = "2.5.0.14";
-pub const BUNDLE_SHA256: &str = "f6a55cd1826634830cf054897c9e8dbfa56705054db7e71bafaef1af608b652e";
-pub const MAIN_SHA256: &str = "9cdff7b287143c97ab47defa8f39a13b9aa5899c0b2847420770861d28ebffd9";
-pub const MAIN_SIZE: usize = 3_808_116;
+pub const VERSION: &str = "2.5.1.12";
+pub const PREVIOUS_VERSION: &str = "2.5.0.14";
+pub const PREVIOUS_BUNDLE_SHA256: &str =
+    "f6a55cd1826634830cf054897c9e8dbfa56705054db7e71bafaef1af608b652e";
+pub const PREVIOUS_MAIN_SHA256: &str =
+    "9cdff7b287143c97ab47defa8f39a13b9aa5899c0b2847420770861d28ebffd9";
+pub const PREVIOUS_MAIN_SIZE: usize = 3_808_116;
+pub const BUNDLE_SHA256: &str = "1d839251ef2e765e5a67c6316e7154860a2c60978ef3fa3710488d1a2c5ba5ce";
+pub const MAIN_SHA256: &str = "f2941280beab41f7b3ca0f17b6943910c42492767f963a1805d136f2fba82767";
+pub const MAIN_SIZE: usize = 3_844_116;
 
 pub fn sha256_hex(data: &[u8]) -> String {
     let mut hasher = Sha256::new();
@@ -126,7 +132,7 @@ impl MainInfo {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Component {
     pub index: usize,
     pub entry_id: u32,
@@ -650,27 +656,43 @@ pub fn verify_bundle(data: &[u8]) -> Result<Value> {
 }
 
 pub fn assert_pinned_latest(bundle: &Bundle) -> Result<()> {
-    if bundle.version != VERSION {
+    assert_pinned(bundle, VERSION)
+}
+
+pub fn assert_pinned(bundle: &Bundle, version: &str) -> Result<()> {
+    let (bundle_hash, main_hash, main_size) = match version {
+        VERSION => (BUNDLE_SHA256, MAIN_SHA256, MAIN_SIZE),
+        PREVIOUS_VERSION => (
+            PREVIOUS_BUNDLE_SHA256,
+            PREVIOUS_MAIN_SHA256,
+            PREVIOUS_MAIN_SIZE,
+        ),
+        _ => return Err(EmulatorError::protocol("Unknown G2 firmware version")),
+    };
+    if bundle.version != version {
         return Err(EmulatorError::protocol(format!(
-            "Bundle version {} != pinned {VERSION}",
+            "Bundle version {} != pinned {version}",
             bundle.version
         )));
     }
-    if bundle.sha256 != BUNDLE_SHA256 {
+    if bundle.sha256 != bundle_hash || sha256_hex(&bundle.bytes) != bundle_hash {
         return Err(EmulatorError::protocol("Bundle SHA-256 not pinned"));
+    }
+    if bundle.components != parse_bundle_typed(&bundle.bytes)?.components {
+        return Err(EmulatorError::protocol("Component differs from pinned bundle"));
     }
     if bundle.components.len() != 6 {
         return Err(EmulatorError::protocol(
-            "Pinned latest bundle requires 6 components",
+            "Pinned bundle requires 6 components",
         ));
     }
     let main = bundle
         .main_component()
         .ok_or_else(|| EmulatorError::protocol("Missing Apollo main component"))?;
-    if main.payload.len() != MAIN_SIZE {
+    if main.payload.len() != main_size {
         return Err(EmulatorError::protocol("Main component size mismatch"));
     }
-    if sha256_hex(&main.payload) != MAIN_SHA256 {
+    if sha256_hex(&main.payload) != main_hash {
         return Err(EmulatorError::protocol("Main component SHA-256 not pinned"));
     }
     Ok(())

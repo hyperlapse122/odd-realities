@@ -167,14 +167,14 @@ export function parseFirmwareSpec(input: unknown): FirmwareSpec {
 const OFFICIAL_G2_SPEC: unknown = {
   kind: 'direct',
   device: 'g2',
-  version: '2.5.0.14',
-  sourceUrl: 'https://cdn.evenreal.co/firmware/c012331bc3a6f6842c0a999cf7df27c5.bin',
-  sourceSize: 4591169,
-  sourceSha256: 'f6a55cd1826634830cf054897c9e8dbfa56705054db7e71bafaef1af608b652e',
+  version: '2.5.1.12',
+  sourceUrl: 'https://cdn.evenreal.co/firmware/c92706d7d1031818933b65b56f67637c.bin',
+  sourceSize: 4627169,
+  sourceSha256: '1d839251ef2e765e5a67c6316e7154860a2c60978ef3fa3710488d1a2c5ba5ce',
   artifactName: 'bundle.bin',
 };
 
-const OFFICIAL_R1_SPEC: unknown = {
+const PREVIOUS_R1_SPEC: unknown = {
   kind: 'zip',
   device: 'r1',
   version: '2.5.0.0005',
@@ -197,6 +197,21 @@ const OFFICIAL_R1_SPEC: unknown = {
   ],
 };
 
+const OFFICIAL_R1_SPEC: unknown = {
+  kind: 'zip',
+  device: 'r1',
+  version: '2.5.1.0007',
+  sourceUrl: 'https://cdn.evenreal.co/firmware/2101b3849ddc3569e1bc5e23b0d18b77.zip',
+  sourceSize: 625483,
+  sourceSha256: '488a941ab47afc04d63863e26285fc62a02e1f566a9c62b4b42c2cc2fe0435a6',
+  artifacts: [
+    { name: 'application.bin', member: 'application.bin', size: 624852,
+      sha256: 'd3363ee5573ccd69204643229b06c0b6ecf7a0fd55f5dc8f4b2b5e0fc029d43c' },
+    { name: 'application.dat', member: 'application.dat', size: 141,
+      sha256: '9dc8c79fdfb6ecd3d1dbad937b72a35f9b13cf60ae527440efe269a264e7eeae' },
+  ],
+};
+
 function buildOfficialSpecs(): { readonly g2: DirectFirmwareSpec; readonly r1: ZipFirmwareSpec } {
   const g2 = parseFirmwareSpec(OFFICIAL_G2_SPEC);
   if (g2.device !== 'g2' || g2.kind !== 'direct') {
@@ -212,6 +227,9 @@ function buildOfficialSpecs(): { readonly g2: DirectFirmwareSpec; readonly r1: Z
 const OFFICIAL_SPECS = buildOfficialSpecs();
 
 export const FIRMWARE_G2_SPEC: DirectFirmwareSpec = OFFICIAL_SPECS.g2;
+const PREVIOUS_PARSED = parseFirmwareSpec(PREVIOUS_R1_SPEC);
+if (PREVIOUS_PARSED.kind !== 'zip') throw specError('previous R1 spec is malformed');
+export const FIRMWARE_R1_PREVIOUS_SPEC: ZipFirmwareSpec = PREVIOUS_PARSED;
 export const FIRMWARE_R1_SPEC: ZipFirmwareSpec = OFFICIAL_SPECS.r1;
 export const FIRMWARE_SPECS: Readonly<Record<FirmwareDevice, FirmwareSpec>> = Object.freeze({
   g2: OFFICIAL_SPECS.g2,

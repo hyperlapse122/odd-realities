@@ -306,7 +306,6 @@ fn tinyframe_header(len: u16) -> Vec<u8> {
 /// 0x2800 bytes in one frame, so the slave-lens model must not wait for a longer one and hold
 /// back the acks of the real sync frames behind it.
 #[test]
-#[cfg_attr(not(feature = "full-schema-tests"), ignore = "requires externally supplied full wire schema")]
 fn g2_sync_acks_survive_a_false_header() {
     let label = "G2 sync false header Renode test";
     let Some(bundle) = common::g2_bundle_fixture(label) else {
@@ -386,7 +385,6 @@ fn g2_sync_acks_survive_a_false_header() {
 }
 
 #[test]
-#[cfg_attr(not(feature = "full-schema-tests"), ignore = "requires externally supplied full wire schema")]
 fn cjk_glyphs_reach_the_firmware_framebuffer() {
     let Some(mut session) = start_authed_session("G2 Fusion Pixel") else {
         return;

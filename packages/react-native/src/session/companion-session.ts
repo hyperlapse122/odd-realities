@@ -509,6 +509,9 @@ export class CompanionSession<T extends SessionFeatureOwners<T> = NoSessionFeatu
       get connected() {
         return connection.connected;
       },
+      get discoveredGatt() {
+        return connection.discoveredGatt ?? null;
+      },
       async write(characteristic, data, withResponse) {
         const outcome = await connection.write(characteristic, data, withResponse);
         if (outcome.ok) emitTraffic({ direction: 'tx', role, address, characteristic, data });
@@ -571,9 +574,10 @@ export class CompanionSession<T extends SessionFeatureOwners<T> = NoSessionFeatu
         ready: false,
         generation: null,
         mtu: null,
+        discoveredGatt: null,
         error: null,
       });
-      const patched = role === 'g2_r' ? patchSettings(linked, { pending: false }) : linked;
+      const patched = role === 'g2_r' ? patchSettings(linked, { pending: false, firmwareLeft: null, firmwareRight: null }) : linked;
       return this.withLog(patched, {
         dir: 'SYS',
         tag: roleTag(role),
@@ -649,6 +653,10 @@ export class CompanionSession<T extends SessionFeatureOwners<T> = NoSessionFeatu
           ready: false,
           generation: connection.generation,
           mtu: connection.mtu,
+          discoveredGatt: connection.discoveredGatt?.map((service) => ({
+            uuid: service.uuid,
+            characteristics: [...service.characteristics],
+          })) ?? null,
           error: null,
         });
         return this.withLog(patched, {
@@ -803,6 +811,7 @@ export class CompanionSession<T extends SessionFeatureOwners<T> = NoSessionFeatu
         connected: false,
         ready: false,
         mtu: null,
+        discoveredGatt: null,
         error: this.clean(error.message),
       });
       const logged = this.withLog(patched, {
@@ -822,7 +831,11 @@ export class CompanionSession<T extends SessionFeatureOwners<T> = NoSessionFeatu
     step: string,
     error: AppError,
   ): Promise<void> {
-    if (this.active[role] === record) delete this.active[role];
+    if (!this.isCurrentEpoch(role, epoch) || this.active[role] !== record) {
+      await this.dropUncurrentConnection(record);
+      return;
+    }
+    delete this.active[role];
     record.unsubscribe();
     this.cancelWaitersForRole(role, 'disconnected', `${role} setup failed`);
     this.apply((current) => {
@@ -830,6 +843,9 @@ export class CompanionSession<T extends SessionFeatureOwners<T> = NoSessionFeatu
         phase: 'error',
         connected: false,
         ready: false,
+        generation: null,
+        mtu: null,
+        discoveredGatt: null,
         error: this.clean(error.message),
       });
       const logged = this.withLog(patched, {
@@ -897,7 +913,7 @@ export class CompanionSession<T extends SessionFeatureOwners<T> = NoSessionFeatu
         timeSync: idleG2TimeSync(),
         configRequested: false,
       });
-      return patchSettings(reset, { pending: false });
+      return patchSettings(reset, { pending: false, firmwareLeft: null, firmwareRight: null });
     }
     return current;
   }

@@ -1,0 +1,12 @@
+--- a/blutter/src/DartField.cpp
++++ b/blutter/src/DartField.cpp
+@@ -28 +28 @@
+-	cls(cls), type(type), name(std::move(name)), offset(offset), is_static(false), is_late(false), is_final(false), is_const(false)
++	cls(cls), type(type), ptr(nullptr), typePtr(nullptr), name(std::move(name)), offset(offset), is_static(false), is_late(false), is_final(false), is_const(false)
+@@ -37,2 +37,4 @@
+-		ASSERT(type);
+-		of << type->ToString();
++		if (type)
++			of << type->ToString();
++		else
++			of << "<unresolved-type>";

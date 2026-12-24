@@ -209,7 +209,11 @@ fn r1_evt_wait_returns_when_the_wfe_loop_is_elsewhere() {
         .as_mut()
         .expect("R1 Renode process")
         .cmd(
-            "cpu AddHook 0x9ac10 \"machine.SystemBus.WriteWord(0x9ac20, 0xe7fe); self.RemoveHooksAt(0x9ac10)\"",
+            if common::r1_version() == "2.5.1.0007" {
+                "cpu AddHook 0x9be40 \"machine.SystemBus.WriteWord(0x9be50, 0xe7fe); self.RemoveHooksAt(0x9be40)\""
+            } else {
+            "cpu AddHook 0x9ac10 \"machine.SystemBus.WriteWord(0x9ac20, 0xe7fe); self.RemoveHooksAt(0x9ac10)\""
+            },
             None,
         )
         .expect("hook sd_app_evt_wait");

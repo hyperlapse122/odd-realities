@@ -45,7 +45,7 @@ describe('EvenOtaTest', () => {
 
   it.runIf(process.env.EVEN_FIRMWARE_TEST === '1')('parsesAndValidatesLatestPinnedG2Bundle', () => {
     const bundle = EvenOta.parse(loadExternalBundle());
-    expect(bundle.version).toBe('2.5.0.14');
+    expect(bundle.version).toBe('2.5.1.12');
     expect(bundle.sha256).toBe(EvenOta.BUNDLE_SHA256);
     expect(bundle.components.length).toBe(6);
     expect(bundle.components.map((component) => component.name)).toEqual(
@@ -62,10 +62,22 @@ describe('EvenOtaTest', () => {
     const mainInfo = requireValue(main.main, 'main info');
     expect(mainInfo.flags).toBe(0x04);
     expect(mainInfo.runBase).toBe(0x00438000);
-    expect(mainInfo.crc32).toBe(0x931f99b6);
+    expect(mainInfo.crc32).toBe(0x6a4747a2);
     const caseImageSize = requireValue(bundle.caseImageSize, 'caseImageSize');
     expect(caseImageSize).toBeGreaterThan(0);
     expect(() => EvenOta.assertPinnedLatest(bundle)).not.toThrow();
+    const codec = bundle.components[0]!;
+    codec.payload[0] = codec.payload[0]! ^ 1;
+    expect(() => EvenOta.assertPinnedLatest(bundle)).toThrow(OtaException);
+  });
+
+  it.runIf(process.env.EVEN_FIRMWARE_TEST === '1')('requires an explicit pin for the previous release', () => {
+    const path = externalBundlePath().replace(EvenOta.VERSION, '2.5.0.14');
+    const previous = EvenOta.parse(Uint8Array.from(readFileSync(path)));
+    expect(() => EvenOta.assertPinned(previous, '2.5.0.14')).not.toThrow();
+    expect(() => EvenOta.assertPinnedLatest(previous)).toThrow(OtaException);
+    previous.bytes[0] = 0;
+    expect(() => EvenOta.assertPinned(previous, '2.5.0.14')).toThrow(OtaException);
   });
 
   it.runIf(process.env.EVEN_FIRMWARE_TEST === '1')('rejectsTamperedBundle', () => {

@@ -318,7 +318,7 @@ State is consolidated into a single `EvenBleController.state: StateFlow<EvenUiSt
 
 ## 6. G2 OTA / R1 DFU
 
-Details in [firmware-ota.md](../protocols/firmware-ota.md). In the app UI "Firmware" section, enter the G2 left/right MAC and R1 MAC and update with the latest built-in firmware (G2 2.5.0.14 / R1 2.5.0.0005). G2 sends EVENOTA 6 components over DATA 1001/0001/0002 + heartbeat 5401 (4096B block ACK, BEGIN retry 3, component 3 times, restart from component FILE_CHECK on block timeout, MTU≥243); R1 uses FE59 control/packet + buttonless 8EC90003, 20B packets, PRN 12, and sends the original vendor `.dat/.bin` unchanged. Firmware assets are bundled in the app and SHA-pin verified. 2.5.0.14 is hardwareValidated=false and needs physical-device verification.
+Details in [firmware-ota.md](../protocols/firmware-ota.md). In the app UI "Firmware" section, enter the G2 left/right MAC and R1 MAC and refer to the current firmware pins (G2 2.5.1.12 / R1 2.5.1.0007). The legacy Android R1 update button remains disabled. G2 sends EVENOTA 6 components over DATA 1001/0001/0002 + heartbeat 5401 (4096B block ACK, BEGIN retry 3, component 3 times, restart from component FILE_CHECK on block timeout, MTU≥243); R1 uses FE59 control/packet + buttonless 8EC90003, 20B packets, PRN 12, and sends the original vendor `.dat/.bin` unchanged. Firmware assets are fetched on demand and SHA-pin verified. 2.5.0.14 is hardwareValidated=false and needs physical-device verification.
 
 ## 7. No accounts and local test-double services
 

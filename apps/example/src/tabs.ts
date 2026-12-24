@@ -74,7 +74,7 @@ export const TABS = [
     label: 'Info',
     title: 'Info',
     glyph: 'ⓘ',
-    subtitle: 'Even Realities 2.5.0 analysis results and protocol summary',
+    subtitle: 'Even Realities 2.5.0 and 2.5.1 protocol summary',
   },
 ] satisfies readonly [TabSpec, ...TabSpec[]];
 

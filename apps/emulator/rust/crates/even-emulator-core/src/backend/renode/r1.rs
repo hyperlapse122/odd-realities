@@ -179,8 +179,7 @@ const DFU_START_GPREGRET: u32 = 0xB1;
 const APP_BASE: u32 = 0x27000;
 /// The application region ends where the storage the firmware keeps in flash begins.
 const APP_END: u32 = 0xD1000;
-/// The version of the configured application, the shipped one.
-const CONFIGURED_VERSION: &str = "2.5.0.0005";
+const UNKNOWN_VERSION: &str = "unknown";
 
 /// An application a completed DFU installed, and the version the update carried.
 struct InstalledApplication {
@@ -297,6 +296,8 @@ pub struct R1ExecutorAdapter {
     pub renode: PathBuf,
     pub run_dir: PathBuf,
     pub app_path: PathBuf,
+    configured_version: &'static str,
+    release251: bool,
     pub dat_path: Option<PathBuf>,
     pub proc: RefCell<Option<RenodeProcess>>,
     pub time_ms: i64,
@@ -350,7 +351,12 @@ impl R1ExecutorAdapter {
         let dat_path = fw.r1_dat;
         let firmware_expected = std::fs::read(&app_path).ok();
         let init_expected = dat_path.as_ref().and_then(|p| std::fs::read(p).ok());
-        let version = Some(CONFIGURED_VERSION.to_string());
+        let configured_version = firmware_expected
+            .as_deref()
+            .and_then(dfu::application_version)
+            .unwrap_or(UNKNOWN_VERSION);
+        // The current application version is not a version for the next DFU payload.
+        let version: Option<String> = None;
         let dfu_target = DfuTarget::new_with(
             firmware_expected.clone(),
             init_expected.clone(),
@@ -364,6 +370,8 @@ impl R1ExecutorAdapter {
             renode: renode.to_path_buf(),
             run_dir: run_dir.to_path_buf(),
             app_path,
+            configured_version,
+            release251: false,
             dat_path,
             proc: RefCell::new(None),
             time_ms: 0,
@@ -396,7 +404,7 @@ impl R1ExecutorAdapter {
         })
     }
 
-    fn script(&self) -> Result<String> {
+    fn script(&mut self) -> Result<String> {
         let dir = super::assets_root().join("r1");
         for name in ["R1_Board.cs", "R1_Shim.cs", "r1_nrf52840.repl"] {
             let p = dir.join(name);
@@ -407,6 +415,14 @@ impl R1ExecutorAdapter {
                 )));
             }
         }
+        let path = self
+            .dfu_application
+            .as_ref()
+            .map_or(&self.app_path, |app| &app.path);
+        let image = std::fs::read(path)?;
+        let (sp, pc) = application_entry(&image)
+            .ok_or_else(|| EmulatorError::backend("invalid R1 application vectors"))?;
+        self.release251 = dfu::application_version(&image) == Some("2.5.1.0007");
         let lines = vec![
             format!("include @{}", posix(&dir.join("R1_Board.cs"))),
             format!("include @{}", posix(&dir.join("R1_Shim.cs"))),
@@ -415,14 +431,16 @@ impl R1ExecutorAdapter {
                 "machine LoadPlatformDescription @{}",
                 posix(&dir.join("r1_nrf52840.repl"))
             ),
-            format!(
-                "sysbus LoadBinary @{} 0x{APP_BASE:x}",
-                posix(&self.app_path)
-            ),
+            format!("sysbus LoadBinary @{} 0x{APP_BASE:x}", posix(path)),
+            if self.release251 {
+                "sysbus.shim SelectRelease251".to_string()
+            } else {
+                String::new()
+            },
             "sysbus.shim Install".to_string(),
             format!("cpu VectorTableOffset 0x{APP_BASE:x}"),
-            "cpu SP 0x2003b6c8".to_string(),
-            "cpu PC 0x27488".to_string(),
+            format!("cpu SP 0x{sp:x}"),
+            format!("cpu PC 0x{pc:x}"),
             "emulation SetAdvanceImmediately true".to_string(),
             "logLevel 3".to_string(),
         ];
@@ -457,7 +475,8 @@ impl R1ExecutorAdapter {
             self.advance(50)?;
             waited += 50;
             if self.reset_while_booting {
-                break;
+                // The boot loop will start a fresh attempt.
+                return Ok(());
             }
             let status = self.shim_json();
             let name = status["deviceName"].as_str().unwrap_or("");
@@ -474,12 +493,19 @@ impl R1ExecutorAdapter {
                 && svc["0x60"].as_u64().unwrap_or(0) >= 1
                 && svc["0xAA"].as_u64().unwrap_or(0) >= 5
                 && actions >= 2
-                && (0x9AC20..=0x9AC24).contains(&pc)
+                && (if self.release251 {
+                    0x9BE50..=0x9BE54
+                } else {
+                    0x9AC20..=0x9AC24
+                })
+                .contains(&pc)
             {
-                break;
+                return Ok(());
             }
         }
-        Ok(())
+        Err(EmulatorError::backend(
+            "R1 firmware did not reach boot-ready state within 3000 ms of device time",
+        ))
     }
 
     fn stored_application_path(&self) -> Option<PathBuf> {
@@ -555,8 +581,15 @@ impl R1ExecutorAdapter {
     /// Renode is not running.
     pub fn reboot(&mut self) -> Result<()> {
         self.battery = RingBattery::default();
+        let had_installed_application = self.dfu_application.is_some();
         self.restore_installed_application()?;
-        self.boot(Boot::PowerOn)?;
+        // A nonpersistent reset restores the configured image and its shim profile.
+        let boot = if had_installed_application && self.dfu_application.is_none() {
+            Boot::NewProcess
+        } else {
+            Boot::PowerOn
+        };
+        self.boot(boot)?;
         let version = self.firmware_version();
         self.emit(
             self.time_ms,
@@ -681,12 +714,18 @@ impl R1ExecutorAdapter {
         booted
     }
 
+    fn running_application_path(&self) -> &Path {
+        self.dfu_application
+            .as_ref()
+            .map_or(self.app_path.as_path(), |app| app.path.as_path())
+    }
+
     /// The version of the application that runs: the one a completed DFU installed, or else
     /// the configured one.
     fn firmware_version(&self) -> String {
         self.dfu_application
             .as_ref()
-            .map_or(CONFIGURED_VERSION, |app| app.version.as_str())
+            .map_or(self.configured_version, |app| app.version.as_str())
             .to_string()
     }
 
@@ -1212,41 +1251,53 @@ impl R1ExecutorAdapter {
         {
             return Ok(());
         }
+        // EXECUTE confirms the modeled transfer, before any application boot.
         self.dfu_completed = true;
-        self.dfu_rebooted = true;
-        self.dfu_target.reboot_pending = false;
-        self.dfu_target.rebooted = true;
         let new_version = self
             .dfu_target
             .version
             .clone()
             .filter(|v| !v.is_empty())
-            .or_else(|| self.dfu_version.clone())
-            .unwrap_or_else(|| CONFIGURED_VERSION.to_string());
-        self.dfu_version = Some(new_version.clone());
-        self.dfu_active = false;
-        self.dfu_mode = "app".to_string();
+            .unwrap_or_else(|| UNKNOWN_VERSION.to_string());
         let image = self.dfu_target.committed_firmware.clone();
-        let booted = application_entry(&image).is_some();
-        self.emit(
-            self.time_ms,
-            "dfu",
-            "reboot",
-            json!({
-                "version": new_version,
-                "size": image.len(),
-                "bootloader_present": false,
-                "booted": booted,
-            }),
-        );
-        if !booted {
+        if application_entry(&image).is_none() {
+            self.emit(
+                self.time_ms,
+                "dfu",
+                "reboot",
+                json!({
+                    "version": new_version, "size": image.len(),
+                    "bootloader_present": false, "booted": false,
+                }),
+            );
             return Ok(());
         }
         self.stage_application(&image, new_version.clone())?;
         // The boot clears the DFU state; the finished transfer stays on record.
         let target = self.dfu_target.clone();
         let reason = self.dfu_reason.clone();
-        self.boot_keeping_history(Boot::PowerOn)?;
+        if let Err(error) = self.boot_keeping_history(Boot::NewProcess) {
+            self.emit(
+                self.time_ms,
+                "dfu",
+                "reboot",
+                json!({
+                    "version": new_version, "size": image.len(),
+                    "bootloader_present": false, "booted": false,
+                }),
+            );
+            return Err(error);
+        }
+        self.emit(
+            self.time_ms,
+            "dfu",
+            "reboot",
+            json!({
+                "version": new_version, "size": image.len(),
+                "bootloader_present": false, "booted": true,
+            }),
+        );
+        self.dfu_version = Some(new_version.clone());
         if let Some(path) = self.stored_application_path() {
             let record = StoredApplication {
                 version: new_version,
@@ -1255,6 +1306,8 @@ impl R1ExecutorAdapter {
             replace_file(&path, &serde_json::to_vec(&record)?)?;
         }
         self.dfu_target = target;
+        self.dfu_target.reboot_pending = false;
+        self.dfu_target.rebooted = true;
         self.dfu_reason = reason;
         self.dfu_completed = true;
         self.dfu_rebooted = true;
@@ -1382,6 +1435,7 @@ impl R1ExecutorAdapter {
             first_payload(payload, &["firmware", "app", "bin"]).and_then(payload_bytes)
         {
             self.dfu_firmware_expected = Some(fw_val.clone());
+            self.dfu_version = None;
             if self.dfu_active {
                 self.dfu_target
                     .set_expected_firmware(Some(fw_val), self.dfu_version.as_deref());
@@ -1512,6 +1566,7 @@ impl R1ExecutorAdapter {
                         .and_then(payload_bytes)
                 {
                     self.dfu_firmware_expected = Some(fw.clone());
+                    self.dfu_version = None;
                     if let Some(version) = p.get("version").and_then(Value::as_str) {
                         self.dfu_version = Some(version.to_string());
                     }
@@ -1722,7 +1777,7 @@ impl R1ExecutorAdapter {
         out["executor"] = json!({
             "backend": "renode",
             "pc": self.cmd("cpu PC").ok().and_then(|s| parse_hex_token(&s)),
-            "firmware_path": posix(&self.app_path),
+            "firmware_path": posix(self.running_application_path()),
         });
         out["dfu"] = json!({
             "active": self.dfu_active,
@@ -1764,7 +1819,13 @@ impl R1ExecutorAdapter {
             .filter(|v| !v.is_empty())
             .map(str::to_string)
             .or_else(|| self.dfu_version.clone())
-            .unwrap_or_else(|| CONFIGURED_VERSION.to_string());
+            .unwrap_or_else(|| {
+                if dfu_active {
+                    UNKNOWN_VERSION.to_string()
+                } else {
+                    self.firmware_version()
+                }
+            });
         let firmware_entered_bootloader = self.firmware_dfu_evidence.iter().any(|line| {
             line.contains("Device is preparing")
                 || line.contains("Device will enter")
@@ -1797,8 +1858,8 @@ impl R1ExecutorAdapter {
                 "pc": pc,
                 "executed_instructions": ins,
                 "shim": shim,
-                "firmware_path": posix(&self.app_path),
-                "init_packet_path": self.dat_path.as_ref().map(|p| posix(p)),
+                "firmware_path": posix(self.running_application_path()),
+                "init_packet_path": if self.dfu_application.is_none() { self.dat_path.as_ref().map(|p| posix(p)) } else { None },
                 "renode_log_tail": tail_chars(&log_tail, 4000),
             },
             "connected": self.ble_connected,
@@ -1835,7 +1896,7 @@ impl R1ExecutorAdapter {
             "time_ms": self.time_ms,
             "backend": "renode",
             "executes_firmware": true,
-            "firmware": posix(&self.app_path),
+            "firmware": posix(self.running_application_path()),
             "dfu_mode": self.dfu_mode,
             "dfu_active": self.dfu_active,
         })

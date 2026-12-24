@@ -228,13 +228,23 @@ fn left_g2_upgrade_installs_then_cold_boots_new_version() {
 }
 
 fn upgrade(left: bool) {
-    let target = common::g2_bundle_fixture("G2 upgrade").expect("missing target bundle");
+    let version = std::env::var("EVEN_TEST_G2_TARGET").unwrap_or_else(|_| ota::PREVIOUS_VERSION.into());
+    let baseline = common::g2_bundle_fixture("G2 upgrade").expect("missing baseline bundle");
+    let (source, source_version, target) = match version.as_str() {
+        ota::PREVIOUS_VERSION => (previous_bundle(), "2.4.1.4", baseline),
+        ota::VERSION => {
+            let previous = ota::parse_bundle_typed(&fs::read(&baseline).unwrap()).unwrap();
+            ota::assert_pinned(&previous, ota::PREVIOUS_VERSION).unwrap();
+            (baseline, ota::PREVIOUS_VERSION, common::cache_root().join("g2").join(ota::VERSION).join("bundle.bin"))
+        }
+        _ => panic!("unsupported G2 upgrade target"),
+    };
     let image = ota::parse_bundle_typed(&fs::read(target).unwrap()).unwrap();
-    ota::assert_pinned_latest(&image).unwrap();
+    ota::assert_pinned(&image, &version).unwrap();
     let dir = even_emulator_core::util::create_private_temp_dir("g2-install").unwrap();
     eprintln!("Storage: {}", dir.display());
     let session = EmulatorSession::new(EmulatorConfig {
-        g2_bundle: Some(previous_bundle()),
+        g2_bundle: Some(source.clone()),
         g2_start_ui: false,
         storage_dir: Some(dir.clone()),
         g2_dual_firmware: left,
@@ -252,7 +262,7 @@ fn upgrade(left: bool) {
         "g2/uart1.txt"
     }))
     .unwrap();
-    assert!(String::from_utf8_lossy(&log).contains("software version: V2.4.1.4"));
+    assert!(String::from_utf8_lossy(&log).contains(&format!("software version: V{source_version}")));
     authenticate(&session);
     let channel = if left { "g2_l_ota" } else { "g2_r_ota" };
     let end = transfer(&session, &image.components, channel);
@@ -283,23 +293,24 @@ fn upgrade(left: bool) {
         .unwrap();
     assert!(session.inject("g2", "ota_reboot", side).is_err());
     session.stop();
-    verify_install(&capture, &image, &dir, left, &staged);
+    verify_install(&source, &capture, &image, &dir, left, &staged);
     std::fs::remove_dir_all(dir).unwrap();
 }
 
-fn verify_install(capture: &Path, image: &ota::Bundle, dir: &Path, left: bool, staged: &[u8]) {
-    let previous = fs::read(previous_bundle()).unwrap();
+fn verify_install(source_path: &Path, capture: &Path, image: &ota::Bundle, dir: &Path, left: bool, staged: &[u8]) {
+    let previous = fs::read(source_path).unwrap();
     let old = ota::extract_main_from_bundle(&previous).unwrap();
-    let source = ota::parse_bundle_typed(&previous).unwrap();
-    let boot = source.component_by_name("bootloader").unwrap();
-    assert!(boot.payload == image.component_by_name("bootloader").unwrap().payload);
+    let boot = image.component_by_name("bootloader").unwrap();
+    let installed = fs::read(capture.join("ota-mram.bin")).unwrap();
+    let loader = &installed[0x10000..0x10000 + boot.payload.len()];
+    assert_eq!(ota::sha256_hex(loader), ota::sha256_hex(&boot.payload));
     let start = (ota::APOLLO_APPLICATION_BASE - 0x400000) as usize;
     assert_eq!(&staged[0x3fe000..0x3fe004], &[0x55; 4]);
     assert!(&staged[start..start + old.len()] == old);
 
     let target = ota::extract_main_from_bundle(&image.bytes).unwrap();
     let cold = dir.join("cold");
-    run_bootloader(capture, &boot.payload, &image.version, &cold, left);
+    run_bootloader(capture, loader, &image.version, &cold, left);
     for output in [capture, cold.as_path()] {
         let mram = fs::read(output.join("ota-mram.bin")).unwrap();
         assert_eq!(&mram[0x3fe000..0x3fe004], &[0xff; 4]);
@@ -315,7 +326,7 @@ fn run_bootloader(capture: &Path, boot: &[u8], version: &str, out: &Path, left: 
     fs::create_dir(out).unwrap();
     fs::write(out.join("boot.bin"), boot).unwrap();
     // Restore the captured MRAM over the recipe's initial application, then load
-    // only the original bootloader. No target application bytes enter this script.
+    // only the captured installed bootloader. No target application bytes enter this script.
     let script = format!(
         r#"$fw_boot = "{out}/boot.bin"
 $fw_main = "{main}"

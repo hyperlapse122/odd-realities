@@ -786,7 +786,7 @@ The `summary` field contains G2 AA (`svc/sync/pkt/flags/len/crc`), R1 (`ring seq
 | R1 pairAuth | pairDelete (firmware only) | SMP bonding + pairAuth (0x01); GoMore is a non-authentication health algorithm license, so v2 `getAlgoKeyStatus`/`setAlgoKey` + automatic local built-in pkey + RAW storage/local data ([`gomore.md`](gomore.md)); `pairDelete` is v2 subWire 19, `deleteRingInfo` is wire 132 (`[0x02]` SET) | `RingProtocol`, controller |
 | G2 notification file | efs_transmit JSON file | official JSON file transmission + EvenHub fallback on failure | `EfsTransmitProto`, `NotificationFileJson` |
 | G2 NotificationControl | 0x04 control | sent with actual command id | `NotificationProto` |
-| Firmware update | server/app OTA | built-in latest G2 2.5.0.14 / R1 2.5.0.0005 + SHA pin | `EvenOta`, `G2OtaProto`, `R1DfuProto`, `FirmwareUpdater` |
+| Firmware update | server/app OTA | G2 2.5.1.12 / R1 2.5.1.0007 SHA-pinned packages, fetched on demand | `EvenOta`, `G2OtaProto`, `R1DfuProto`, `FirmwareUpdater` |
 
 `SettingsStore` keys (SharedPreferences `even_kotlin_prefs`):
 

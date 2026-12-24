@@ -43,17 +43,25 @@ pub fn g2_bundle() -> PathBuf {
     cache_root().join("g2").join(G2_VERSION).join("bundle.bin")
 }
 
+pub fn r1_version() -> &'static str {
+    match std::env::var("EVEN_TEST_R1_VERSION").as_deref() {
+        Ok("2.5.1.0007") => "2.5.1.0007",
+        Ok(R1_VERSION) | Err(_) => R1_VERSION,
+        _ => panic!("unsupported EVEN_TEST_R1_VERSION"),
+    }
+}
+
 pub fn r1_app() -> PathBuf {
     cache_root()
         .join("r1")
-        .join(R1_VERSION)
+        .join(r1_version())
         .join("application.bin")
 }
 
 pub fn r1_dat() -> PathBuf {
     cache_root()
         .join("r1")
-        .join(R1_VERSION)
+        .join(r1_version())
         .join("application.dat")
 }
 
@@ -84,13 +92,18 @@ fn ensure_device(device: &str) -> Result<(), String> {
         ));
     }
     let cache = cache_root();
-    let output = Command::new("python3")
+    let mut command = Command::new("python3");
+    command
         .arg(&script)
         .arg("ensure")
         .arg("--device")
         .arg(device)
         .arg("--cache-dir")
-        .arg(&cache)
+        .arg(&cache);
+    if device == "r1" {
+        command.arg("--version").arg(r1_version());
+    }
+    let output = command
         .output()
         .map_err(|err| format!("failed to run python3 {}: {err}", script.display()))?;
     if output.status.success() {

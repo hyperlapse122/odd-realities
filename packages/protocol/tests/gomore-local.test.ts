@@ -78,7 +78,7 @@ describe('GoMoreLocalTest', () => {
     expect(
       health.sleepNights.every((night) => night.score >= 70 && night.score <= 96 && night.totalMin > 300),
     ).toBe(true);
-    expect(health.summary).toContain('Built-in local');
+    expect(health.summary).toContain('Synthetic demo');
     expect(health.summary).toContain('no GoMore API');
     const health2 = GoMoreLocal.buildOfflineHealth(1_800_000_000, 'offline-r1');
     expect(health2).toEqual(health);
@@ -186,6 +186,41 @@ describe('GoMoreLocalTest', () => {
       ),
     ).toBe(true);
     expect(health.summary).toContain('RAW 6 of 7 applied');
+  });
+
+  it('keeps missing sport and vital values unknown for observed frames', () => {
+    const sport = frame({
+      time: '12:00', metric: 'sportRunData', summary: 'sport', hex: '',
+      values: { duration: 600, distance: 1200 }, epochMs: 1_800_000_000_000,
+      moduleWire: 3, cmdWire: 8, subWire: 0,
+    });
+    const health = GoMoreLocal.buildObservedHealth(1_800_000_000, [sport]);
+    expect(health.sleepNights).toEqual([]);
+    expect(health.hrSeries).toEqual([]);
+    expect(health.latestHr).toBeNull();
+    expect(health.latestSteps).toBeNull();
+    expect(health.sportSessions).toHaveLength(1);
+    expect(health.sportSessions[0]).toMatchObject({ calories: null, avgHr: null });
+    const output = JSON.parse(GoMoreLocal.readyJson(health, 1_800_000_000_000));
+    expect(output.source).toBe('R1 observed frames');
+    expect(output.latest.heartRateBpm).toBeNull();
+    expect(output.sportSessions[0]).toMatchObject({ calories: null, avgHr: null });
+    const hr = frame({
+      time: '11:59', metric: 'heartRate', summary: 'hr', hex: '',
+      values: { bpm: 88 }, epochMs: 1_799_999_999_000,
+      moduleWire: 2, cmdWire: 1, subWire: 2,
+    });
+    const observed = GoMoreLocal.buildObservedHealth(1_800_000_000, [hr, sport]);
+    expect(observed.latestHr).toBe(88);
+    expect(observed.sportSessions[0]!.avgHr).toBeNull();
+    const olderMeasurement = { ...hr, epochMs: 1_800_000_010_000, values: { bpm: 55, pointTimestampSec: 1_799_999_900 } };
+    const newerMeasurement = { ...hr, epochMs: 1_800_000_000_000, values: { bpm: 70, pointTimestampSec: 1_799_999_950 } };
+    const history = GoMoreLocal.buildObservedHealth(1_800_000_010, [olderMeasurement, newerMeasurement]);
+    expect(history.latestHr).toBe(70);
+    expect(history.hrSeries.map(point => point.value)).toEqual([55, 70]);
+    expect(history.hrSeries[0]!.at).toBe('01-15 07:58');
+    const zeroCalories = { ...sport, values: { duration: 600, distance: 1200, calories: 0 } };
+    expect(GoMoreLocal.buildObservedHealth(1_800_000_000, [zeroCalories]).sportSessions[0]!.calories).toBe(0);
   });
 
   it('parserTemperatureScaleMergesConsistently', () => {

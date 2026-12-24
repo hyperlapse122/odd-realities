@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 2,
+  "device": "Even Realities G2",
+  "version": "2.5.1.12",
+  "channel": "official",
+  "trust": "official-pinned",
+  "hardwareValidated": false,
+  "sourceUrl": "https://cdn.evenreal.co/firmware/c92706d7d1031818933b65b56f67637c.bin",
+  "sourceFile": "c92706d7d1031818933b65b56f67637c.bin",
+  "sourceSha256": "1d839251ef2e765e5a67c6316e7154860a2c60978ef3fa3710488d1a2c5ba5ce",
+  "sourceSize": 4627169,
+  "provenance": "Official CDN; version discovery attributed to authenticated update API by rayriffy/even-g2-thai at commit 2d1276ea355e1b92eef5577943e82f2de80ea34d. Bytes downloaded and independently inspected.",
+  "provenanceUrl": "https://github.com/rayriffy/even-g2-thai/blob/2d1276ea355e1b92eef5577943e82f2de80ea34d/docs/rebases/2.5.1.12.json",
+  "components": [
+    {
+      "name": "firmware/ble_em9305.bin",
+      "typeId": 5,
+      "size": 211948,
+      "sha256": "91a38f7fc05555f86181ecb22b363e3239bfcaaa2ff6171e98524ae64821eca9"
+    },
+    {
+      "name": "firmware/box.bin",
+      "typeId": 6,
+      "size": 55784,
+      "sha256": "36ca0c13558f252af286ae2b36b5e576d087d21d37b15d778e7da9f502a70374"
+    },
+    {
+      "name": "firmware/codec.bin",
+      "typeId": 4,
+      "size": 329884,
+      "sha256": "e5991247f9119b3f18d79af71f38c7ec744b323adea8ae01853fe3debaa0d4eb"
+    },
+    {
+      "name": "firmware/touch.bin",
+      "typeId": 3,
+      "size": 34720,
+      "sha256": "c14456cd4d432815d79700b251c9a575f75c76a3710f4148c0df6ddba4cb7ba2"
+    },
+    {
+      "name": "ota/s200_bootloader.bin",
+      "typeId": 1,
+      "size": 149773,
+      "sha256": "3ada7ae0003df4fb7ce962910354254517b0075c61418559eadb4a24ec085e8d"
+    },
+    {
+      "name": "ota/s200_firmware_ota.bin",
+      "typeId": 0,
+      "size": 3844116,
+      "sha256": "f2941280beab41f7b3ca0f17b6943910c42492767f963a1805d136f2fba82767"
+    }
+  ]
+}

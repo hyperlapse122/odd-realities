@@ -358,6 +358,15 @@ describe('createHealthFirmwareFeature integration', () => {
 });
 
 describe('firmware owners guards, cancellation, and failure surfaces', () => {
+  it('keeps the hardware link when only the previous R1 package is available', async () => {
+    const { host, feature, released, transport } = await setup();
+    host.mutate((snapshot) => ({ ...snapshot, backend: 'hardware' }));
+    await feature.actions.startR1Dfu();
+    expect(host.getSnapshot().errorState?.code).toBe('r1_image_unavailable');
+    expect(released).toHaveLength(0);
+    expect(transport.connectCalls).toHaveLength(0);
+  });
+
   it('reports missing targets, disposed sessions, bond failures, and busy transfers without connecting', async () => {
     const g2Missing = await setup({ devices: [R1_DEVICE] });
     await g2Missing.feature.firmware.g2Owner.start('RIGHT');

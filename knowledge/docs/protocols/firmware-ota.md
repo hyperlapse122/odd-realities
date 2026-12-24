@@ -2,7 +2,7 @@
 
 Related documents: [Communication protocol](communication.md), [GoMore](gomore.md), [Firmware manifest](../../specs/firmware/README.md), [R1 firmware decompilation method](../analysis/r1-firmware.md), [Open questions](../reference/open-questions.md).
 
-This document describes the firmware structure, authentication evidence that operates without Even servers, and the G2 BLE OTA and R1 Nordic Secure DFU procedures identified from the Even Realities official 2.5.0 app and the latest public firmware archive (public repository `AM-Guru/evenRealities-webflasher`, commit `946d619ddd25633956f41ffcfd81289a6746a8e8`; [external-repos.md](../reference/external-repos.md)). The example app pins the firmware below by SHA-256 and does not bundle it. Third-party firmware binaries remain the property of Even Realities and are not committed or redistributed in this repository. Download them on demand from the pinned official URLs after hash verification with `python3 knowledge/tools/update/fetch_firmware.py ensure --device all`. Original source URLs and archive metadata are in [`knowledge/specs/firmware/`](../../specs/firmware/README.md).
+This document describes the firmware structure, authentication evidence that operates without Even servers, and the G2 BLE OTA and R1 Nordic Secure DFU procedures identified from the Even Realities official 2.5.0 app and the latest public firmware archive (public repository `AM-Guru/evenRealities-webflasher`, commit `946d619ddd25633956f41ffcfd81289a6746a8e8`; [external-repos.md](../reference/external-repos.md)). The table below preserves the 2.5.0 research baseline. The [2.5.1 review](../analysis/release-251.md) documents the G2 2.5.1.12 and R1 2.5.1.0007 pins and the R1 hardware DFU restriction. Third-party firmware binaries remain the property of Even Realities and are not committed or redistributed in this repository. Download them on demand from the pinned official URLs after hash verification with `python3 knowledge/tools/update/fetch_firmware.py ensure --device all`. Original source URLs and archive metadata are in [`knowledge/specs/firmware/`](../../specs/firmware/README.md).
 
 > **Note**: The firmware analysis is provided for interoperability and security research. Do not flash modified or unsigned firmware except on devices you own. The signed `.dat` file must be sent unchanged with its `.bin` pair. Follow applicable laws and terms.
 
@@ -18,8 +18,8 @@ The cache root defaults to `$HOME/.cache/odd-realities/firmware` and can be chan
 | R1 init packet | 2.5.0.0005 | `r1/2.5.0.0005/application.dat` in the cache | 141 B | `266029c48a43382f7ccbe3a6ee07683aed2164f3a198ceaa966d96fb0c26a0d1` |
 | R1 distribution zip | 2.5.0.0005 | `r1-2.5.0.0005-7da23f235eed6782dc4ecb3fc0fbce11.zip` | 619,883 B | `8f54bee3ae7eea0b3a442dd59201eedf07262a17e54130fa4e018f4cad94a0e8` |
 
-- 2.5.0.14 is the latest official G2 release in the archive, and its **hardware validation flag is `false`**. The only build in the archive with all 6 components hardware-validated over BLE is 2.2.6.10. The app's OTA follows the validated procedure, but physical device validation is still required separately.
-- The R1 `.dat` and `.bin` files must always be sent **unchanged as a pair**. The `.dat` `fw_hash` differs from a normal SHA-256 and includes a signature, so regenerating it fails bootloader verification.
+- 2.5.0.14 was the G2 baseline in that archive snapshot, and its **hardware validation flag is `false`**. The only build in the archive with all 6 components hardware-validated over BLE is 2.2.6.10. The app's OTA follows the validated procedure, but physical device validation is still required separately.
+- Keep the original DAT and BIN unchanged. In all 17 tested R1 packages through 2.5.0.0005, the DAT stores the BIN SHA-256 in reverse byte order in `fw_hash`. The signature is a separate field. Digest agreement does not verify the signature.
 
 ## 2. G2 EVENOTA bundle format
 
@@ -165,6 +165,8 @@ The 1000B `pt_ota` log is a separate production/PTP path (cmd 52..55) and is unr
 
 ## 5. R1 Nordic Secure DFU (`R1DfuProto.kt`, `FirmwareUpdater.kt`)
 
+The 2.5.0 procedure and handler addresses below are the historical baseline. The [2.5.1.0007 package](../../specs/firmware/README.md#r1-2510007) has been checked offline and also contains only an application BIN and DAT. A matching digest does not establish signer authenticity or physical-device compatibility.
+
 ### 5.1 GATT and packets
 
 - DFU service `0000FE59-0000-1000-8000-00805F9B34FB`
@@ -202,7 +204,7 @@ The 1000B `pt_ota` log is a separate production/PTP path (cmd 52..55) and is unr
 - For 2.5.0.14, the EVENOTA crc32c/internal CRC has been verified by implementation and tests, but physical device OTA hardware validation has not been performed (archive `hardwareValidated:false`).
 - The 1000B `pt_ota` was confirmed as a separate production/test path (cmd 52..55) and separated from the BLE EVENOTA 4096B block. However, its internal timestamp/file verification details and some transport reply status/timeout constants remain unconfirmed ([g2-ota-security.md](../firmware/g2-ota-security.md) sections 7–8).
 - The 93B G2 EFS START was cross-checked in firmware at `FUN_00459040`. Firmware verification uses custom CRC-32C, which differs from the example app's IEEE CRC-32 (including the `fileSize+2` difference, ISSUES). [g2-ota-security.md](../firmware/g2-ota-security.md) section 4.
-- Why the R1 `.dat` `fw_hash` differs from the `.bin` SHA-256 (the same pattern across all 17 releases) is unconfirmed. Therefore the `.dat` is sent unchanged. Because the public package lacks the R1 MBR/SoftDevice/bootloader, signature/verification/actual DFU cannot be confirmed until a bootloader image is available.
+- The R1 package lacks the bootloader and a trusted verification key. Signature authenticity and physical installation remain unverified.
 - The ESDK public key (32B @`0x79B628`)/signature message/status were confirmed, but 14B OTP SN provisioning, the selftest message, and whether consumer use requires it remain unconfirmed ([g2-ota-security.md](../firmware/g2-ota-security.md) section 6).
 - The G2 `HealthSleepSegment.state` was confirmed as the schema enum `eHealthSleepState{0 UNKNOWN, 1 AWAKE, 2 ASLEEP}`. Comparing the R1 sleep payload against the app layout and firmware builder found differences such as `[4..7]` stage ratios/`[10..11]` timezone/time in seconds/score initial value 0; the official app's sleep score formula, score writer, and stage encoding remain unconfirmed ([r1-health.md](r1-health.md) sections 2.5 and 7).
 - The R1 health multi tail (`0x28`) is known as `(type, value)` pairs, but the exact type code mapping is unconfirmed, so the app stores it raw. The sleep stage type enum (0 awake,1 rem,2 light,3 deep) was confirmed from the app asm.

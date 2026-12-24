@@ -177,6 +177,59 @@ class FetchFirmwareTests(unittest.TestCase):
         leftovers = [p.name for p in device_parent.iterdir() if p.name.startswith('.')]
         self.assertEqual(leftovers, [], f'temporary files left in {device_parent}')
 
+    def test_explicit_version_keeps_default_and_rejects_mismatch(self):
+        old_data, new_data = b'old firmware', b'new firmware'
+        self.server.files['/g2.bin'] = old_data
+        self.server.files['/new.bin'] = new_data
+        self.write_g2_metadata(old_data)
+        path = self.write_g2_metadata(new_data, version='2.5.1.12', path='/new.bin')
+        versions = self.meta / 'versions'
+        versions.mkdir()
+        path = path.rename(versions / path.name)
+
+        default = self.run_tool('ensure', '--device', 'g2', '--cache-dir', self.cache,
+                                '--metadata-dir', self.meta, '--json')
+        self.assertEqual(default.returncode, 0, default.stderr)
+        self.assertEqual(json.loads(default.stdout)['devices'][0]['version'], G2_VERSION)
+        selected = self.run_tool('ensure', '--device', 'g2', '--version', '2.5.1.12',
+                                 '--cache-dir', self.cache, '--metadata-dir', self.meta, '--json')
+        self.assertEqual(selected.returncode, 0, selected.stderr)
+        self.assertEqual((self.cache / 'g2' / '2.5.1.12' / 'bundle.bin').read_bytes(), new_data)
+        mismatch = json.loads(path.read_text())
+        mismatch['version'] = '2.5.0.14'
+        path.write_text(json.dumps(mismatch))
+        rejected = self.run_tool('check', '--device', 'g2', '--version', '2.5.1.12',
+                                 '--cache-dir', self.cache, '--metadata-dir', self.meta)
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertIn('metadata version does not match selected version', rejected.stderr)
+
+    def test_r1_explicit_new_version_preserves_previous_default(self):
+        old_bin, old_dat = b'previous application', b'previous init'
+        new_bin, new_dat = b'new application', b'new init'
+        _, old_zip = self.write_r1_metadata(old_bin, old_dat)
+        path, new_zip = self.write_r1_metadata(new_bin, new_dat, version='2.5.1.0007', path='/new-r1.zip')
+        versions = self.meta / 'versions'
+        versions.mkdir()
+        path.rename(versions / path.name)
+        self.server.files['/r1.zip'] = old_zip
+        self.server.files['/new-r1.zip'] = new_zip
+        default = self.run_tool('ensure', '--device', 'r1', '--cache-dir', self.cache,
+                                '--metadata-dir', self.meta, '--json')
+        self.assertEqual(default.returncode, 0, default.stderr)
+        self.assertEqual(json.loads(default.stdout)['devices'][0]['version'], R1_VERSION)
+        selected = self.run_tool('ensure', '--device', 'r1', '--version', '2.5.1.0007',
+                                 '--cache-dir', self.cache, '--metadata-dir', self.meta, '--json')
+        self.assertEqual(selected.returncode, 0, selected.stderr)
+        root = self.cache / 'r1' / '2.5.1.0007'
+        self.assertEqual((root / 'application.bin').read_bytes(), new_bin)
+        self.assertEqual((root / 'application.dat').read_bytes(), new_dat)
+        (root / 'application.bin').write_bytes(b'altered')
+        corrupted = self.run_tool('check', '--device', 'r1', '--version', '2.5.1.0007',
+                                  '--cache-dir', self.cache, '--metadata-dir', self.meta)
+        self.assertNotEqual(corrupted.returncode, 0)
+        self.assertIn('cache invalid', corrupted.stderr)
+        self.assertEqual((self.cache / 'r1' / R1_VERSION / 'application.bin').read_bytes(), old_bin)
+
     def test_g2_download_verify_cache_and_idempotent(self):
         data = b'fabricated g2 bundle bytes'
         self.server.files['/g2.bin'] = data

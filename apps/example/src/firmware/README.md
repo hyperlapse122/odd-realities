@@ -8,12 +8,12 @@ The React Native adapter uses Expo SDK 58 `expo-file-system` APIs under the app 
 
 ```
 <Paths.cache>/odd-realities/firmware/
-  g2/2.5.0.14/bundle.bin
-  r1/2.5.0.0005/application.bin
-  r1/2.5.0.0005/application.dat
+  g2/2.5.1.12/bundle.bin
+  r1/2.5.1.0007/application.bin
+  r1/2.5.1.0007/application.dat
 ```
 
-The OS may clear the cache directory. `ensure` validates the cached files against the expected lengths and SHA-256 hashes on every call and downloads again when a file is missing, short, oversized, or corrupt. `check` never opens the network. `ensure(device, { offline: true })` only validates the cache and returns an explicit `offline_miss` or `offline_invalid` failure instead of substituting another version or artifact.
+The default R1 spec is 2.5.1.0007. `FIRMWARE_R1_PREVIOUS_SPEC` supports an explicitly configured 2.5.0.0005 cache. The OS may clear the cache directory. `ensure` validates the cached files against the expected lengths and SHA-256 hashes on every call and downloads again when a file is missing, short, oversized, or corrupt. `check` never opens the network. `ensure(device, { offline: true })` only validates the cache and returns an explicit `offline_miss` or `offline_invalid` failure instead of substituting another version or artifact.
 
 `ensure` returns `{ ok: true, value }` with `device`, `version`, `status` (`cached` or `downloaded`), `directoryUri` (with the directory-form trailing slash required on iOS), and `files`. Each file exposes its name, size, pinned SHA-256, and explicit `file://` device `uri` so the future G2 OTA and R1 DFU flows can read or stream the verified bytes. The service also supports an `AbortSignal` and a 30-second operation timeout. It does not retry automatically; callers may call `ensure` again after a failure or abort.
 

@@ -1,5 +1,6 @@
 import type {
   ScannedDevice,
+  DiscoveredGattService,
   TransportBackend,
   TransportCapabilities,
 } from '../transport.js';
@@ -53,6 +54,7 @@ export interface LinkSnapshot {
   readonly mtu: number | null;
   readonly error: string | null;
   readonly ignoredNotifications: number;
+  readonly discoveredGatt?: readonly DiscoveredGattService[] | null;
 }
 
 export type OperationStatus = 'idle' | 'pending' | 'ok' | 'failed';
@@ -175,6 +177,7 @@ export function idleLink(role: ActiveRole): LinkSnapshot {
     mtu: null,
     error: null,
     ignoredNotifications: 0,
+    discoveredGatt: null,
   };
 }
 

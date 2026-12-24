@@ -5,6 +5,7 @@ export interface EmulatorBridgeFixtureOptions {
   readonly adbPath?: string;
   readonly firmwareDir?: string;
   readonly seed?: number;
+  readonly evidenceEndpointsOnly?: boolean;
   readonly startupTimeoutMs?: number;
   readonly env?: Readonly<Record<string, string>>;
 }

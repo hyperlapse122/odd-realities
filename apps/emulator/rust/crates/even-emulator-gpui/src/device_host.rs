@@ -93,6 +93,7 @@ impl DeviceHost {
     /// free again.
     pub fn relaunch(&mut self, cx: &mut Context<Self>) {
         self.handle.shutdown(QUIT_WAIT);
+        self.feed.update(cx, |feed, _| feed.begin_session());
         let (handle, events) = HostHandle::spawn(self.config.clone());
         self.handle = handle;
         self._drain = Self::drain_events(events, cx);
@@ -306,10 +307,30 @@ fn display_power(event: &Value) -> Option<bool> {
 pub struct EventFeed {
     events: VecDeque<Value>,
     dropped: u64,
+    last_sequence: u64,
+    missed: u64,
 }
 
 impl EventFeed {
+    fn begin_session(&mut self) {
+        self.last_sequence = 0;
+    }
+
+    /// Includes events lost upstream, which never occupied a row in this feed.
+    pub fn total_dropped(&self) -> u64 {
+        self.dropped.saturating_add(self.missed)
+    }
+
     fn extend(&mut self, events: Vec<Value>, cx: &mut Context<Self>) {
+        // The session can evict events before the host reads its next page.
+        // Its unfiltered sequence starts at one and survives a UI clear.
+        for event in &events {
+            if let Some(seq) = event["seq"].as_u64() {
+                let gap = seq.saturating_sub(self.last_sequence).saturating_sub(1);
+                self.missed = self.missed.saturating_add(gap);
+                self.last_sequence = self.last_sequence.max(seq);
+            }
+        }
         self.events.extend(events);
         let overflow = self.events.len().saturating_sub(EVENT_CAPACITY);
         if overflow > 0 {
@@ -342,6 +363,29 @@ mod tests {
     use even_emulator_core::config::EmulatorConfig;
     use gpui_kit::TestAppContext;
     use serde_json::json;
+
+    #[gpui_kit::test]
+    fn feed_counts_session_eviction_and_retains_its_cursor_on_clear(cx: &mut TestAppContext) {
+        let feed = cx.new(|_| EventFeed::default());
+        feed.update(cx, |feed, cx| {
+            feed.extend(vec![json!({"seq": 3}), json!({"seq": 4})], cx);
+            assert_eq!(feed.total_dropped(), 2);
+            assert_eq!(feed.dropped(), 0);
+            feed.clear(cx);
+            feed.extend(vec![json!({"seq": 5}), json!({"seq": 8})], cx);
+            assert_eq!(feed.total_dropped(), 6);
+            assert_eq!(feed.dropped(), 2);
+            assert_eq!(feed.events().len(), 2);
+            feed.extend((9..=20_009).map(|seq| json!({"seq": seq})).collect(), cx);
+            assert_eq!(feed.total_dropped(), 9);
+            assert_eq!(feed.dropped(), 5);
+            feed.begin_session();
+            feed.extend(vec![json!({"seq": 4})], cx);
+            assert_eq!(feed.total_dropped(), 13);
+            assert_eq!(feed.dropped(), 6);
+            assert_eq!(feed.events().len(), 20_000);
+        });
+    }
 
     fn power(on: bool) -> Value {
         json!({"seq": 1, "time_ms": 0, "device": "g2", "channel": "display", "kind": "power",

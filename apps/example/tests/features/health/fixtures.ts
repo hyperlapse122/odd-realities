@@ -2,6 +2,7 @@ import {
   EvenOta,
   R1DfuProto,
   computeCrc32,
+  sha256,
   sha256Hex,
   type Bundle,
 } from '@hyperlapse122/odd-realities-protocol';
@@ -216,6 +217,7 @@ export function buildTinyR1Package(options: {
   const bin = options.bin ?? Uint8Array.from({ length: 100 }, (_, index) => (index * 7 + 3) & 0xff);
   const dat = options.dat ?? buildTinyR1InitPacket({
     firmwareSize: bin.length,
+    fwHash: sha256(bin).reverse(),
     applicationVersion: options.appVersion ?? 3,
     hardwareVersion: options.hwVersion ?? 52,
   });

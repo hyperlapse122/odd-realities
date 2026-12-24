@@ -393,7 +393,7 @@ describe('raw GATT WebSocket bridge protocol conformance', () => {
     expect(client.parseFailures).toEqual([]);
   });
 
-  it.skipIf(!process.env.ODD_EMULATOR_WIRE_SCHEMA)('keeps advance and injection autonomous frames byte-exact and paged without splitting at MTU 23', async () => {
+  it('keeps advance and injection autonomous frames byte-exact and paged without splitting at MTU 23', async () => {
     const emulator = openEmulator(DUAL);
     const bridge = await openBridge({ emulator, eventPageSize: 2 });
     const client = await openClient(bridge);
@@ -535,7 +535,7 @@ describe('raw GATT WebSocket bridge protocol conformance', () => {
     expect(client.parseFailures).toEqual([]);
   });
 
-  it.skipIf(!process.env.ODD_EMULATOR_WIRE_SCHEMA)('handles concurrent G2 R, G2 L and R1 connection lifecycles across clients', async () => {
+  it('handles concurrent G2 R, G2 L and R1 connection lifecycles across clients', async () => {
     const emulator = openEmulator(DUAL);
     const bridge = await openBridge({ emulator });
     const firstClient = await openClient(bridge);

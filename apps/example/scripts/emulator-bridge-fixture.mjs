@@ -57,6 +57,7 @@ export async function startEmulatorBridgeFixture(options = {}) {
     throw new Error(`even-emu binary missing at ${bridgeBinary}. Run \`pnpm --filter @odd-realities/emulator build:native\` first.`);
   }
   const args = ['bridge', '--port', '0', '--evidence-file', evidenceFile];
+  if (options.evidenceEndpointsOnly === true) args.push('--evidence-endpoints-only');
   if (typeof options.firmwareDir === 'string' && options.firmwareDir.length > 0) {
     args.push('--firmware-dir', options.firmwareDir);
   }

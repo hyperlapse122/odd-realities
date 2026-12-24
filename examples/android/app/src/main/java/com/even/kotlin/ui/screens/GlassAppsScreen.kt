@@ -801,12 +801,12 @@ private fun HealthDeviceSection(state: EvenUiState, controller: EvenBleControlle
 private fun FirmwareSection(state: EvenUiState, controller: EvenBleController) {
     val ota = state.apps.ota
     var g2Addr by rememberSaveable { mutableStateOf(state.g2.endpoint.address ?: state.devices.firstOrNull { it.family == com.even.kotlin.model.DeviceFamily.G2 }?.address ?: "") }
-    var r1Addr by rememberSaveable { mutableStateOf(state.r1.endpoint.address ?: state.devices.firstOrNull { it.family == com.even.kotlin.model.DeviceFamily.R1 }?.address ?: "") }
     PanelCard(accent = Amber) {
-        SectionTitle("Firmware update (latest official build built in)", ota.status)
-        InfoRow("G2 latest", "${EvenOta.VERSION} · EVENOTA 6 components · 4.59MB")
+        SectionTitle("Firmware packages", ota.status)
+        InfoRow("G2 package", "${EvenOta.VERSION} · EVENOTA 6 components · 4.63 MB")
         InfoRow("G2 SHA-256", EvenOta.BUNDLE_SHA256.take(24) + "…")
-        InfoRow("R1 latest", "${R1DfuProto.VERSION} · Nordic Secure DFU · 619KB")
+        Text("R1 DFU unavailable until the announced image is verified.")
+        InfoRow("R1 package", "${R1DfuProto.VERSION} · Nordic Secure DFU · 619KB")
         InfoRow("R1 SHA-256", R1DfuProto.ARCHIVE_SHA256.take(24) + "…")
         DividerLine()
         InfoRow("Target/version", "${ota.target ?: "-"} ${ota.version ?: ""}")
@@ -823,16 +823,14 @@ private fun FirmwareSection(state: EvenUiState, controller: EvenBleController) {
         Spacer(Modifier.height(6.dp))
         ActionGrid(
             actions = listOf(
-                "G2 left OTA (2.5.0.14)" to { controller.g2FirmwareUpdateLatest(Side.LEFT, g2Addr) },
-                "G2 right OTA (2.5.0.14)" to { controller.g2FirmwareUpdateLatest(Side.RIGHT, g2Addr) }
+                "G2 left OTA (${EvenOta.VERSION})" to { controller.g2FirmwareUpdateLatest(Side.LEFT, g2Addr) },
+                "G2 right OTA (${EvenOta.VERSION})" to { controller.g2FirmwareUpdateLatest(Side.RIGHT, g2Addr) }
             )
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(r1Addr, { r1Addr = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("R1 ring MAC address") })
         Spacer(Modifier.height(6.dp))
         ActionGrid(
             actions = listOf(
-                "R1 DFU (2.5.0.0005)" to { controller.r1FirmwareUpdateLatest(r1Addr) },
                 "Reset state" to { controller.clearOtaState() }
             )
         )

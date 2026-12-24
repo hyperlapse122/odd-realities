@@ -54,7 +54,8 @@ export class G2FrameCodec {
     version = 0,
   ): Uint8Array[] {
     if (payload.length === 0) return [];
-    const maxPayload = Math.max(16, Math.min(mtu - 15, G2FrameCodec.MAX_WIRE_PAYLOAD));
+    if (!Number.isInteger(mtu) || mtu < 23) throw new RangeError('MTU must be an integer of at least 23');
+    const maxPayload = Math.min(mtu - 15, G2FrameCodec.MAX_WIRE_PAYLOAD);
     const threshold = Math.min(
       Math.max(2, Math.min(mtu - 17, G2FrameCodec.MAX_WIRE_PAYLOAD - G2FrameCodec.CRC_SIZE)),
       maxPayload,
@@ -71,6 +72,7 @@ export class G2FrameCodec {
         size = Math.min(Math.max(candidate, 2), maxPayload);
       }
       ranges.push({ start: offset, end: offset + size });
+      if (ranges.length > 255) throw new RangeError('G2 payload requires more than 255 frames');
       offset += size;
     }
 
@@ -173,7 +175,9 @@ export class G2FrameCodec {
     syncBoth = true,
     mtu = 247,
   ): Uint8Array {
-    const frame = G2FrameCodec.encode(serviceId, payload, syncId, syncBoth, 1, 2, mtu)[0];
+    const frames = G2FrameCodec.encode(serviceId, payload, syncId, syncBoth, 1, 2, mtu);
+    if (frames.length > 1) throw new RangeError('Payload does not fit in a single G2 frame');
+    const frame = frames[0];
     if (frame === undefined) {
       throw new Error('Cannot encode an empty payload as a single frame');
     }

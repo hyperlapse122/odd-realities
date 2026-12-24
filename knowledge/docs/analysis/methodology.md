@@ -29,7 +29,7 @@ The full list of external repositories and their licenses is in [external-repos.
 ## 3. Pipeline
 
 ```
-XAPK/APK
+Android app bundle or standalone APK
  ├─ manifest/resource analysis ───────── package, permissions, services, native libs
  ├─ jadx 1.5.2 ──────────────────────── Kotlin/Java shell, ezw_ble GATT/OTA native bridge
  ├─ blutter 3.11.5 (libapp.so) ──────── Dart AOT asm/pp/objs
@@ -43,21 +43,20 @@ Public reference repositories/captures
  └─ compare against asm/schema ───────── mismatches and hardware observations go to field-notes/open-questions
 ```
 
-### 3.1 Unpacking the XAPK/APK
+### 3.1 Unpacking the app bundle
 
-An XAPK is a bundle of split APKs. The base APK's dex files, per-ABI `libapp.so`, and resources are separated.
+Set `APP_BUNDLE` to the local archive path. Work in an empty directory outside the repository. Both reviewed app bundles contain the following base and ARM64 APKs.
 
 ```bash
-unzip -l even-realities-2.5.0.xapk
-# after checking base.apk, config.arm64_v8a.apk, config.xxhdpi.apk, config.en.apk, etc., unpack each
-unzip -o even-realities-2.5.0.xapk -d xapk
-unzip -o xapk/base.apk -d apk/base
-unzip -o xapk/config.arm64_v8a.apk -d apk/arm64
+unzip -l "$APP_BUNDLE"
+unzip "$APP_BUNDLE" com.even.sg.apk config.arm64_v8a.apk -d splits
+unzip splits/com.even.sg.apk -d apk/base
+unzip splits/config.arm64_v8a.apk -d apk/arm64
 ```
 
 - In the manifest, check the package (`com.even.sg`), versionName/Code, minSdk 28, targetSdk 36, permissions, services (such as `NotificationListenerService`), and ABIs.
 - Even though the dex code is split into 5 files (`classes.dex`..`classes5.dex`), most BLE protocol logic is in `libapp.so` (Flutter Dart AOT).
-- The original APK/XAPK is not stored in the repository for copyright and size reasons. Only the version, hashes, and analysis results are kept.
+- The original APK or app bundle is not stored in the repository for copyright and size reasons. Only the version, hashes, and analysis results are kept.
 
 ### 3.2 jadx: Java/Kotlin layer
 

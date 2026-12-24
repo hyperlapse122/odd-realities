@@ -15,7 +15,7 @@ function u16le(data: Uint8Array, offset: number): number {
 
 function u32le(data: Uint8Array, offset: number): number {
   if (offset + 4 > data.length) return 0;
-  return readU32Le(data, offset) | 0;
+  return readU32Le(data, offset);
 }
 
 export class R1HealthProtocol {
@@ -155,7 +155,7 @@ export class R1HealthProtocol {
     return payload;
   }
 
-  static parse(packet: RingPacket): ParsedHealth {
+  static parse(packet: RingPacket, options: { allowHeuristics?: boolean } = {}): ParsedHealth {
     if (!packet.v2) {
       return {
         metric: 'legacy',
@@ -204,7 +204,11 @@ export class R1HealthProtocol {
       packet.cmdOrdinal >= 0
         ? RingV2.subName(packet.cmdOrdinal, packet.sub)
         : `sub${packet.sub}`;
+    const allowHeuristics = options.allowHeuristics ?? true;
     const values: Record<string, number> = {};
+    if (!allowHeuristics && (packet.status & 1) !== 0) {
+      return { metric, summary: `${metric}/${subName} ${payload.length}B`, values };
+    }
     const extra: string[] = [];
 
     if (packet.cmdOrdinal === RingV2.CMD_SPORT_STATE && payload.length >= 6) {
@@ -215,18 +219,21 @@ export class R1HealthProtocol {
     if (packet.cmdOrdinal === RingV2.CMD_SPORT_RUN_DATA && payload.length >= 12) {
       const duration = u32le(payload, 3);
       const distance = u16le(payload, 7);
-      const calories = payload.length >= 13 ? u32le(payload, 9) : 0;
       values['duration'] = duration;
       values['distance'] = distance;
-      values['calories'] = calories;
-      extra.push(` duration=${duration} distance=${distance} calories=${calories}`);
+      extra.push(` duration=${duration} distance=${distance}`);
+      if (payload.length >= 13 || allowHeuristics) {
+        const calories = u32le(payload, 9);
+        values['calories'] = calories;
+        extra.push(` calories=${calories}`);
+      }
     }
     if (packet.cmdOrdinal === RingV2.CMD_VIVO && payload.length === 7) {
       const resultType = payload[6]!;
       values['resultType'] = resultType;
       extra.push(` resultType=${resultType}`);
     }
-    if (packet.cmdOrdinal === RingV2.CMD_HEART_RATE && payload.length >= 6) {
+    if (allowHeuristics && packet.cmdOrdinal === RingV2.CMD_HEART_RATE && payload.length >= 6) {
       for (const byte of payload) {
         if (byte >= 30 && byte <= 220) {
           values['bpm'] = byte;
@@ -235,7 +242,7 @@ export class R1HealthProtocol {
         }
       }
     }
-    if (packet.cmdOrdinal === RingV2.CMD_SPO2 && payload.length > 0) {
+    if (allowHeuristics && packet.cmdOrdinal === RingV2.CMD_SPO2 && payload.length > 0) {
       for (const byte of payload) {
         if (byte >= 70 && byte <= 100) {
           values['spo2'] = byte;
@@ -244,12 +251,12 @@ export class R1HealthProtocol {
         }
       }
     }
-    if (packet.cmdOrdinal === RingV2.CMD_HRV && payload.length >= 2) {
+    if (allowHeuristics && packet.cmdOrdinal === RingV2.CMD_HRV && payload.length >= 2) {
       const hrv = u16le(payload, 0);
       values['hrv'] = hrv;
       extra.push(` hrv=${hrv}`);
     }
-    if (packet.cmdOrdinal === RingV2.CMD_TEMPERATURE && payload.length >= 2) {
+    if (allowHeuristics && packet.cmdOrdinal === RingV2.CMD_TEMPERATURE && payload.length >= 2) {
       const temperature = u16le(payload, 0);
       values['temperature'] = temperature;
       extra.push(` temperature=${temperature}`);

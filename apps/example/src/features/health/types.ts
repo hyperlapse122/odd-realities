@@ -1,4 +1,4 @@
-import type { LocalHealth, R1HealthFrameUi } from '@hyperlapse122/odd-realities-protocol';
+import type { ObservedHealth, R1HealthFrameUi } from '@hyperlapse122/odd-realities-protocol';
 
 import type { CompanionSnapshot } from '@hyperlapse122/odd-realities-react-native/session';
 import type { FirmwareState } from './firmware/types';
@@ -41,6 +41,7 @@ export interface R1GlassesBindingState {
 }
 
 export interface HealthState {
+  readonly ringFirmware?: { readonly deviceId: string; readonly generation: number; readonly version: string };
   readonly key: GoMoreKeyState;
   readonly config: R1ConfigState;
   readonly binding: R1GlassesBindingState;
@@ -49,7 +50,7 @@ export interface HealthState {
   readonly rawExportReady: boolean;
   readonly readyJsonReady: boolean;
   readonly readyJsonUpdatedAtMs: number | null;
-  readonly localHealth: LocalHealth | null;
+  readonly localHealth: ObservedHealth | null;
   readonly healthSyncText: string;
   readonly lastUpdatedMs: number | null;
   readonly operations: Readonly<Record<string, HealthOperationState>>;

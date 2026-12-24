@@ -2,7 +2,7 @@ import { computeCrc32, computeEvenCrc32c } from '../byte/crc32.js';
 import { sha256Hex as computeSha256Hex } from '../byte/sha256.js';
 
 /**
- * EVENOTA G2 firmware bundle parser and validator for firmware 2.5.0.14.
+ * EVENOTA G2 firmware bundle parser and validator for firmware 2.5.1.12.
  *
  * Validates the outer magic, TOC, trailer, contiguity, expected component
  * topology, the per-component custom CRC-32C, and the inner Apollo main /
@@ -11,8 +11,8 @@ import { sha256Hex as computeSha256Hex } from '../byte/sha256.js';
  * Loader boundary: this module is pure and accepts bytes only. It performs no
  * filesystem, network, or bundled-asset access. Callers own firmware acquisition
  * and caching, such as the external cache at
- * `$EVEN_FIRMWARE_CACHE/g2/2.5.0.14/bundle.bin` or
- * `$HOME/.cache/odd-realities/firmware/g2/2.5.0.14/bundle.bin`, and must fail
+ * `$EVEN_FIRMWARE_CACHE/g2/2.5.1.12/bundle.bin` or
+ * `$HOME/.cache/odd-realities/firmware/g2/2.5.1.12/bundle.bin`, and must fail
  * explicitly when that fixture is missing. Firmware bytes are never committed.
  */
 
@@ -218,11 +218,22 @@ function parseCase(payload: Uint8Array): [number, string] {
   return [imageSize, version];
 }
 
-export const EvenOta = {
+const previous = Object.freeze({
   VERSION: '2.5.0.14',
   BUNDLE_SHA256: 'f6a55cd1826634830cf054897c9e8dbfa56705054db7e71bafaef1af608b652e',
   MAIN_SHA256: '9cdff7b287143c97ab47defa8f39a13b9aa5899c0b2847420770861d28ebffd9',
   MAIN_SIZE: 3_808_116,
+});
+const latest = {
+  VERSION: '2.5.1.12',
+  BUNDLE_SHA256: '1d839251ef2e765e5a67c6316e7154860a2c60978ef3fa3710488d1a2c5ba5ce',
+  MAIN_SHA256: 'f2941280beab41f7b3ca0f17b6943910c42492767f963a1805d136f2fba82767',
+  MAIN_SIZE: 3_844_116,
+};
+
+export const EvenOta = {
+  ...latest,
+  PREVIOUS: previous,
   APOLLO_BOOTLOADER_BASE: 0x00410000,
   APOLLO_APPLICATION_BASE: 0x00438000,
   APOLLO_UPDATE_FLAG_ADDRESS: 0x007fe000,
@@ -405,23 +416,40 @@ export const EvenOta = {
   },
 
   assertPinnedLatest(bundle: Bundle): void {
-    if (bundle.version !== EvenOta.VERSION) {
+    EvenOta.assertPinned(bundle, latest.VERSION);
+  },
+
+  assertPinned(bundle: Bundle, version: string): void {
+    const pin = version === latest.VERSION ? latest : version === previous.VERSION ? previous : undefined;
+    if (!pin) throw new OtaException('Unknown G2 firmware version');
+    if (bundle.version !== pin.VERSION) {
       throw new OtaException(
-        `Bundle version ${bundle.version} != pinned ${EvenOta.VERSION}`,
+        `Bundle version ${bundle.version} != pinned ${pin.VERSION}`,
       );
     }
-    if (bundle.sha256 !== EvenOta.BUNDLE_SHA256) {
+    if (bundle.sha256 !== pin.BUNDLE_SHA256 || computeSha256Hex(bundle.bytes) !== pin.BUNDLE_SHA256) {
       throw new OtaException('Bundle SHA-256 not pinned');
     }
     if (bundle.components.length !== 6) {
-      throw new OtaException('Pinned latest bundle requires 6 components');
+      throw new OtaException('Pinned bundle requires 6 components');
+    }
+    const original = EvenOta.parse(bundle.bytes);
+    for (const expected of original.components) {
+      const part = bundle.components[expected.index];
+      if (!part || part.index !== expected.index || part.typeId !== expected.typeId ||
+          part.entryId !== expected.entryId || part.name !== expected.name || part.offset !== expected.offset ||
+          part.crc32c !== expected.crc32c || part.payloadSize !== expected.payloadSize ||
+          part.header.length !== expected.header.length || part.payload.length !== expected.payload.length ||
+          !equalBytes(part.header, 0, expected.header) || !equalBytes(part.payload, 0, expected.payload)) {
+        throw new OtaException('Component differs from pinned bundle');
+      }
     }
     const main = bundle.components.find((component) => component.typeId === 0);
     if (main === undefined) throw new OtaException('Missing Apollo main component');
-    if (main.payload.length !== EvenOta.MAIN_SIZE) {
+    if (main.payload.length !== pin.MAIN_SIZE) {
       throw new OtaException('Main component size mismatch');
     }
-    if (computeSha256Hex(main.payload) !== EvenOta.MAIN_SHA256) {
+    if (computeSha256Hex(main.payload) !== pin.MAIN_SHA256) {
       throw new OtaException('Main component SHA-256 not pinned');
     }
   },
