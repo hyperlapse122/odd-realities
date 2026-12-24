@@ -42,11 +42,13 @@ def package_records(revision=None):
     return records
 
 
-def release_plan(tag):
+def release_plan(tag, published):
     if not BATCH_TAG.fullmatch(tag) or git('rev-parse', f'refs/tags/{tag}^{{commit}}') != git('rev-parse', 'HEAD'):
         raise ValueError('Release requires a v-prefixed batch tag at HEAD')
-    previous = git('describe', '--tags', '--first-parent', '--abbrev=0',
-                   '--match', 'v[0-9]*', '--exclude', tag, 'HEAD')
+    matches = [f'--match={name}' for name in published if name != tag and BATCH_TAG.fullmatch(name)]
+    if not matches:
+        raise ValueError('No previous published SDK release')
+    previous = git('describe', '--tags', '--first-parent', '--abbrev=0', *matches, 'HEAD')
     baseline = package_records(previous)
     records = package_records()
     selected = {key: record for key, record in records.items()
@@ -76,9 +78,12 @@ def release_plan(tag):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tag', help='select a release batch at the checked-out tag')
+    parser.add_argument('--published', type=Path, help='file listing published GitHub release tags')
     args = parser.parse_args()
+    if args.tag and not args.published:
+        parser.error('--tag requires --published')
     try:
-        print(json.dumps(release_plan(args.tag) if args.tag else package_records(), indent=2))
+        print(json.dumps(release_plan(args.tag, args.published.read_text().splitlines()) if args.tag else package_records(), indent=2))
     except (KeyError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))
 

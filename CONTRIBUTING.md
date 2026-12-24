@@ -75,12 +75,13 @@ tooling changes need a changeset when they change a published SDK package.
 4. Create and push one signed `v`-prefixed batch tag at the tested main tip.
    Use a unique tag such as `v2026.12.24-1`. The tag identifies the release
    batch. Package versions come from their manifests.
-   Run `python3 scripts/sdk_release.py --tag <tag>` to inspect the batch before
+   Run `gh api --paginate repos/{owner}/{repo}/releases --jq '.[] | select(.draft == false) | .tag_name' > /tmp/sdk-tags`
+   and `python3 scripts/sdk_release.py --tag <tag> --published /tmp/sdk-tags` to inspect the batch before
    dispatching **Release SDK** on that tag.
 5. Check the GitHub release and verify `SHA256SUMS`. Run both native consumer
    builds with `FROM_REGISTRY=1` before announcing availability.
 
-The workflow compares package versions with the nearest previous release tag
+The workflow compares package versions with the nearest previous published release tag
 on main and publishes the changed packages in dependency order. During a
 preview series, the Changesets tag controls the npm dist-tag and the GitHub
 release is marked as a prerelease. After `pre exit` and `version`, the workflow

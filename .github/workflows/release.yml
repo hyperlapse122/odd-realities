@@ -36,7 +36,8 @@ jobs:
           test "$GITHUB_SHA" = "$(git rev-parse origin/main)"
           gh run list --workflow sdk.yml --commit "$GITHUB_SHA" --branch main --event push --status success --json databaseId | jq -e 'length > 0'
           python3 scripts/public-check.py --history
-          python3 scripts/sdk_release.py --tag "$GITHUB_REF_NAME" | tee "$RUNNER_TEMP/sdk-release.json"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == false) | .tag_name' > "$RUNNER_TEMP/published"
+          python3 scripts/sdk_release.py --tag "$GITHUB_REF_NAME" --published "$RUNNER_TEMP/published" | tee "$RUNNER_TEMP/sdk-release.json"
       - run: pnpm install --frozen-lockfile
       - name: Build and inspect archives
         run: |
@@ -73,6 +74,7 @@ jobs:
               npm view "$spec" dist.integrity --prefer-online --registry="$registry" >integrity
             fi
             test "$(cat integrity)" = "$expected"
+            npm view "$name@$dist_tag" version --prefer-online --registry="$registry" --json | jq -e --arg v "$version" '. == $v'
           done < <(jq -r '.packages[] | [.name, .version, .archive] | @tsv' "$plan")
       - name: Create GitHub release
         env:

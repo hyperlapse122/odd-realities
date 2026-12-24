@@ -37,7 +37,10 @@ function releaseFixture(t) {
     const { releases } = JSON.parse(read('.git/plan.json'));
     return Object.fromEntries(releases.map(({ name, newVersion }) => [name, newVersion]));
   }
-  const plan = (name) => JSON.parse(run('python3', 'scripts/sdk_release.py', '--tag', name));
+  function plan(name, published = git('tag')) {
+    write('published.txt', published);
+    return JSON.parse(run('python3', 'scripts/sdk_release.py', '--tag', name, '--published', 'published.txt'));
+  }
 
   for (const folder of ['.changeset', 'scripts', 'packages/protocol', 'packages/react-native']) {
     mkdirSync(join(cwd, folder), { recursive: true });
@@ -84,6 +87,7 @@ test('Changesets versions React Native alone, cascades the exact peer, and accep
     },
   });
   sdk.git('update-ref', 'refs/tags/v2026.12.24-2', 'HEAD');
+  assert.equal(sdk.plan('v2026.12.24-2', 'v0.0.1').packages['react-native'].version, '0.0.2');
   assert.throws(() => sdk.plan('v2026.12.24-2'), /No SDK package versions changed/);
   sdk.git('update-ref', '-d', 'refs/tags/v2026.12.24-2');
 
