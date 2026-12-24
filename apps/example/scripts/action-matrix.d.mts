@@ -24,3 +24,14 @@ export class DeviceTime {
   run(ms: number): Promise<void>;
   until<T>(timeoutMs: number, check: (last: boolean) => T | null | Promise<T | null>): Promise<T | null>;
 }
+
+export function filterActions<T extends { readonly action: string }>(
+  pattern: string, entries: readonly T[], timeoutMs?: number,
+): Promise<T[]>;
+
+export class DriverChannel {
+  constructor(time: DeviceTime);
+  listen(): Promise<string>;
+  send(command: { op: string, target?: string }): Promise<unknown>;
+  close(): void;
+}
