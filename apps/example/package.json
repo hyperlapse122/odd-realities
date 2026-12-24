@@ -39,7 +39,7 @@
     "@hyperlapse122/odd-realities-react-native": "workspace:*"
   },
   "devDependencies": {
-    "@react-native/metro-config": "0.88.2",
+    "@react-native/metro-config": "0.89.1",
     "@types/node": "^26.0.0",
     "@types/react": "~19.3.0",
     "@types/react-test-renderer": "~19.3.1",
