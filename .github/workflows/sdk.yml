@@ -85,7 +85,7 @@ jobs:
         platform: [android, ios]
         app: [consumer, example]
     runs-on: ${{ matrix.platform == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
-    timeout-minutes: 60
+    timeout-minutes: ${{ matrix.platform == 'ios' && matrix.app == 'example' && 100 || 60 }}
     steps:
       - uses: actions/checkout@v7
         with:
