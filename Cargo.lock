@@ -1804,7 +1804,7 @@ dependencies = [
 name = "even-emulator-bridge"
 version = "0.2.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "even-emulator-core",
  "form_urlencoded",
  "futures-util",
@@ -1837,7 +1837,7 @@ dependencies = [
 name = "even-emulator-core"
 version = "0.2.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "flate2",
  "png 0.17.16",
  "serde",
