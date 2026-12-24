@@ -56,3 +56,14 @@ Create a signed v-prefixed tag at the tested tip, push that tag and dispatch
 Release SDK on that tag. Protect the release environment and tag creation.
 Check each package's repository link and visibility, verify SHA256SUMS and run
 both native consumer builds from the registry before announcing availability.
+
+## Pull request titles
+
+Use `type: description` or `type(scope): description`. The scope must be
+nonempty and contain no whitespace or parentheses. Add `!` before the
+colon for a breaking change, as in `feat(sdk)!: replace the session API`.
+
+Choose a lowercase type from `build`, `chore`, `ci`, `docs`, `feat`, `fix`,
+`perf`, `refactor`, `revert`, `style` or `test`. The title check runs again
+when you edit the PR. Squash merges use the PR title as the default commit
+subject and the PR description as the body.
