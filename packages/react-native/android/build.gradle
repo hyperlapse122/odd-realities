@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'expo.modules.evendiscovery'
-version = '0.0.1'
+version = new groovy.json.JsonSlurper().parse(file('../package.json')).version
 
 android {
   namespace "expo.modules.evendiscovery"
