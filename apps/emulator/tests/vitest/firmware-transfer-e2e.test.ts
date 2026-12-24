@@ -20,6 +20,11 @@ import {
   type EmulatorBridgeFixture,
 } from '../../../example/scripts/emulator-bridge-fixture.mjs';
 import { FirmwareProvisioner } from '../../../example/src/features/health/firmware/cache.ts';
+import {
+  DEFAULT_FIRMWARE_PINS,
+  PREVIOUS_R1_FIRMWARE_PINS,
+  PinnedFirmwareVerifier,
+} from '../../../example/src/features/health/firmware/verify.ts';
 import { R1_APPLICATION, R1_INIT_PACKET } from './renode.ts';
 
 // The app's real G2OtaTransfer and R1DfuTransfer, over the app's raw-GATT
@@ -60,7 +65,12 @@ interface Rig {
 }
 
 async function openRig(env: Record<string, string> = {}): Promise<Rig> {
-  const bridge = await startEmulatorBridgeFixture({ seed: 7, env, startupTimeoutMs: 1_800_000 });
+  const bridge = await startEmulatorBridgeFixture({
+    seed: 7,
+    env,
+    startupTimeoutMs: 1_800_000,
+    evidenceEndpointsOnly: true,
+  });
   cleanups.push(() => bridge.stop());
   const transport = new EmulatorGattTransport({
     url: bridge.url,
@@ -166,10 +176,13 @@ function r1Transfer(
 ): R1DfuTransfer {
   return new R1DfuTransfer({
     transport: port,
-    provisioner: new FirmwareProvisioner({ cache: {
-      async readG2Bundle() { return { status: 'miss' }; },
-      async readR1Package() { return { status: 'hit', value: image }; },
-    } }),
+    provisioner: new FirmwareProvisioner({
+      verifier: new PinnedFirmwareVerifier({ ...DEFAULT_FIRMWARE_PINS, r1: PREVIOUS_R1_FIRMWARE_PINS }),
+      cache: {
+        async readG2Bundle() { return { status: 'miss' }; },
+        async readR1Package() { return { status: 'hit', value: image }; },
+      },
+    }),
     timing: R1_TIMING,
     onLog: (event) => logs.push(event),
   });
