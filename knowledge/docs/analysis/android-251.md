@@ -6,16 +6,16 @@ This record describes a reproducibility check on 2026-12-24. It covers the Andro
 
 | Input | Package version | Bytes | SHA-256 | Provenance and scope |
 | --- | --- | ---: | --- | --- |
-| App bundle | `com.even.sg` 2.5.0 (250) | 438,658,291 | `50682e7b37d6b2a263dac5d9ba3e7e42ef2b7d3e9a5a8a34d8715df3d94d4b00` | Previously downloaded APKPure file recovered locally. [APKPure's 2.5.0 listing](https://apkpure.net/cn/even-realities/com.even.sg/download/2.5.0) publishes the same digest. |
+| App bundle | `com.even.sg` 2.5.0 (250) | 438,658,291 | `50682e7b37d6b2a263dac5d9ba3e7e42ef2b7d3e9a5a8a34d8715df3d94d4b00` | Recovered from a local download. The third-party version 2.5.0 listing published the same digest. |
 | App bundle | `com.even.sg` 2.5.1 (251) | 461,055,775 | `62deae05186b5d5b04af645d131b284e6536b26b55990b60e4b5876d374b49ff` | User-provided file, matches the [prior evidence record](evidence-and-confidence.md). |
 | 2.5.0 base APK | 250 | 103,504,108 | `6316ccc90e79f0c2dcbde2a74c0e7535d192182956cdce50909765b4688b2032` | The prior extracted base APK matches the app bundle member. |
 | 2.5.1 base APK | 251 | 119,635,519 | `aabaa471bfaae73400daa0c977d28c8854e5107f2c20d10dc3129ca942d929bf` | Extracted from the user-provided app bundle. |
 | 2.5.0 ARM64 `libapp.so` | 250 | 80,610,224 | `d130160c799183fcc841b3ca4385d4c30dd985012b6680f0bb95090515b5a5be` | Prior extraction. Its ARM64 split matches the app bundle member SHA-256 `f6345e29fb03b55f57968f0847854b2f2a781f2e0db7c7d528ed168b698dcf79`. |
 | 2.5.1 ARM64 `libapp.so` | 251 | 82,641,840 | `34ba9837a07f23ed3209399a27bfe68a332a609cc2835d0b84707746bfbb2714` | Extracted from the app bundle ARM64 split, matches the prior evidence record. |
 
-The 2.5.0 app bundle contains 20 APK members and the 2.5.1 app bundle contains five. Both app bundle manifests name 73 distinct permissions, minimum SDK 28 and target SDK 36. APKPure lists 2.5.0 on 2026-12-04 and 2.5.1 on 2026-12-21 in its [version history](https://apkpure.net/cn/even-realities/com.even.sg/versions). These are third-party listing dates, not independently established official release dates. `apksigner verify --print-certs` succeeded for all 25 APK members of both app bundles. All 25 report signer certificate SHA-256 `f1ff544cfa3112ab594a1591283d239b4b202496bf7ba03295a77a1f00bba779`. This confirms consistency between the inspected APK signatures. The certificate has not been independently matched to an authoritative publisher fingerprint.
+The 2.5.0 app bundle contains 20 APK members and the 2.5.1 app bundle contains five. Both app bundle manifests name 73 distinct permissions, minimum SDK 28 and target SDK 36. The third-party catalog lists 2.5.0 on 2026-12-04 and 2.5.1 on 2026-12-21. These are third-party listing dates, not independently established official release dates. `apksigner verify --print-certs` succeeded for all 25 APK members of both app bundles. All 25 report signer certificate SHA-256 `f1ff544cfa3112ab594a1591283d239b4b202496bf7ba03295a77a1f00bba779`. This confirms consistency between the inspected APK signatures. The certificate has not been independently matched to an authoritative publisher fingerprint.
 
-Firecrawl's local request to the APKPure 2.5.0 page returned HTTP 403. Its listing was accessed through the web search fallback.
+Firecrawl's local request to the third-party 2.5.0 page returned HTTP 403. Its listing was accessed through the web search fallback.
 
 ## Reproduced schema comparison
 

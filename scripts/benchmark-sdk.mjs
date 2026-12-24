@@ -12,7 +12,7 @@ if (process.argv[2] === '--worker') {
   const sdk = await import(pathToFileURL(`${process.argv[3]}/index.js`).href);
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
-  const mixed = '안녕하세요 English 日本語 中文 👩🏽‍💻 🇰🇷 e\u0301\n';
+  const mixed = '\uc548\ub155\ud558\uc138\uc694 English 日本語 中文 👩🏽‍💻 🇰🇷 e\u0301\n';
   const message = mixed.repeat(12);
   const captions = [mixed.slice(0, 12), mixed, mixed.repeat(2)];
   const fixedRing = sdk.RingProtocol.encodeV2Raw(5, 1, 0, 6, Uint8Array.of(1));
