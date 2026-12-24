@@ -23,6 +23,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSy
 import { createServer } from 'node:http';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import { buildFingerprint, reusableBuild } from './build-record.mjs';
 import { decodeWireIn, decodeWireOut, parseProtoFields } from './emulator-evidence.mjs';
 import { findFileRecursive } from './native-evidence.mjs';
@@ -400,7 +401,7 @@ class EvidenceSource {
 // ---------------------------------------------------------------------------------------------
 // Driver channel: the driver pulls one command at a time over HTTP.
 
-class DriverChannel {
+export class DriverChannel {
   constructor(time) {
     this.time = time;
     this.queue = [];
@@ -1054,7 +1055,7 @@ async function main() {
   const record = flags.includes('--record');
   const onlyIndex = flags.indexOf('--only');
   if (onlyIndex !== -1 && flags[onlyIndex + 1] === undefined) throw new Error('--only needs a regex');
-  const only = onlyIndex === -1 ? null : new RegExp(flags[onlyIndex + 1]);
+  const only = onlyIndex === -1 ? null : flags[onlyIndex + 1];
   const faults = parseMatrixFaults(flags);
   if (Object.keys(faults).length > 0 && platform !== 'android') {
     throw new Error('fault and soak options require Android');
@@ -1082,16 +1083,43 @@ async function main() {
   process.exit(failed ? 1 : 0);
 }
 
+export async function filterActions(pattern, entries, timeoutMs = 2_000) {
+  const worker = new Worker(new URL('./matrix-filter-worker.mjs', import.meta.url), {
+    workerData: { pattern, actions: entries.map((entry) => entry.action) },
+  });
+  try {
+    const matches = await new Promise((resolveMatches, rejectMatches) => {
+      const timer = setTimeout(() => rejectMatches(new Error(`--only regex exceeded ${timeoutMs} ms`)), timeoutMs);
+      worker.once('message', (value) => {
+        clearTimeout(timer);
+        resolveMatches(value);
+      });
+      worker.once('error', (error) => {
+        clearTimeout(timer);
+        rejectMatches(error);
+      });
+      worker.once('exit', (code) => {
+        clearTimeout(timer);
+        rejectMatches(new Error(`--only regex worker exited before responding (code ${code})`));
+      });
+    });
+    return entries.filter((_, index) => matches[index]);
+  } finally {
+    await worker.terminate();
+  }
+}
+
 async function runMatrix({ platform, flags, planted, record, only, runId, device, faults, soakPath }) {
+  const matrix = await loadMatrix();
+  const selected = only === null ? matrix.entries : await filterActions(only, matrix.entries);
+  if (selected.length === 0) throw new Error(`no actions match /${only}/`);
+
   const root = resolve(process.env.MATRIX_OUT ?? join(appRoot, 'artifacts/action-matrix'));
   const outDir = join(root, soakPath ?? '', outDirName(platform, device, planted));
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   log(`${platform}: run ${runId}${device === null ? '' : ` on ${device}`}, output ${outDir}`);
 
-  const matrix = await loadMatrix();
-  const selected = only === null ? matrix.entries : matrix.entries.filter((entry) => only.test(entry.action));
-  if (selected.length === 0) throw new Error(`no actions match ${only}`);
   const entries = planted ? plantFailure(selected) : selected;
   const { record: build, app } = await prepareApp(platform, join(resolve(process.env.MATRIX_BUILD_DIR ?? root), `build-${platform}`), outDir, flags.includes('--reuse-build'));
   if (flags.includes('--build-only')) return true;

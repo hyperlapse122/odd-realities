@@ -6,11 +6,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { acquireLock, LockHeldError, processStart } from '../../scripts/locks.mjs';
 
-const locksModule = resolve(__dirname, '../../scripts/locks.mjs');
+const fixture = resolve(__dirname, 'lock-holder.mjs');
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'lock-test-'));
+  dir = mkdtempSync(join(tmpdir(), "lock ' $ 달러-"));
 });
 
 afterEach(() => {
@@ -27,16 +27,8 @@ function plant(name: string, holder: object): void {
   writeFileSync(join(dir, `${name}.lock`), `${JSON.stringify({ command: 'planted', acquiredAt: 'then', token: 'planted', ...holder })}\n`);
 }
 
-/** A process that takes `name` with `script` and prints "held" once it has it. */
-function holderProcess(name: string, after: string) {
-  const code = `
-    import { existsSync } from 'node:fs';
-    import { acquireLock } from ${JSON.stringify(locksModule)};
-    acquireLock(${JSON.stringify(name)}, { dir: ${JSON.stringify(dir)} });
-    console.log('held');
-    ${after}
-  `;
-  const child = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'pipe', 'inherit'] });
+function holderProcess(name: string, mode: 'exit' | 'hold' | 'wait') {
+  const child = spawn(process.execPath, [fixture, dir, name, mode], { stdio: ['ignore', 'pipe', 'inherit'] });
   let output = '';
   child.stdout.on('data', (chunk) => {
     output += String(chunk);
@@ -88,18 +80,14 @@ describe('lock', () => {
   });
 
   it('releases on exit when the holder never did', async () => {
-    const { held, exited } = holderProcess('device', '');
+    const { held, exited } = holderProcess('device', 'exit');
     await held;
     await exited;
     expect(existsSync(join(dir, 'device.lock'))).toBe(false);
   });
 
   it('is released, after exit listeners prepended by the holder, when the holder gets SIGTERM', async () => {
-    const { child, held, exited, output } = holderProcess(
-      'device',
-      `process.prependListener('exit', () => console.log('cleanup saw lock', existsSync(${JSON.stringify(join(dir, 'device.lock'))})));
-       setInterval(() => {}, 1000);`,
-    );
+    const { child, held, exited, output } = holderProcess('device', 'hold');
     await held;
     child.kill('SIGTERM');
     expect(await exited).toBe(143);
@@ -108,7 +96,7 @@ describe('lock', () => {
   });
 
   it('is not left behind by a holder killed without cleanup', async () => {
-    const { child, held, exited } = holderProcess('device', 'setInterval(() => {}, 1000);');
+    const { child, held, exited } = holderProcess('device', 'hold');
     await held;
     expect(() => acquireLock('device', { dir })).toThrowError(LockHeldError);
     child.kill('SIGKILL');
@@ -117,7 +105,7 @@ describe('lock', () => {
   });
 
   it('waits for a live holder, says who holds it, and proceeds once it lets go', async () => {
-    const { held, exited } = holderProcess('build', 'setTimeout(() => process.exit(0), 1200);');
+    const { held, exited } = holderProcess('build', 'wait');
     await held;
     const notices: string[] = [];
     const started = Date.now();

@@ -42,7 +42,7 @@ describe('a child group', () => {
   });
 
   it.each(['node', 'bash'])('starts %s without searching the child PATH', async (command) => {
-    const child = spawnGroup(command, ['--version'], { env: { PATH: '' }, stdio: 'ignore' });
+    const child = spawnGroup(command, ['--version'], { env: { ...process.env, PATH: '' }, stdio: 'ignore' });
     await expect(new Promise((resolve, reject) => child.once('error', reject).once('close', resolve))).resolves.toBe(0);
   });
 
