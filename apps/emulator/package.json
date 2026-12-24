@@ -23,11 +23,11 @@
   },
   "dependencies": {
     "@hyperlapse122/odd-realities-protocol": "workspace:*",
-    "ws": "^8.18.0"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@hyperlapse122/odd-realities-react-native": "workspace:*",
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
     "typescript": "^7.1.2",
