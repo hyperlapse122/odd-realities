@@ -39,9 +39,9 @@
     "prepack": "pnpm run build"
   },
   "peerDependencies": {
-    "expo": "^58.1.4",
+    "expo": "^59.0.7",
     "react": "^19.3.0",
-    "react-native": "0.88.x",
+    "react-native": "0.89.x",
     "expo-modules-core": "~59.0.5",
     "react-native-ble-plx": "3.5.1",
     "@hyperlapse122/odd-realities-protocol": "0.1.0-next.0"

@@ -18,10 +18,10 @@ cat >package.json <<'JSON'
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
-    "expo": "58.1.4",
+    "expo": "59.0.7",
     "expo-modules-core": "59.0.6",
     "react": "19.3.1",
-    "react-native": "0.88.2",
+    "react-native": "0.89.1",
     "react-native-ble-plx": "3.5.1",
     "@types/react": "~19.3.0",
     "typescript": "~7.1.2"

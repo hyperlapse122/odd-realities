@@ -12,7 +12,7 @@ See the [Even 2.5.1 compatibility matrix and migration guide](knowledge/docs/ana
 
 ## Quick start
 
-Use an Expo 58.1.4 development build with React Native 0.88.2, React 19.3.1
+Use an Expo 59.0.7 development build with React Native 0.89.1, React 19.3.1
 and Node 26. For GitHub Packages, use a personal access token (classic)
 with read:packages and read access to both packages. Enter your GitHub
 username and use the token as the password. Keep credentials out of Git.
@@ -141,8 +141,8 @@ guide above for optional runtime inputs and the bridge.
 ### Bare React Native
 
 For a Community CLI project, configure Expo Modules before installing the SDK.
-Use `npx install-expo-modules@0.18.3 --sdk-version 58.0.0` and align Expo
-to 58.1.4 and expo-modules-core to 59.0.6. The installer may select Expo 58.0.x,
-which does not satisfy the SDK peer range. Install pods again on iOS.
+Use Expo 59.0.7, React Native 0.89.1 and expo-modules-core 59.0.6 together.
+Expo 58's Android toolchain cannot load the compiler plugin required by
+expo-modules-core 59. Install pods again on iOS.
 The native SDK requires Expo Modules. For a host without Expo, install only
 the protocol package and supply your own transport.
