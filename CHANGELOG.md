@@ -1,6 +1,12 @@
 # Changes
 
-## Unreleased (0.0.1)
+## Unreleased
+
+- Bound trailing padding and punctuation processing to a single pass.
+- Check discovery hosts and local test driver responses.
+- Isolate the consumer package store when testing registry installs.
+
+## 0.0.1 (2026-12-24)
 
 - Package the TypeScript protocol and emulator transport contracts with declarations.
 - Expose GATT links, Android bond control and cross-platform DNS-SD through the React Native SDK.

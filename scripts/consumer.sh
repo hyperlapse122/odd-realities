@@ -34,7 +34,6 @@ if [[ ${FROM_REGISTRY:-0} == 1 ]]; then
   cp "$root/.npmrc" .
   node -e 'const p=require("./package.json"); for (const k in p.dependencies) if(k.startsWith("@hyperlapse122/")) p.dependencies[k]=process.argv[1]; console.log(JSON.stringify(p))' "$version" > registry.json
   mv registry.json package.json
-  echo 'store-dir=.store' >> .npmrc
 else
   node -e 'const fs=require("node:fs"); fs.writeFileSync("package.json",fs.readFileSync("package.json","utf8").replaceAll("VERSION.tgz",process.argv[1]+".tgz"))' "$version"
 fi
@@ -48,7 +47,14 @@ export const bindings = {evenDiscovery, evenBond, DeviceClassifier};
 TS
 sed -n '/^```ts$/,/^```$/{ /^```/d; p; }' "$root/README.md" >>index.ts
 cat "$root/scripts/consumer-native.ts" >>index.ts
-pnpm install
+if [[ ${FROM_REGISTRY:-0} == 1 ]]; then
+  XDG_CACHE_HOME="$dest/cache" pnpm install --store-dir "$dest/store"
+  for pkg in protocol react-native; do
+    grep -Fq "https://npm.pkg.github.com/download/@hyperlapse122/odd-realities-$pkg/$version/" pnpm-lock.yaml
+  done
+else
+  pnpm install
+fi
 node --input-type=module -e "import {encodeBase64, decodeBase64} from '@hyperlapse122/odd-realities-react-native/transport'; import assert from 'node:assert/strict'; const frame = Uint8Array.of(0, 1, 255); assert.deepEqual(decodeBase64(encodeBase64(frame)), frame)"
 node --input-type=module <<'JS'
 import assert from 'node:assert/strict';

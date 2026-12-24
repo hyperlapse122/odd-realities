@@ -42,7 +42,7 @@
       "version": "0.0.1",
       "evidence": "packages/protocol/package.json",
       "status": "unverified",
-      "notes": "Package metadata version. A published SDK and broad hardware compatibility have not been established."
+      "notes": "GitHub Packages preview. Android and iOS simulator builds passed. Physical BLE compatibility remains unverified."
     }
   ]
 }

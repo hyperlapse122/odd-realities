@@ -2,7 +2,7 @@
 
 Keep reports private. Use GitHub private vulnerability reporting if the repository
 offers it. Otherwise request a private contact from the maintainer without posting
-technical details. A dedicated reporting channel must be verified before release.
+technical details. Use the [private report form](https://github.com/hyperlapse122/odd-realities/security/advisories/new).
 Include the affected version, platform, impact and a minimal synthetic reproduction.
 Omit tokens, addresses, device serial numbers, health data and manufacturer files.
 Revoke exposed credentials immediately. Removing a commit cannot invalidate a secret.
