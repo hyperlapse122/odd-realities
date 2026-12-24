@@ -1809,7 +1809,7 @@ dependencies = [
  "form_urlencoded",
  "futures-util",
  "gethostname",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "httparse",
  "if-addrs",
  "mdns-sd",
