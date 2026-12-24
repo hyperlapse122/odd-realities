@@ -183,6 +183,35 @@ describe('BlePlxTransport permission and adapter availability', () => {
 });
 
 describe('BlePlxTransport scan classification', () => {
+  it('keeps a single scan owner until native stop completes', async () => {
+    const { manager, transport } = setup();
+    const controller = new AbortController();
+    const first = transport.scan(controller.signal);
+    const result = first.next();
+    await flushAsync();
+    manager.emitScan({ id: 'one', name: 'Even G2_PAIR_R' });
+    expect((await result).done).toBe(false);
+
+    const second = transport.scan(new AbortController().signal);
+    await expect(second.next()).rejects.toMatchObject({ code: 'scan_in_progress', retryable: true });
+
+    const stop = createDeferred<void>();
+    manager.stopScanHandler = () => stop.promise;
+    controller.abort();
+    const next = transport.scan(new AbortController().signal);
+    const pending = next.next();
+    await flushAsync();
+    expect(manager.startScanCalls).toHaveLength(1);
+    stop.resolve(undefined);
+    await flushAsync();
+    expect(manager.startScanCalls).toHaveLength(2);
+    await first.return(undefined);
+    expect(manager.stopScanCalls).toBe(1);
+    manager.emitScan({ id: 'two', name: 'Even G2_PAIR_L' });
+    expect(await pending).toMatchObject({ value: { id: 'two' } });
+    await next.return(undefined);
+  });
+
   it('classifies G2 right, G2 left, and R1, ignores unknown names and duplicates', async () => {
     const { manager, transport } = setup();
     const iterator = transport.scan(new AbortController().signal);
@@ -841,7 +870,7 @@ describe('BlePlxTransport connect, services, and notifications', () => {
     await transport.dispose();
     expect(connection.connected).toBe(false);
     expect(manager.cancelCalls).toEqual([device.id]);
-    expect(manager.stopScanCalls).toBeGreaterThanOrEqual(1);
+    expect(manager.stopScanCalls).toBe(1);
     expect(manager.monitorRecords.every((record) => record.subscription.removed === 1)).toBe(
       true,
     );
