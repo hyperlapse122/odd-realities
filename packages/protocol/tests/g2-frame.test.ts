@@ -3,8 +3,37 @@ import { decodeHex } from '../src/hex.js';
 import { G2FrameCodec, G2Message, G2Reassembler } from '../src/g2/frame.js';
 import { G2SettingProto, G2Sid } from '../src/g2/g2-proto.js';
 import { requireAt, requireValue } from './helpers.js';
+import { encodeUtf8, decodeUtf8 } from '../src/byte/utf8.js';
 
 describe('G2FrameTest', () => {
+  it.each([23, 24, 29, 30, 247, 517])('preserves Unicode through frames within MTU %i', (mtu) => {
+    const text = '\uc54c\ub9bc 👨‍👩‍👧‍👦 🇰🇷 e\u0301 '.repeat(4);
+    const payload = encodeUtf8(text);
+    const frames = G2FrameCodec.encode(G2Sid.UI_EVENHUB, payload, 19, true, 1, 2, mtu);
+    const reassembler = new G2Reassembler();
+    let message: G2Message | null = null;
+    for (const frame of frames) {
+      expect(frame.length).toBeLessThanOrEqual(mtu - 3);
+      message = reassembler.feed(frame) ?? message;
+    }
+    const complete = requireValue(message, 'reassembled Unicode message');
+    expect(complete.crcOk).toBe(true);
+    expect(decodeUtf8(complete.payload)).toBe(text);
+  });
+
+  it('rejects payloads requiring more than 255 frames', () => {
+    const frames = G2FrameCodec.encode(G2Sid.UI_EVENHUB, new Uint8Array(2038), 1, true, 1, 2, 23);
+    expect(frames).toHaveLength(255);
+    const reassembler = new G2Reassembler();
+    let message: G2Message | null = null;
+    for (const frame of frames) message = reassembler.feed(frame) ?? message;
+    expect(requireValue(message, 'maximum length message').crcOk).toBe(true);
+    expect(() => G2FrameCodec.encode(G2Sid.UI_EVENHUB, new Uint8Array(2100), 1, true, 1, 2, 23)).toThrow(RangeError);
+  });
+
+  it('rejects a multi-frame payload in encodeSingle', () => {
+    expect(() => G2FrameCodec.encodeSingle(G2Sid.UI_EVENHUB, new Uint8Array(231), 1)).toThrow();
+  });
   it('singlePacketRoundTrip', () => {
     const payload = requireValue(decodeHex('080c104f7200'), 'payload');
     const frames = G2FrameCodec.encode(G2Sid.UI_EVENHUB, payload, 7, true);

@@ -1,7 +1,7 @@
 # /// script
 # dependencies = ["littlefs-python==0.19.2"]
 # ///
-"""Check a G2 Renode NOR/MRAM capture against the pinned 2.5.0.14 update."""
+"""Check a G2 Renode NOR/MRAM capture against a pinned G2 update."""
 
 import argparse
 import hashlib
@@ -10,7 +10,10 @@ from pathlib import Path
 
 from littlefs import LittleFS, UserContext
 
-BUNDLE_SHA256 = "f6a55cd1826634830cf054897c9e8dbfa56705054db7e71bafaef1af608b652e"
+BUNDLE_SHA256 = {
+    "f6a55cd1826634830cf054897c9e8dbfa56705054db7e71bafaef1af608b652e",
+    "1d839251ef2e765e5a67c6316e7154860a2c60978ef3fa3710488d1a2c5ba5ce",
+}
 
 
 def check(name: str, actual: bytes, expected: bytes) -> None:
@@ -20,8 +23,8 @@ def check(name: str, actual: bytes, expected: bytes) -> None:
 
 
 def verify(bundle: bytes, capture: Path, installed: bool) -> None:
-    if hashlib.sha256(bundle).hexdigest() != BUNDLE_SHA256:
-        raise ValueError("expected the pinned 2.5.0.14 G2 bundle")
+    if hashlib.sha256(bundle).hexdigest() not in BUNDLE_SHA256:
+        raise ValueError("expected a pinned G2 bundle")
     nor = (capture / "ota-nor.bin").read_bytes()
     mram = (capture / "ota-mram.bin").read_bytes()
     if len(nor) != 0x2000000 or len(mram) != 0x400000:

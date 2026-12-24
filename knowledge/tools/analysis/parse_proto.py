@@ -1,9 +1,32 @@
 #!/usr/bin/env python3
 import re, sys, os, json, glob
 
-OUT = sys.argv[1] if len(sys.argv)>1 else 'blutter_out'
-files = sorted(glob.glob(os.path.join(OUT,'asm/even_connect/g2/proto/generated/**/*.pb.dart'), recursive=True))
-files += sorted(glob.glob(os.path.join(OUT,'asm/even_connect/g1/proto/generated/**/*.pb.dart'), recursive=True))
+args = [arg for arg in sys.argv[1:] if arg != '--all']
+if len(args) > 1:
+    raise SystemExit('usage: parse_proto.py [--all] [blutter_out]')
+OUT = args[0] if args else 'blutter_out'
+all_packages = '--all' in sys.argv[1:]
+if all_packages:
+    files = sorted(glob.glob(os.path.join(OUT, 'asm/**/*.pb.dart'), recursive=True))
+else:
+    files = sorted(glob.glob(os.path.join(OUT,'asm/even_connect/g2/proto/generated/**/*.pb.dart'), recursive=True))
+    files += sorted(glob.glob(os.path.join(OUT,'asm/even_connect/g1/proto/generated/**/*.pb.dart'), recursive=True))
+
+def specialized_aqs():
+    path = os.path.join(OUT, 'asm/protobuf/src/protobuf/internal.dart')
+    try:
+        text = open(path, errors='replace').read()
+    except OSError:
+        return False
+    match = re.search(r'^  _ aQS\([^\n]*\) \{(.*?)^  \}', text, re.M | re.S)
+    if not match:
+        return False
+    body = match.group(1)
+    return (re.search(r'\br16 = 2\b', body) is not None
+            and re.search(r'\br16 = 130\b', body) is not None
+            and '"name"' in body and 'BuilderInfo::add' in body)
+
+AQS_NAME_TAG_ONE = specialized_aqs()
 
 def read_instrs(lines, start, end):
     """Parse blutter asm lines [start,end) into instructions {addr,text,raw}."""
@@ -83,7 +106,7 @@ def parse_messages(path):
                         if mc and ftype is None: ftype=mc.group(1)
                     # tag
                     # aOS/aOB/aInt64/pPS pass the tag in x2/r2, not x0.
-                    if meth in ('aOS','aOB','aInt64','pPS'):
+                    if meth in ('aOS','aOB','aInt64','pPS','aI','aD'):
                         for x in reversed(ctx):
                             mt=re.match(r'mov\s+x2,\s*#(0x[0-9a-fA-F]+|\d+)', x['raw'])
                             if mt: tag=int(mt.group(1),0); break
@@ -119,6 +142,11 @@ def parse_messages(path):
                                 for j2 in range(nameidx-1,-1,-1):
                                     mt=re.match(r'mov\s+x0,\s*#(0x[0-9a-fA-F]+|\d+)', ctx[j2]['raw'])
                                     if mt: tag=int(mt.group(1),0); break
+                    if meth == 'aQS' and AQS_NAME_TAG_ONE:
+                        # In this Dart protobuf implementation aQS takes no
+                        # caller-supplied name or tag. Its body registers
+                        # the required string field named 'name' with tag 1.
+                        fname, tag, ftype = 'name', 1, 'string'
                     # kind
                     if meth in ('a','p','pc','pPS','aInt','aInt64'):
                         for i2 in range(len(ctx)-1,-1,-1):
@@ -136,7 +164,8 @@ def parse_messages(path):
             m=f['meth']
             if m=='aOS': f['type']='string'
             elif m=='aOB': f['type']='bool'
-            elif m in ('aInt','aInt64'): f['type']='int64' if m=='aInt64' else 'int'
+            elif m in ('aInt','aInt64','aI'): f['type']='int64' if m=='aInt64' else 'int'
+            elif m=='aD': f['type']='double'
             elif m=='pc': f['type']=f['type'] or 'message'
             elif m=='pPS': f['type']='string'
             elif m=='p':
@@ -151,5 +180,6 @@ for f in files:
     try: allmsgs.extend(parse_messages(f))
     except Exception as e:
         import traceback; traceback.print_exc(); print('ERR', f, e, file=sys.stderr)
-json.dump(allmsgs, open(os.path.join(OUT,'proto_schema_raw.json'),'w'), indent=1)
+filename = 'proto_schema_all_raw.json' if all_packages else 'proto_schema_raw.json'
+json.dump(allmsgs, open(os.path.join(OUT, filename),'w'), indent=1)
 print('messages', len(allmsgs), 'fields', sum(len(m['fields']) for m in allmsgs))

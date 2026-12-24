@@ -521,7 +521,7 @@ describe('mobile EmulatorGattTransport contract', () => {
     expect(transport.diagnostics).toEqual([]);
   });
 
-  it.skipIf(!process.env.ODD_EMULATOR_WIRE_SCHEMA)('gates CCCD subscriptions, enforces MTU limits, and delivers full G2 L mic bytes at MTU 23', async () => {
+  it('gates CCCD subscriptions, enforces MTU limits, and delivers full G2 L mic bytes at MTU 23', async () => {
     const emulator = openEmulator(DUAL);
     const bridge = await openBridge({ emulator });
     const wireSince = emulator.lastEventSeq();
@@ -653,7 +653,7 @@ describe('mobile EmulatorGattTransport contract', () => {
     expect(transport.diagnostics).toEqual([]);
   });
 
-  it.skipIf(!process.env.ODD_EMULATOR_WIRE_SCHEMA)('stops stale replay across disconnect and replacement and closes cleanly', async () => {
+  it('stops stale replay across disconnect and replacement and closes cleanly', async () => {
     const emulator = openEmulator(DUAL);
     const bridge = await openBridge({ emulator });
     const transport = createTransport(bridge);

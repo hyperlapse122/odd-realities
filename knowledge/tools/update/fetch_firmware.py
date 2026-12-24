@@ -4,9 +4,12 @@
 Usage:
   fetch_firmware.py ensure --device g2|r1|all [--offline] [--json]
   fetch_firmware.py check  --device g2|r1|all [--json]
+  fetch_firmware.py ensure --device g2|r1 --version VERSION [--offline] [--json]
 
 Pinned URLs, sizes, and SHA-256 values come from
-knowledge/specs/firmware/<device>-*.metadata.json.
+knowledge/specs/firmware/<device>-*.metadata.json and the versions/ directory.
+The default metadata stays on the previously pinned release. Select another
+release explicitly with --version.
 """
 import argparse
 import contextlib
@@ -97,23 +100,32 @@ def _require_artifact_name(value, label):
     return value
 
 
-def _metadata_path(metadata_dir, device):
-    matches = sorted(metadata_dir.glob(f'{device}-*.metadata.json'))
+def _metadata_path(metadata_dir, device, version=None):
+    if version is not None:
+        version = _require_version(version)
+        matches = [path for path in (metadata_dir / f'{device}-{version}.metadata.json',
+                                     metadata_dir / 'versions' / f'{device}-{version}.metadata.json')
+                   if path.is_file()]
+    else:
+        matches = sorted(metadata_dir.glob(f'{device}-*.metadata.json'))
     if len(matches) != 1:
         raise FetchError(
             f'expected one {device}-*.metadata.json in {metadata_dir}, found {len(matches)}')
     return matches[0]
 
 
-def load_spec(device, metadata_dir):
-    path = _metadata_path(metadata_dir, device)
+def load_spec(device, metadata_dir, version=None):
+    path = _metadata_path(metadata_dir, device, version)
     try:
         data = json.loads(path.read_text(encoding='utf-8'))
     except (OSError, json.JSONDecodeError) as exc:
         raise FetchError(f'failed to read metadata {path}: {exc}') from exc
     if not isinstance(data, dict):
         raise FetchError(f'metadata {path} must be a JSON object')
-    version = _require_version(data.get('version'))
+    actual_version = _require_version(data.get('version'))
+    if version is not None and actual_version != version:
+        raise FetchError(f'{path}: metadata version does not match selected version')
+    version = actual_version
     source_url = validate_https_url(data.get('sourceUrl'))
     source_size = _require_size(data.get('sourceSize'), f'{path}: sourceSize')
     source_sha256 = _require_sha256(data.get('sourceSha256'), f'{path}: sourceSha256')
@@ -391,16 +403,16 @@ def _result(spec, target, status):
     }
 
 
-def check_device(device, cache_root, metadata_dir):
-    spec = load_spec(device, metadata_dir)
+def check_device(device, cache_root, metadata_dir, *, version=None):
+    spec = load_spec(device, metadata_dir, version)
     target = cache_root / device / spec.version
     validate_cache(spec, target)
     return _result(spec, target, 'cached')
 
 
 def ensure_device(device, cache_root, metadata_dir, *, offline=False,
-                  timeout=DOWNLOAD_TIMEOUT):
-    spec = load_spec(device, metadata_dir)
+                  timeout=DOWNLOAD_TIMEOUT, version=None):
+    spec = load_spec(device, metadata_dir, version)
     target = cache_root / device / spec.version
     if offline:
         try:
@@ -433,6 +445,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', nargs='?', choices=('ensure', 'check'), default='ensure')
     parser.add_argument('--device', choices=('g2', 'r1', 'all'), default='all')
+    parser.add_argument('--version', help='select a pinned version for one device')
     parser.add_argument('--offline', action='store_true',
                         help='use the cache only; never open the network')
     parser.add_argument('--json', action='store_true', help='print JSON output')
@@ -441,6 +454,8 @@ def main(argv=None):
     parser.add_argument('--timeout', type=float, default=DOWNLOAD_TIMEOUT,
                         help='network timeout in seconds')
     args = parser.parse_args(argv)
+    if args.version and args.device == 'all':
+        parser.error('--version requires --device g2 or r1')
 
     cache_root = resolve_cache_root(args.cache_dir)
     metadata_dir = (Path(args.metadata_dir).expanduser().resolve()
@@ -450,11 +465,11 @@ def main(argv=None):
         results = []
         for device in devices:
             if args.command == 'check':
-                results.append(check_device(device, cache_root, metadata_dir))
+                results.append(check_device(device, cache_root, metadata_dir, version=args.version))
             else:
                 results.append(ensure_device(
                     device, cache_root, metadata_dir,
-                    offline=args.offline, timeout=args.timeout))
+                    offline=args.offline, timeout=args.timeout, version=args.version))
     except (FetchError, OSError) as exc:
         if args.json:
             print(json.dumps({

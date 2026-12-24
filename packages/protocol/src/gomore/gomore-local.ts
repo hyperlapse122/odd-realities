@@ -38,6 +38,22 @@ export interface LocalHealth {
   summary: string;
 }
 
+export interface ObservedSportSession extends Omit<R1SportSessionUi, 'calories' | 'avgHr'> {
+  calories: number | null;
+  avgHr: number | null;
+}
+
+/** Only values received in R1 frames. Null means no corresponding observation. */
+export interface ObservedHealth extends Omit<LocalHealth, 'latestHr' | 'latestSpo2' | 'latestHrv' | 'latestTempRaw' | 'latestSteps' | 'sportSessions'> {
+  readonly source: 'R1 observed frames' | 'R1 frames from hardware transport' | 'R1 frames from Renode emulator';
+  sportSessions: ObservedSportSession[];
+  latestHr: number | null;
+  latestSpo2: number | null;
+  latestHrv: number | null;
+  latestTempRaw: number | null;
+  latestSteps: number | null;
+}
+
 interface TimedPoint {
   epochMs: number;
   point: R1SeriesPointUi;
@@ -132,6 +148,7 @@ export class GoMoreLocal {
   private constructor() {}
 
   static readonly LOCAL_KEY_PREFIX = 'gomore-local-v1';
+  /** Legacy Kotlin demo output mixes generated data and supplied frames. Use buildObservedHealth for measurements. */
   static readonly DATA_SOURCE = 'Built-in local data (no GoMore API)';
 
   static generateLocalKey(seed: string): string {
@@ -345,7 +362,7 @@ export class GoMoreLocal {
     const latestSteps = 6000 + stableInt(sourceSeed, 99, 3500);
 
     let summary =
-      `${GoMoreLocal.DATA_SOURCE} · Sleep ${sleepNights.length} nights` +
+      `Synthetic demo · ${GoMoreLocal.DATA_SOURCE} · Sleep ${sleepNights.length} nights` +
       ` · Sport ${sportSessions.length} sessions` +
       ` · Series ${hr.length}/${hrv.length}/${spo2.length}/${temp.length}pt`;
     if (rawFrames.length > 0) {
@@ -370,25 +387,89 @@ export class GoMoreLocal {
     };
   }
 
-  static readyJson(health: LocalHealth, generatedAtMs: number): string {
+  /** Builds a view from received frames without synthetic fallback measurements. */
+  static buildObservedHealth(nowSec: number, rawFrames: readonly R1HealthFrameUi[], offsetMinutes = 0, source: ObservedHealth['source'] = 'R1 observed frames'): ObservedHealth {
+    const series: Record<'hr' | 'hrv' | 'spo2' | 'temperature', TimedPoint[]> = {
+      hr: [], hrv: [], spo2: [], temperature: [],
+    };
+    const latest: Record<'hr' | 'hrv' | 'spo2' | 'temperature' | 'steps', number | null> = {
+      hr: null, hrv: null, spo2: null, temperature: null, steps: null,
+    };
+    const sports: ObservedSportSession[] = [];
+    let rawApplied = 0;
+    const fallbackMs = nowSec * 1000;
+    const observedTime = (frame: R1HealthFrameUi): number => {
+      const timestamp = frame.values['pointTimestampSec'];
+      if (timestamp !== undefined && Number.isSafeInteger(timestamp) && timestamp > 0 && timestamp <= 8_640_000_000_000) {
+        return timestamp * 1000;
+      }
+      return epochMsForDisplay(frame, fallbackMs);
+    };
+    const ordered = rawFrames.slice(-200).map((frame, index) => ({ frame, index, epochMs: observedTime(frame) }))
+      .sort((a, b) => a.epochMs - b.epochMs || a.index - b.index);
+    for (const { frame, epochMs } of ordered) {
+      if ((frame.status & 1) !== 0) continue;
+      const at = formatMonthDayTime(epochMs, offsetMinutes);
+      let used = false;
+      for (const [key, field, unit, scale] of [
+        ['hr', 'bpm', 'bpm', 1], ['hrv', 'hrv', 'ms', 1],
+        ['spo2', 'spo2', '%', 1], ['temperature', 'temperature', '°C', 0.01],
+      ] as const) {
+        const value = frame.values[field];
+        if (value !== undefined && Number.isFinite(value)) {
+          series[key].push({ epochMs, point: { at, value: value * scale, unit } });
+          latest[key] = value;
+          used = true;
+        }
+      }
+      const steps = frame.values['allDaySteps'] ?? frame.values['steps'];
+      if (steps !== undefined && Number.isFinite(steps)) {
+        latest.steps = steps;
+        used = true;
+      }
+      const duration = frame.values['duration'];
+      const distance = frame.values['distance'];
+      if (frame.metric === 'sportRunData' && duration !== undefined && distance !== undefined && Number.isFinite(duration) && Number.isFinite(distance)) {
+        const calories = frame.values['calories'];
+        const avgHr = frame.values['avgHr'];
+        sports.push({ startedAt: at, type: 'Sport (RAW)', durationSec: duration, distanceM: distance,
+          calories: calories !== undefined && Number.isFinite(calories) ? calories : null,
+          avgHr: avgHr !== undefined && Number.isFinite(avgHr) ? avgHr : null, state: 'RAW' });
+        used = true;
+      }
+      if (used) rawApplied += 1;
+    }
+    return {
+      source, sleepNights: [], sportSessions: sports.slice(-5),
+      hrSeries: trimmedSeries(series.hr), hrvSeries: trimmedSeries(series.hrv),
+      spo2Series: trimmedSeries(series.spo2), skinTempSeries: trimmedSeries(series.temperature),
+      latestHr: latest.hr, latestHrv: latest.hrv, latestSpo2: latest.spo2,
+      latestTempRaw: latest.temperature, latestSteps: latest.steps,
+      rawFrameCount: rawFrames.length, rawApplied,
+      summary: `${source} · RAW ${rawApplied} of ${rawFrames.length} applied`,
+    };
+  }
+
+  static readyJson(health: LocalHealth | ObservedHealth, generatedAtMs: number): string {
     if (!Number.isFinite(generatedAtMs)) {
       throw new RangeError('generatedAtMs must be finite');
     }
-    const latestTempRaw = doubleToInt(health.latestTempRaw);
+    const numberOrNull = (value: number | null): string => value === null ? 'null' : formatInt(value);
+    const latestTempRaw = health.latestTempRaw === null ? null : doubleToInt(health.latestTempRaw);
     const parts: string[] = [];
     parts.push('{\n');
-    parts.push(`  "source": "${jsonEscape(GoMoreLocal.DATA_SOURCE)}",\n`);
+    parts.push(`  "source": "${jsonEscape('source' in health ? health.source : GoMoreLocal.DATA_SOURCE)}",\n`);
     parts.push(`  "generatedAtMs": ${generatedAtMs},\n`);
     parts.push(`  "rawFrameCount": ${formatInt(health.rawFrameCount)},\n`);
     parts.push(`  "rawApplied": ${formatInt(health.rawApplied)},\n`);
     parts.push('  "latest": {\n');
-    parts.push(`    "heartRateBpm": ${formatInt(health.latestHr)},\n`);
-    parts.push(`    "hrvMs": ${formatInt(health.latestHrv)},\n`);
-    parts.push(`    "spo2Percent": ${formatInt(health.latestSpo2)},\n`);
+    parts.push(`    "heartRateBpm": ${numberOrNull(health.latestHr)},\n`);
+    parts.push(`    "hrvMs": ${numberOrNull(health.latestHrv)},\n`);
+    parts.push(`    "spo2Percent": ${numberOrNull(health.latestSpo2)},\n`);
     parts.push(
-      `    "skinTempC": ${formatFixedDecimal(latestTempRaw / 100.0, 2)},\n`,
+      `    "skinTempC": ${latestTempRaw === null ? 'null' : formatFixedDecimal(latestTempRaw / 100.0, 2)},\n`,
     );
-    parts.push(`    "steps": ${formatInt(health.latestSteps)}\n`);
+    parts.push(`    "steps": ${numberOrNull(health.latestSteps)}\n`);
     parts.push('  },\n');
     parts.push('  "sleepNights": [\n');
     health.sleepNights.forEach((night, index) => {
@@ -411,10 +492,10 @@ export class GoMoreLocal {
         `    {"startedAt": "${jsonEscape(session.startedAt)}", "type": "${jsonEscape(session.type)}", `,
       );
       parts.push(
-        `"durationSec": ${formatInt(session.durationSec)}, "distanceM": ${formatInt(session.distanceM)}, "calories": ${formatInt(session.calories)}, `,
+        `"durationSec": ${formatInt(session.durationSec)}, "distanceM": ${formatInt(session.distanceM)}, "calories": ${numberOrNull(session.calories)}, `,
       );
       parts.push(
-        `"avgHr": ${formatInt(session.avgHr)}, "state": "${jsonEscape(session.state)}"}`,
+        `"avgHr": ${numberOrNull(session.avgHr)}, "state": "${jsonEscape(session.state)}"}`,
       );
       if (index !== health.sportSessions.length - 1) parts.push(',');
       parts.push('\n');

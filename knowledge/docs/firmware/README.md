@@ -9,6 +9,8 @@ Firmware binaries remain the property of Even Realities and are not committed or
 - Evidence levels: **[Confirmed]** verified by binary bytes, disassembly, decompilation, strings, or hashes; **[App evidence]** official app asm, schema, or example code; **[Proposal]** implementation choice; **[Unconfirmed]** requires additional dumps or captures.
 - Evidence rule: do not add constants or handlers that are not supported by evidence in the specification. Do not raise an evidence level without a physical device or capture.
 
+The addresses and runtime observations in this directory describe the stated 2.5.0 baseline. The [2.5.1 R1 comparison](../analysis/r1-251.md) records the newer image and its independent limits.
+
 ## 1. Document map
 
 | Document | Content |

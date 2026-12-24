@@ -7,6 +7,7 @@ export * from './date/civil-date.js';
 export * from './date/system-time.js';
 export * from './debug/mini-json.js';
 export * from './dfu/r1-dfu-proto.js';
+export * from './dfu/r1-init-packet.js';
 export * from './g2/codec-helpers.js';
 export * from './g2/crc16.js';
 export * from './g2/dashboard-ext-layout.js';

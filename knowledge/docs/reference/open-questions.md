@@ -29,7 +29,7 @@ This is a list of questions left open to avoid inventing constants from speculat
 | R1-12 | health/sport status gate and missing handlers: test-open/close/vivo/force-awake require status `0x02` (app builder uses `0x00`), temperature cmd3 and sport cmd7/8 handlers absent, HRV measure no-op, reportEnable no ACK | Confirmed from firmware tables `0x9EE74`/`0x9EFF0`. Mismatch with app/example builders | Physical device capture to determine which side matches actual app behavior | Medium |
 | R1-13 | MBR/SoftDevice (S140 v7-class fwid 0x100)/bootloader/settings images needed for R1 original execution, exact stock `BL_ADDR`/UICR | Not in public packages. `BL_ADDR` is `0xFF8`/UICR+`0x14`, `0xF8000` is a hypothesis. Bootloader `SVC #0` callback table `0x20033564`/SoftDevice SVC contract partly unconfirmed | Original flash dump or SoftDevice/bootloader image | High |
 | R1-14 | GH3X2X PPG/BMA456·LIS2DOC·QMA6100/GXT310X0·X2/IQS7211E touch/ST25DVxxKC NFC/PMIC register/FIFO/interrupt models | Only boot probe IDs/buses/logs verified; register/FIFO models needed for production HR/SpO2/HRV/wear/sleep/temp operation | Detailed driver decompilation/logic capture/physical device traffic | High |
-| R1-10 | Why `fw_hash` in R1 `.dat` differs from `.bin` SHA-256 | Send original `.dat/.bin` unchanged | Nordic DFU tool/firmware | Low |
+| R1-10 | Resolved for 17 archives through 2.5.0.0005 and the 2.5.1.0007 package. The DAT stores the BIN SHA-256 in reverse byte order. | Keep the original signed pair unchanged | [DFU inspection](../analysis/release-251.md) | High |
 
 ## 3. G2 protocol/services
 

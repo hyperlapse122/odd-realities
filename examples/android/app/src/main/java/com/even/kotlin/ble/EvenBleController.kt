@@ -5929,7 +5929,14 @@ class EvenBleController(context: Context) {
             log("SYS", "OTA", "Bluetooth adapter unavailable")
             return
         }
-        log("SYS", "OTA", "G2 ${side.label} latest firmware (${EvenOta.VERSION}) update prep — disconnecting existing G2")
+        val file = java.io.File(appContext.cacheDir, "firmware/g2/${EvenOta.VERSION}/bundle.bin")
+        if (!file.isFile) {
+            _state.update { st -> st.copy(apps = st.apps.copy(ota = st.apps.ota.copy(
+                status = "Missing G2 package", lastError = "Provision firmware/g2/${EvenOta.VERSION}/bundle.bin in the app cache"
+            ))) }
+            return
+        }
+        log("SYS", "OTA", "G2 ${side.label} pinned firmware (${EvenOta.VERSION}) update prep — disconnecting existing G2")
         disconnectG2()
         firmwareUpdateJob?.cancel()
         _state.update { st ->
@@ -5941,7 +5948,7 @@ class EvenBleController(context: Context) {
         firmwareUpdateJob = scope.launch {
             val result = withContext(Dispatchers.IO) {
                 try {
-                    val bytes = appContext.assets.open("firmware/g2/${EvenOta.VERSION}/bundle.bin").use { it.readBytes() }
+                    val bytes = file.readBytes()
                     val bundle = EvenOta.parse(bytes)
                     EvenOta.assertPinnedLatest(bundle)
                     log("SYS", "OTA", "EVENOTA bundle verified: ${bundle.version}, ${bundle.components.size} components, SHA-256 ${bundle.sha256.take(16)}…")

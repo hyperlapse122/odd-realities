@@ -1,5 +1,13 @@
 const INITIAL = 0xffff;
 const POLYNOMIAL = 0x1021;
+const TABLE = Uint16Array.from({ length: 256 }, (_, value) => {
+  let crc = value << 8;
+  for (let bit = 0; bit < 8; bit += 1) {
+    crc = (crc & 0x8000) !== 0 ? ((crc << 1) ^ POLYNOMIAL) : crc << 1;
+    crc &= 0xffff;
+  }
+  return crc;
+});
 
 function update(crc: number, data: Uint8Array, offset: number, length: number): number {
   let current = crc;
@@ -9,11 +17,7 @@ function update(crc: number, data: Uint8Array, offset: number, length: number): 
     if (byte === undefined) {
       throw new RangeError('CRC input range is outside the data');
     }
-    current ^= byte << 8;
-    for (let bit = 0; bit < 8; bit += 1) {
-      current = (current & 0x8000) !== 0 ? ((current << 1) ^ POLYNOMIAL) : current << 1;
-      current &= 0xffff;
-    }
+    current = ((current << 8) ^ TABLE[((current >>> 8) ^ byte) & 0xff]!) & 0xffff;
   }
   return current & 0xffff;
 }

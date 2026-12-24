@@ -683,6 +683,7 @@ export function buildHealthSnapshotPackets(
     startAt: sleepInfo.startAt,
     endAt: sleepInfo.endAt,
     segments: sleepInfo.segments,
+    utcOffsetMinutes: engine.offsetMinutes(Number(sleepInfo.startAt) * 1000),
     errorCode: 0,
   });
   return { single, mult, sleep };

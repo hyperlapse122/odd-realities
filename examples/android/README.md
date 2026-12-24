@@ -29,7 +29,7 @@ The main scenario is **simultaneous use of G2 (right R command channel + left L 
 
 ### Firmware, offline authentication, and OTA/DFU
 
-- Latest official firmware pins with SHA-256: G2 2.5.0.14 EVENOTA 6 components 4.59 MB, R1 2.5.0.0005 `application.bin` 619 KB + `application.dat` 141 B. Firmware binaries remain Even Realities property and are not committed or bundled. Download them on demand from pinned official URLs after hash verification with `python3 knowledge/tools/update/fetch_firmware.py ensure --device all`; the default cache is `$HOME/.cache/odd-realities/firmware` (`EVEN_FIRMWARE_CACHE` or `EVEN_FIRMWARE_DIR` overrides).
+- Legacy Kotlin offline verification pins with SHA-256: G2 2.5.1.12 EVENOTA 6 components 4.63 MB, R1 2.5.0.0005 `application.bin` 619 KB + `application.dat` 141 B. Firmware binaries remain Even Realities property and are not committed or bundled. Download them on demand from pinned official URLs after hash verification with `python3 knowledge/tools/update/fetch_firmware.py ensure --device all` and `python3 knowledge/tools/update/fetch_firmware.py ensure --device g2 --version 2.5.1.12`; the default cache is `$HOME/.cache/odd-realities/firmware` (`EVEN_FIRMWARE_CACHE` or `EVEN_FIRMWARE_DIR` overrides).
 - `EvenOta.kt`: EVENOTA magic/TOC/trailer/128 B component header/custom CRC-32C (MSB-first poly `0x1EDC6F41`, init 0)/main preamble/bootloader/case verification
 - `G2OtaProto.kt` + `FirmwareUpdater.kt`: separate OTA AA-0x21 envelope, 232 B fragments, 4096 B blocks, BEGIN/FILE_CHECK/BLOCK/END, MTU≥243, heartbeat 5401
 - `R1DfuProto.kt` + `FirmwareUpdater.kt`: Nordic Secure DFU (FE59), buttonless 8EC90003, 20 B packets, PRN 12, `.dat/.bin` sent as-is, object retry/resume
@@ -70,7 +70,7 @@ export GRADLE_USER_HOME="$HOME/.gradle"
 # APK: app/build/outputs/apk/debug/app-debug.apk
 ```
 
-- `EvenOtaTest` reads the G2 bundle from the external firmware cache. When the cache is absent, those two fixture tests skip with an explicit absent-cache message; run `python3 knowledge/tools/update/fetch_firmware.py ensure --device g2` to populate and verify the cache.
+- `EvenOtaTest` reads the G2 bundle from the external firmware cache. When the cache is absent, those two fixture tests skip with an explicit absent-cache message; run `python3 knowledge/tools/update/fetch_firmware.py ensure --device g2 --version 2.5.1.12` to populate and verify the cache.
 
 - AGP 8.13.1 / Kotlin 2.2.20 / Compose BOM 2025.10.01 / Gradle 8.13 / compileSdk 36 / minSdk 28 / targetSdk 36
 - Baseline result: **84 tests, 0 failures**, `assembleDebug` succeeds. Test scope is chapter 2 of [testing-and-verification.md](../../knowledge/docs/operations/testing-and-verification.md).
@@ -80,7 +80,7 @@ export GRADLE_USER_HOME="$HOME/.gradle"
 ## Known limitations and unconfirmed items
 
 - Physical-device verification of G2/R1 BLE, pairing, OTA/DFU, LC3 stream, DashboardExt upload, and GoMore responses has not been performed. G2 2.5.0.14 is `hardwareValidated:false`.
-- Firmware binaries are no longer bundled. `EvenOtaTest` reads the external cache, but the legacy `EvenBleController` latest-firmware runtime paths still open bundled Android assets until the final cutover.
+- Firmware binaries are no longer bundled. `EvenOtaTest` reads the external cache, and the legacy G2 controller expects a verified copy at `cacheDir/firmware/g2/2.5.1.12/bundle.bin` on the device. The legacy Kotlin R1 DFU button remains disabled pending validation of physical transfer and signer authenticity.
 - Real AI/ASR/translation/weather/calendar servers are replaced by local test doubles (no account or login). GoMore/health uses a local built-in engine and R1 RAW data, with no server or API.
 - R1 health v2 daily/sleep/point/allDay layouts are documented in `knowledge/docs/protocols/r1-health.md`. Some example parsers are best-effort and always preserve the raw frame (raw hex).
 - Some commandId values for Teleprompt/Transcribe/Conversate/Navigation/Onboarding/Logger/Tracepoint/DashboardExt are missing from the AOT and fall back to 0 by default, with field-based identification.

@@ -1,16 +1,17 @@
-import { NativeText as Text, NativeField as TextInput } from '../../../../screens/ui';
 import { useState } from 'react';
 
 import { EvenOta, R1DfuProto } from '@hyperlapse122/odd-realities-protocol';
 
-import { PanelCard } from '../../../../screens/ui';
+import { NativeText as Text, NativeField as TextInput, PanelCard } from '../../../../screens/ui';
 
+import { healthFirmwareStateOf } from '../../../health/state';
 import { G2_APPS_SECTIONS } from '../../types';
 import { ActionGroup, ExternalActionNotice, ExternalSectionAction, ExternalSectionActionVariant, InfoRow, type AppsSectionProps } from '../section-support';
 
 const SECTION = G2_APPS_SECTIONS[11];
 
 export function FirmwareSection({ presenter, snapshot }: AppsSectionProps) {
+  const ring = healthFirmwareStateOf(snapshot)?.health.ringFirmware;
   const ext = presenter.external;
   const extState = presenter.externalState;
   // Blank, because one prefilled lens address would send the other side's OTA to the wrong lens.
@@ -19,11 +20,16 @@ export function FirmwareSection({ presenter, snapshot }: AppsSectionProps) {
   const progress = Math.min(100, Math.max(0, extState?.otaProgress ?? 0));
   return (
     <PanelCard testID={`apps-section-${SECTION.id}`}>
-      <Text>Firmware update (latest official build)</Text>
+      <Text>Firmware packages</Text>
       <Text>On iOS, Bluetooth devices use identifiers rather than MAC addresses. Firmware updates depend on support from the active connection.</Text>
-      <InfoRow label="G2 latest" value={`${EvenOta.VERSION} · EVENOTA components · pinned`} />
+      <InfoRow label="Transport" value={snapshot.backend ?? 'Not selected'} />
+      <InfoRow label="G2 left" value={snapshot.g2.left.connected ? snapshot.g2.settings.firmwareLeft ?? 'Connected · version unknown' : 'Disconnected'} />
+      <InfoRow label="G2 right" value={snapshot.g2.right.connected ? snapshot.g2.settings.firmwareRight ?? 'Connected · version unknown' : 'Disconnected'} />
+      <InfoRow label="R1" value={!snapshot.r1.link.connected ? 'Disconnected'
+        : ring && ring.deviceId === snapshot.r1.link.device?.id && ring.generation === snapshot.r1.link.generation ? ring.version : 'Connected · version unknown'} />
+      <InfoRow label="G2 package" value={`${EvenOta.VERSION} · EVENOTA components · pinned`} />
       <InfoRow label="G2 SHA-256" value={`${EvenOta.BUNDLE_SHA256.slice(0, 24)}…`} />
-      <InfoRow label="R1 latest" value={`${R1DfuProto.VERSION} · Nordic Secure DFU`} />
+      <InfoRow label="R1 package" value={`${R1DfuProto.VERSION} · Nordic Secure DFU`} />
       <InfoRow label="R1 SHA-256" value={`${R1DfuProto.ARCHIVE_SHA256.slice(0, 24)}…`} />
       <InfoRow
         label="Target/version"
@@ -69,7 +75,7 @@ export function FirmwareSection({ presenter, snapshot }: AppsSectionProps) {
       <ActionGroup>
         <ExternalSectionAction
           actionId="action.glassapps.r1-firmware-update-latest"
-          handler={ext.r1FirmwareUpdateLatest === undefined
+          handler={snapshot.backend !== 'renode' || ext.r1FirmwareUpdateLatest === undefined
             ? undefined
             : () => ext.r1FirmwareUpdateLatest?.(r1Address)}
         />
@@ -77,10 +83,8 @@ export function FirmwareSection({ presenter, snapshot }: AppsSectionProps) {
       </ActionGroup>
       <ExternalActionNotice owner="health/firmware" injected={ext.g2FirmwareUpdateLatest !== undefined} />
       <Text testID="apps-firmware-constraints">
-        Firmware assets are not bundled in this app. G2 OTA (EVENOTA 2.5.0.14) and R1 DFU
-        ({R1DfuProto.VERSION}) are delegated to the health/firmware owner and are unverified on this host;
-        iOS exposes CoreBluetooth UUIDs rather than MAC addresses, so address entry / OS-bonded binding is
-        unavailable there.
+        R1 DFU is available only in Renode. The 2.5.1.0007 package has not been verified.
+        Firmware downloads are external. Physical updates have not been tested.
       </Text>
     </PanelCard>
   );

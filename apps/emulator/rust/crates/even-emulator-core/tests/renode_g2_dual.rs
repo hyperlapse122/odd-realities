@@ -19,7 +19,6 @@ fn first_request(mut wire: &[u8]) -> Option<[u8; 2]> {
 }
 
 #[test]
-#[cfg_attr(not(feature = "full-schema-tests"), ignore = "requires externally supplied full wire schema")]
 fn paired_firmware_exchanges_uart_and_delivers_left_mic_notifications() {
     let label = "G2 dual firmware";
     let Some(bundle) = common::g2_bundle_fixture(label) else {
@@ -270,16 +269,22 @@ fn dual_advance_trace() {
     let mut adapter =
         G2ExecutorAdapter::new(&config, &config.find_renode().unwrap(), &dir).unwrap();
     adapter.start().unwrap();
-    let mut previous = (0, 0);
+    let lengths = || (
+        dir.join("uart0.bin").metadata().unwrap().len(),
+        dir.join("left/uart0.bin").metadata().unwrap().len(),
+    );
+    let mut previous = lengths();
     for sample in 0..8 {
+        let auth = [8, 4, 16, 101 + sample, 26, 4, 8, 1, 16, 4];
+        let wire = frame::encode_single(&auth, 0x80, 0x20, 247, sample, 1, 2).unwrap();
+        adapter.write_wire("g2_r", &wire).unwrap();
         let before = adapter.runner.virtual_ms();
         let start = std::time::Instant::now();
         adapter.advance(1000).unwrap();
         let wall_us = start.elapsed().as_micros();
         let elapsed = adapter.runner.virtual_ms() - before;
         assert!((elapsed - 1000.0).abs() < 0.001);
-        let right = dir.join("uart0.bin").metadata().unwrap().len();
-        let left = dir.join("left/uart0.bin").metadata().unwrap().len();
+        let (right, left) = lengths();
         assert!(right > previous.0 && left > previous.1);
         previous = (right, left);
         println!(

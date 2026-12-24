@@ -283,8 +283,19 @@ describe('G2 Apps protocol packets', () => {
     const mult = HealthProto.parse(health.mult).mult;
     expect(mult?.dataSet).toHaveLength(3);
     const sleep = HealthProto.parse(health.sleep).sleep;
-    expect(sleep?.segments.length).toBeGreaterThan(0);
+    expect(sleep?.utcOffsetMinutes).toBe(540);
+    expect(sleep?.segments.reduce((sum, segment) => sum + segment.durationSec, 0)).toBe(28800);
     expect(sleep?.gradeText.length).toBeGreaterThan(0);
+  });
+
+  it('uses the offset at sleep onset across midnight and daylight-saving changes', () => {
+    const wake = Date.UTC(2026, 2, 8, 11);
+    const clock = createFixedClock(wake, -240);
+    const engine = new G2AppsLocalEngine({
+      clock: { ...clock, timeZone: { ...clock.timeZone, offsetMinutesAt: (at) => at < Date.UTC(2026, 2, 8, 7) ? -300 : -240 } },
+    });
+    const sleep = HealthProto.parse(buildHealthSnapshotPackets(engine, magicCounterFrom(0)).sleep).sleep;
+    expect(sleep?.utcOffsetMinutes).toBe(-300);
   });
 
   it('builds EvenHub create, fragment and rebuild packets aligned to tile payloads', () => {

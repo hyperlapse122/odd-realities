@@ -20,6 +20,7 @@ export {
 export {
   FIRMWARE_G2_SPEC,
   FIRMWARE_R1_SPEC,
+  FIRMWARE_R1_PREVIOUS_SPEC,
   FIRMWARE_SPECS,
   parseFirmwareSha256,
   parseFirmwareSpec,

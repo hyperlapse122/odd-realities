@@ -93,9 +93,10 @@ and leaves `binding.status = 'unavailable'`. On success the reversed 6-byte righ
   signed 32-bit numbers (`| 0`, `s16`/`s32`). Raw payload hex is preserved uppercase.
 - ACK frames are still stored as RAW frames but with `values = {}` and an `ACK ...` summary.
 - Truncated/inconsistent payloads add no invented structured values and never throw.
-- `GoMoreLocal.buildOfflineHealth` provides the built-in local health baseline (7 sleep nights,
-  2 sport sessions, deterministic series) immediately with no R1 link. Live RAW frames merge into
-  series and recompute health (including after clear).
+- `GoMoreLocal.buildObservedHealth` reports only received R1 frames. Unknown measurements remain null.
+  `buildOfflineHealth` is a separate synthetic demonstration with explicitly labeled output.
+  Hardware, Renode and unknown-backend frames use separate files. Legacy unscoped frames stay on
+  disk and are not imported because their origin cannot be determined.
 - Presenters use `doubleToInt`/`formatFixedDecimal` semantics (truncating Kotlin-style integers,
   fixed decimal formatting) for vitals, sleep/sport lines, and series text.
 
@@ -120,7 +121,7 @@ interface TextFileStorage {
 - `MemoryTextFileStorage` — tests.
 - The app passes `createDocumentStorage(...).health` from `src/storage/document-storage.ts`, which
   keeps each file in the app Document directory and replaces it atomically.
-- Files: `go_more_raw.tsv`, `go_more_raw_export.tsv`, `health_ready.json`, `gomore_pkey.txt`.
+- Files: `go_more_raw.hardware.tsv`, `go_more_raw.renode.tsv`, `go_more_raw.unknown.tsv`, transport-scoped `go_more_raw_export.<backend>.tsv`, `health_ready.json`, `gomore_pkey.txt`.
 - `exportReadyJson()` writes the local health snapshot (no key material) and sets
   `readyJsonReady`.
 
@@ -128,16 +129,18 @@ interface TextFileStorage {
 
 `DEFAULT_FIRMWARE_PINS` pins official artifacts from protocol constants:
 
-- G2 EVENOTA `EvenOta.VERSION` (`2.5.0.14`), whole-bundle SHA-256, 6 components, and Apollo main
+- G2 EVENOTA `EvenOta.VERSION` (`2.5.1.12`), whole-bundle SHA-256, 6 components, and Apollo main
   component SHA-256/size.
-- R1 `R1DfuProto.VERSION` (`2.5.0.0005`), `application.dat` hash/size and `application.bin`
+- R1 `R1DfuProto.VERSION` (`2.5.1.0007`), `application.dat` hash/size and `application.bin`
   hash/size, signed init packet, application version 3, hardware version 52.
 
 `PinnedFirmwareVerifier` parses/validates the EVENOTA bundle, parses the signed Nordic init packet
 (`parseR1InitPacket` / `validateR1InitPacket`), verifies `application.dat` / `application.bin`
-sizes and hashes, and checks firmware size, versions, hash type 3, and 64-byte signature. Any
+sizes and hashes, and checks firmware size, versions, hash type 3, and 64-byte signature presence. It does not authenticate the signer. Any
 mismatch surfaces `FirmwareVerifyError` codes (`invalid_g2_bundle`, `g2_pin_mismatch`,
 `r1_pin_mismatch`, malformed init packet) before BLE connect.
+
+For archived R1 2.5.0.0005, select `R1DfuProto.PREVIOUS`, `FIRMWARE_R1_PREVIOUS_SPEC` and `PREVIOUS_R1_FIRMWARE_PINS` explicitly. The Example keeps hardware R1 DFU unavailable until the signer and transfer behavior can be verified.
 
 ### `FirmwareCachePort` wiring contract
 

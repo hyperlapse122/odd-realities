@@ -3,6 +3,7 @@ export * from './binding.js';
 export * from './clock.js';
 export * from './companion-session.js';
 export * from './device-clock.js';
+export * from './diagnostics.js';
 export * from './feature-registration.js';
 export * from './g2-link.js';
 export * from './operation-queue.js';

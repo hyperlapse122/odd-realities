@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 2,
+  "device": "Even Realities R1",
+  "version": "2.5.1.0007",
+  "channel": "official",
+  "trust": "official-pinned",
+  "format": "nordic-secure-dfu",
+  "sourceUrl": "https://cdn.evenreal.co/firmware/2101b3849ddc3569e1bc5e23b0d18b77.zip",
+  "sourceFile": "2101b3849ddc3569e1bc5e23b0d18b77.zip",
+  "sourceMd5": "2101b3849ddc3569e1bc5e23b0d18b77",
+  "sourceSha256": "488a941ab47afc04d63863e26285fc62a02e1f566a9c62b4b42c2cc2fe0435a6",
+  "sourceSize": 625483,
+  "sourceLastModified": "2026-12-19T09:24:37Z",
+  "sourceLastModifiedBasis": "CDN HTTP Last-Modified header; not confirmed release date",
+  "application": {
+    "binFile": "application.bin",
+    "binSize": 624852,
+    "binSha256": "d3363ee5573ccd69204643229b06c0b6ecf7a0fd55f5dc8f4b2b5e0fc029d43c",
+    "datFile": "application.dat",
+    "datSize": 141,
+    "datSha256": "9dc8c79fdfb6ecd3d1dbad937b72a35f9b13cf60ae527440efe269a264e7eeae"
+  },
+  "initPacket": {
+    "applicationVersion": 3,
+    "hardwareVersion": 52,
+    "softDeviceFirmwareIds": [256],
+    "firmwareSize": 624852,
+    "hashType": 3,
+    "signed": true,
+    "signatureType": 0,
+    "signatureVerified": false,
+    "bootValidationTypes": [1]
+  },
+  "manifest": {
+    "components": ["application"],
+    "sha256": "7ec2ef42bdcfa31f4fb5d25638847944704ed1bab55f4b294decd44220412a83"
+  },
+  "deviceIdentityVerified": false,
+  "evidence": "Official CDN response equals the locally supplied archive. Embedded application version string identifies 2.5.1.0007; signed init firmware digest matches the application. Firmware signature and device identity have not been independently verified."
+}

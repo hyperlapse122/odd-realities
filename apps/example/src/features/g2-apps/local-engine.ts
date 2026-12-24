@@ -396,8 +396,8 @@ export class G2AppsLocalEngine {
     return now;
   }
 
-  offsetMinutes(): number {
-    const offset = this.clock.timeZone.offsetMinutesAt(this.nowMs());
+  offsetMinutes(atMs = this.nowMs()): number {
+    const offset = this.clock.timeZone.offsetMinutesAt(atMs);
     if (!Number.isFinite(offset)) throw new RangeError('Session clock returned an invalid timezone offset');
     return offset;
   }
@@ -726,7 +726,7 @@ export class G2AppsLocalEngine {
       endAt: nowSec,
       segments: [
         { state: 1, durationSec: 900 },
-        { state: 2, durationSec: 27000 },
+        { state: 2, durationSec: 27900 },
       ],
     };
   }

@@ -18,26 +18,42 @@ fn init_cfg() -> dfu::InitPacketConfig {
 
 #[test]
 fn build_and_parse_signed() {
-    let raw = dfu::build_init_packet(&init_cfg());
+    use sha2::{Digest, Sha256};
+    let mut firmware = vec![0u8; 619252];
+    let hash: Vec<_> = Sha256::digest(&firmware).iter().rev().copied().collect();
+    let raw = dfu::build_init_packet(&dfu::InitPacketConfig {
+        fw_hash: Some(hash.clone()),
+        ..init_cfg()
+    });
     let parsed = dfu::parse_init_packet(&raw).unwrap();
     assert_eq!(parsed.application_version, 3);
     assert_eq!(parsed.hardware_version, 52);
     assert_eq!(parsed.softdevice_firmware_ids, vec![256]);
     assert_eq!(parsed.firmware_size, 619252);
-    assert_eq!(parsed.fw_hash, vec![0xaa; 32]);
+    assert_eq!(parsed.fw_hash, hash);
     assert_eq!(parsed.signature, vec![0xbb; 64]);
     assert!(parsed.signed);
     assert_eq!(parsed.packet_type, Some(1));
-    assert_eq!(parsed.signature_type, Some(1));
-    let firmware = vec![0u8; 619252];
+    assert_eq!(parsed.signature_type, Some(0));
     assert_eq!(
         dfu::validate_init_packet(&parsed, Some(&firmware), true, Some(3), Some(52)),
         Vec::<String>::new()
     );
+    firmware[0] ^= 1;
+    assert!(!dfu::is_valid_init_packet(
+        &parsed,
+        Some(&firmware),
+        true,
+        None,
+        None
+    ));
     assert!(dfu::is_valid_init_packet(&parsed, None, false, None, None));
     let dict = parsed.to_dict();
     assert_eq!(dict["signed"].as_bool(), Some(true));
-    assert_eq!(dict["fw_hash"].as_str().unwrap(), "aa".repeat(32));
+    assert_eq!(
+        dict["fw_hash"].as_str().unwrap(),
+        even_emulator_core::util::bytes_to_hex(&hash)
+    );
     assert_eq!(dict["softdevice_firmware_ids"], serde_json::json!([256]));
     assert_eq!(dfu::inspect_init_packet(&raw).unwrap(), dict);
 }
@@ -362,7 +378,8 @@ fn shipped_asset_init_packet_parse_and_validate() {
     assert_eq!(pkt.signed, true);
     assert_eq!(pkt.signature.len(), 64);
     assert_eq!(pkt.packet_type, Some(1));
-    assert_eq!(pkt.signature_type, Some(1));
+    assert_eq!(pkt.signature_type, Some(0));
+    assert_eq!(pkt.boot_validation_types, vec![1]);
     assert_eq!(pkt.raw_size, 141);
     assert_eq!(
         dfu::validate_init_packet(&pkt, Some(&bin), false, Some(3), Some(52)),
@@ -412,4 +429,58 @@ fn malformed_varint_and_length_do_not_panic() {
     assert!(even_emulator_core::r1::dfu::inspect_init_packet(&length_overflow).is_err());
     let packed_overflow = [0x22u8, 0x02, 0x80, 0x80];
     let _ = even_emulator_core::r1::dfu::inspect_init_packet(&packed_overflow);
+}
+
+#[test]
+fn replacing_expected_firmware_clears_a_previous_simulated_version_label() {
+    let (firmware, _, mut target) = setup_target(300);
+    assert_eq!(target.version.as_deref(), Some("2.5.0.0005"));
+    target.set_expected_firmware(Some(firmware), None);
+    assert_eq!(target.version, None);
+    target.set_expected_firmware(Some(vec![0; 300]), Some("simulated-build"));
+    assert_eq!(target.version.as_deref(), Some("simulated-build"));
+}
+
+#[test]
+fn known_firmware_identity_takes_priority_over_a_simulated_label() {
+    let root = common::cache_root().join("r1/2.5.1.0007");
+    let (app, init) = match (
+        std::fs::read(root.join("application.bin")),
+        std::fs::read(root.join("application.dat")),
+    ) {
+        (Ok(app), Ok(init)) => (app, init),
+        _ => {
+            common::skip_or_fail("R1 2.5.1.0007 fixtures unavailable");
+            return;
+        }
+    };
+    let mut target = dfu::DfuTarget::new_with(
+        Some(app.clone()),
+        Some(init.clone()),
+        4096,
+        false,
+        Some("simulated-label".into()),
+        0,
+    );
+    for (object_type, data) in [(1, init.as_slice()), (2, app.as_slice())] {
+        for object in data.chunks(4096) {
+            assert!(
+                dfu::parse_response(
+                    &target.handle_control(&dfu::encode_create(object_type, object.len() as u32))
+                        [0]
+                )
+                .unwrap()
+                .ok()
+            );
+            for packet in dfu::packets(object, 0, None, 244) {
+                target.handle_packet(&packet);
+            }
+            assert!(
+                dfu::parse_response(&target.handle_control(&dfu::encode_execute())[0])
+                    .unwrap()
+                    .ok()
+            );
+        }
+    }
+    assert_eq!(target.version.as_deref(), Some("2.5.1.0007"));
 }

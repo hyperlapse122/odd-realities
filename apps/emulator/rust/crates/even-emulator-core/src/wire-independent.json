@@ -1,6 +1,17 @@
 {
   "messages": {
-    "DevCfgDataPackage": [[1, "commandId", "Command", false], [2, "magicRandom", "int", false], [3, "authMgr", "AuthMgr", false]],
+    "DevCfgDataPackage": [[1, "commandId", "Command", false], [2, "magicRandom", "int", false], [3, "authMgr", "AuthMgr", false], [4, "roleChange", "PipeRoleChange", false], [5, "ringInfo", "RingInfo", false], [128, "timeSync", "TimeSync", false]],
+    "PipeRoleChange": [[1, "asCmdRole", "int", false], [2, "result", "Result", false]],
+    "RingInfo": [[1, "connectRing", "bool", false], [2, "ringMac", "bytes", false], [3, "ringName", "bytes", false], [4, "connRet", "int", false], [5, "result", "int", false]],
+    "TimeSync": [[1, "timestamp", "int", false], [2, "timezone", "int", false], [3, "result", "Result", false]],
+    "evenhub_main_msg_ctx": [[1, "Cmd", "int", false], [2, "MagicRandom", "int", false], [3, "CreateMessage", "CreateStartUpPageContainer", false], [4, "StartupResCmd", "ResponseCreateStartupCmd", false]],
+    "ResponseCreateStartupCmd": [[1, "ResCmdMsg", "int", false]],
+    "CreateStartUpPageContainer": [[1, "ContainerTotalNum", "int", false], [3, "TextObject", "TextContainerProperty", true], [5, "widgetId", "int", false]],
+    "TextContainerProperty": [[1, "XPosition", "int", false], [2, "YPosition", "int", false], [3, "Width", "int", false], [4, "Height", "int", false], [9, "ContainerID", "int", false], [10, "ContainerName", "string", false], [11, "IsEventCapture", "int", false], [12, "Content", "string", false]],
+    "EvenAIDataPackage": [[1, "commandId", "int", false], [2, "magicRandom", "int", false], [3, "ctrl", "EvenAIControl", false], [13, "config", "EvenAIConfig", false], [14, "sessionId", "int", false]],
+    "EvenAIConfig": [[1, "voiceSwitch", "int", false], [2, "streamSpeed", "int", false], [4, "duplexMode", "int", false], [5, "streamEnable", "int", false], [6, "autoExitTimeoutS", "int", false], [7, "disableVoiceWakeupDuringFeatures", "int", false]],
+    "EvenAIControl": [[1, "status", "int", false], [2, "errorCode", "int", false], [3, "triggerInfo", "EvenAITriggerInfo", false]],
+    "EvenAITriggerInfo": [[1, "source", "int", false], [2, "displayLayer", "int", false]],
     "AuthMgr": [[1, "secAuth", "bool", false], [2, "phoneType", "PhoneType", false], [3, "result", "Result", false]],
     "List_ItemContainerProperty": [[1, "ItemCount", "int", false], [2, "ItemWidth", "int", false], [3, "selectBorder", "int", false], [4, "ItemName", "string", true]],
     "rWeatherStatus": [[1, "temperature", "float", false]],

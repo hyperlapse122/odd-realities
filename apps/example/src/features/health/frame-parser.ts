@@ -24,13 +24,13 @@ function u32(data: Uint8Array, offset: number): number {
     (data[offset]! |
       (data[offset + 1]! << 8) |
       (data[offset + 2]! << 16) |
-      (data[offset + 3]! << 24)) |
+      (data[offset + 3]! << 24)) >>>
     0
   );
 }
 
 function s32(data: Uint8Array, offset: number): number {
-  return u32(data, offset);
+  return u32(data, offset) | 0;
 }
 
 export function formatFrameTime(epochMs: number, offsetMinutes: number): string {
@@ -284,7 +284,7 @@ export function buildHealthFrame(packet: RingPacket, options: ParseFrameOptions)
   readonly values: Record<string, number>;
   readonly isAck: boolean;
 } {
-  const base = R1HealthProtocol.parse(packet);
+  const base = R1HealthProtocol.parse(packet, { allowHeuristics: false });
   const values: Record<string, number> = { ...base.values };
   const isAck = packet.v2 && (packet.status & 0x01) !== 0;
   let suffix = '';

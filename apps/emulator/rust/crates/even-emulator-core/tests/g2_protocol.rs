@@ -560,7 +560,7 @@ fn ota_shipped_bundle_inspect_and_extract_main() {
     assert_eq!(bundle["image_name"], "s200_v2.5.0.14");
     assert_eq!(bundle["build_date"], "2026-12-01");
     assert_eq!(bundle["build_time"], "16:27:49");
-    assert_eq!(bundle["sha256"], ota::BUNDLE_SHA256);
+    assert_eq!(bundle["sha256"], ota::PREVIOUS_BUNDLE_SHA256);
     let comps = bundle["components"].as_array().unwrap();
     assert_eq!(comps.len(), 6);
     for (i, comp) in comps.iter().enumerate() {
@@ -579,7 +579,7 @@ fn ota_shipped_bundle_inspect_and_extract_main() {
 
     let typed = ota::parse_bundle_typed(&data).unwrap();
     assert_eq!(typed.version, "2.5.0.14");
-    assert!(ota::assert_pinned_latest(&typed).is_ok());
+    assert!(ota::assert_pinned(&typed, ota::PREVIOUS_VERSION).is_ok());
     let main = ota::extract_main_from_bundle(&data).unwrap();
     assert_eq!(main.len(), 3_808_084);
     assert_eq!(
@@ -587,14 +587,40 @@ fn ota_shipped_bundle_inspect_and_extract_main() {
         "5cb266685333d6dd69f0ca7c5c60b1a8592fe346a3ee8918e1335b8006e79904"
     );
     let main_component = ota::extract_component(&data, "main", None).unwrap();
-    assert_eq!(main_component.len(), ota::MAIN_SIZE);
-    assert_eq!(ota::sha256_hex(&main_component), ota::MAIN_SHA256);
+    assert_eq!(main_component.len(), ota::PREVIOUS_MAIN_SIZE);
+    assert_eq!(ota::sha256_hex(&main_component), ota::PREVIOUS_MAIN_SHA256);
 
     // 1-bit flip in the first component payload at 0x140 must fail verification.
     let mut tampered = data.clone();
     tampered[0x140] ^= 0x01;
     let err = ota::parse_bundle(&tampered).unwrap_err();
     assert!(err.to_string().contains("CRC-32C"), "{err}");
+}
+
+#[test]
+fn ota_latest_and_previous_bundle_pins_are_version_specific() {
+    let cache = common::cache_root();
+    for version in [ota::PREVIOUS_VERSION, ota::VERSION] {
+        let path = cache.join("g2").join(version).join("bundle.bin");
+        if !path.is_file() {
+            eprintln!("Skipping missing firmware fixture {}", path.display());
+            continue;
+        }
+        let bundle = ota::parse_bundle_typed(&std::fs::read(path).unwrap()).unwrap();
+        ota::assert_pinned(&bundle, version).unwrap();
+        let other = if version == ota::VERSION {
+            ota::PREVIOUS_VERSION
+        } else {
+            ota::VERSION
+        };
+        assert!(ota::assert_pinned(&bundle, other).is_err());
+        let mut modified = bundle.clone();
+        modified.components[0].payload[0] ^= 1;
+        assert!(ota::assert_pinned(&modified, version).is_err());
+        let mut modified = bundle.clone();
+        modified.bytes[0] ^= 1;
+        assert!(ota::assert_pinned(&modified, version).is_err());
+    }
 }
 
 // ---- Services: catalog / DevCfg / G2Setting / EvenHub / EvenAI / Notification
@@ -1291,10 +1317,7 @@ fn services_quicklist_health_note_dashboard_menu_dashboard_ext() {
     assert_eq!(q["foreground_result"]["createdCount"], 2);
 
     let h_raw = svc::health_single(1, &json!({"data_type": 2, "value": 4321.5, "goal": 8000}));
-    assert_eq!(
-        bytes_to_hex(&h_raw),
-        "080110011a0a080210c03e1d000c8745"
-    );
+    assert_eq!(bytes_to_hex(&h_raw), "080110011a0a080210c03e1d000c8745");
     let h = svc::parse_health(&h_raw);
     assert_eq!(h["single"]["dataType"], 2);
     assert_eq!(h["single"]["value"], 4321.5);
@@ -1890,7 +1913,11 @@ fn services_extra_golden_wire_vectors() {
 #[test]
 fn floating_fields_use_the_width_the_firmware_decodes() {
     use even_emulator_core::proto::{encode_message, schema};
-    let weather = encode_message(&json!({"temperature": 21.5}), Some("rWeatherStatus"), schema());
+    let weather = encode_message(
+        &json!({"temperature": 21.5}),
+        Some("rWeatherStatus"),
+        schema(),
+    );
     assert_eq!(bytes_to_hex(&weather.unwrap()), "0d0000ac41");
     let stock = encode_message(&json!({"marketCap": 1.0}), Some("Stock"), schema());
     assert_eq!(bytes_to_hex(&stock.unwrap()), "19000000000000f03f");

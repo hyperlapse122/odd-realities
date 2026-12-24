@@ -133,11 +133,11 @@ function sentAlgoKey(connection: R1TestConnection): string | undefined {
 }
 
 describe('R1HealthOwner local GoMore and offline data', () => {
-  it('provides deterministic local health immediately and exports readyJson without R1', async () => {
+  it('exports unknown values without inventing health data before R1 reports', async () => {
     const { host, owner, storage } = await setup({ attach: false });
     let health = currentHealth(host);
-    expect(health.localHealth?.sleepNights).toHaveLength(7);
-    expect(health.localHealth?.summary).toContain('Built-in local data');
+    expect(health.localHealth?.sleepNights).toHaveLength(0);
+    expect(health.localHealth?.summary).toContain('R1 frames from Renode emulator');
     expect(health.rawCount).toBe(0);
 
     await owner.exportReadyJson();
@@ -150,11 +150,13 @@ describe('R1HealthOwner local GoMore and offline data', () => {
       sleepNights: unknown[];
       sportSessions: unknown[];
     };
-    expect(parsed.source).toContain('Built-in local data');
+    expect(parsed.source).toBe('R1 frames from Renode emulator');
     expect(parsed.generatedAtMs).toBe(Date.UTC(2026, 11, 18, 3, 4, 5));
-    expect(parsed.latest.skinTempC).toBeGreaterThan(30);
-    expect(parsed.sleepNights).toHaveLength(7);
-    expect(parsed.sportSessions).toHaveLength(2);
+    expect(parsed.latest.skinTempC).toBeNull();
+    expect(parsed.latest.heartRateBpm).toBeNull();
+    expect(parsed.latest.steps).toBeNull();
+    expect(parsed.sleepNights).toHaveLength(0);
+    expect(parsed.sportSessions).toHaveLength(0);
     expect(text).not.toContain('hex');
 
     await owner.activateLocalGoMore();
@@ -221,7 +223,7 @@ describe('R1HealthOwner notification parsing and RAW persistence', () => {
     expect(health.healthFrames[0]?.values['bpm']).toBe(72);
     expect(health.healthFrames[0]?.hex.toUpperCase()).toContain('1C02');
     expect(health.localHealth?.latestHr).toBe(72);
-    expect(await storage.read('go_more_raw.tsv')).toContain('bpm=72');
+    expect(await storage.read('go_more_raw.renode.tsv')).toContain('bpm=72');
 
     // Activity daily: 1 item, slot 3, steps 123, active 45, total 80 kcal.
     const activity = new Uint8Array(7 + 7);
@@ -302,7 +304,7 @@ describe('R1HealthOwner notification parsing and RAW persistence', () => {
     await owner.exportRawTsv();
     health = currentHealth(host);
     expect(health.rawExportReady).toBe(true);
-    expect(await storage.read('go_more_raw_export.tsv')).toContain('steps=123');
+    expect(await storage.read('go_more_raw_export.renode.tsv')).toContain('steps=123');
 
     await owner.clearRawTsv();
     health = currentHealth(host);
@@ -310,8 +312,8 @@ describe('R1HealthOwner notification parsing and RAW persistence', () => {
     expect(health.healthFrames).toEqual([]);
     expect(health.rawExportReady).toBe(false);
     expect(health.healthSyncText).toContain('RAW cleared');
-    expect(await storage.read('go_more_raw.tsv')).toBeNull();
-    expect(await storage.read('go_more_raw_export.tsv')).toBeNull();
+    expect(await storage.read('go_more_raw.renode.tsv')).toBeNull();
+    expect(await storage.read('go_more_raw_export.renode.tsv')).toBeNull();
   });
 });
 
@@ -741,22 +743,30 @@ describe('R1HealthOwner GoMore key lifecycle', () => {
   });
 });
 
-it('uses the stock R1 method bits and handles commands without firmware ACKs', async () => {
+it.each(['2.5.0.0005', '2.5.1.0007'])('handles confirmed R1 %s method bits and missing ACKs', async (version) => {
   const { host, owner, connection } = await setup({
     capabilities: TEST_CAPABILITIES,
     responder: {
       responsePayload: (packet) => packet.module === 1 && packet.sub === 2
-        ? encodeUtf8('2.5.0.0005')
+        ? encodeUtf8(version)
         : undefined,
       drop: (packet) => packet.module === 2 && packet.cmd === 6 && packet.sub === 2,
     },
   });
   await owner.startHeartRateTest();
+  await owner.stopHeartRateTest();
+  await owner.startSpo2Test();
+  await owner.startHrvTest();
+  await owner.startVivoTest();
   await owner.forceAwakeSleep();
   await owner.startSport();
   expect(sentPackets(connection).map(({ module, cmd, sub, status }) => [module, cmd, sub, status])).toEqual([
     [1, 0, 2, 0],
     [2, 1, 4, 2],
+    [2, 1, 5, 2],
+    [2, 2, 4, 2],
+    [2, 4, 4, 2],
+    [2, 8, 2, 2],
     [2, 6, 2, 2],
   ]);
   expect(currentHealth(host).operations['startHeartRateTest']?.status).toBe('ok');
@@ -765,10 +775,10 @@ it('uses the stock R1 method bits and handles commands without firmware ACKs', a
 });
 
 
-it('skips unsupported stock daily temperature in history', async () => {
+it.each(['2.5.0.0005', '2.5.1.0007'])('skips unacknowledged R1 %s daily temperature in history', async (version) => {
   const { host, owner, connection } = await setup({
     responder: { responsePayload: (packet) => packet.module === 1 && packet.sub === 2
-      ? encodeUtf8('2.5.0.0005') : undefined },
+      ? encodeUtf8(version) : undefined },
   });
   await owner.requestModuleHistory();
   expect(currentHealth(host).operations['requestModuleHistory']?.status).toBe('ok');

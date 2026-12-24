@@ -20,6 +20,25 @@ describe('Crc16Test', () => {
 });
 
 describe('Crc16PortableExtensions', () => {
+  it('matches the bitwise reference over all byte values and multipart inputs', () => {
+    const reference = (bytes: Uint8Array): number => {
+      let crc = 0xffff;
+      for (const byte of bytes) {
+        crc ^= byte << 8;
+        for (let bit = 0; bit < 8; bit++) {
+          crc = ((crc & 0x8000) !== 0 ? (crc << 1) ^ 0x1021 : crc << 1) & 0xffff;
+        }
+      }
+      return crc;
+    };
+    const bytes = Uint8Array.from({ length: 1024 }, (_, index) => (index * 197 + (index >>> 2)) & 0xff);
+    for (let length = 0; length <= bytes.length; length++) {
+      const payload = bytes.subarray(0, length);
+      const midpoint = Math.floor(length / 2);
+      expect(Crc16.compute(payload)).toBe(reference(payload));
+      expect(Crc16.compute(payload.subarray(0, midpoint), payload.subarray(midpoint))).toBe(reference(payload));
+    }
+  });
   it('computes a slice with offset and length', () => {
     const data = Uint8Array.from([0xff, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0xee]);
     expect(compute(data, 1, 9)).toBe(0x29b1);

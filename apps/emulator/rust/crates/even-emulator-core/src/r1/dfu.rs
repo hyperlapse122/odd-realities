@@ -393,6 +393,7 @@ pub struct InitPacket {
     pub signed: bool,
     pub packet_type: Option<i64>,
     pub signature_type: Option<i64>,
+    pub boot_validation_types: Vec<i64>,
     pub raw_size: usize,
 }
 
@@ -409,6 +410,7 @@ impl InitPacket {
             "signed": self.signed,
             "packet_type": self.packet_type,
             "signature_type": self.signature_type,
+            "boot_validation_types": self.boot_validation_types,
             "raw_size": self.raw_size,
         })
     }
@@ -485,12 +487,17 @@ pub fn parse_init_packet(data: &[u8]) -> Result<InitPacket> {
         hash_type = field_varint(&hash_fields, 1, None);
         fw_hash = field_bytes(&hash_fields, 2).unwrap_or_default();
     }
-    let mut signature_type = None;
-    if let Some(sig_cfg_msg) = field_bytes(&init_fields, 10) {
-        let sig_cfg_fields = parse_fields(&sig_cfg_msg)?;
-        signature_type = field_varint(&sig_cfg_fields, 1, None);
+    let mut boot_validation_types = Vec::new();
+    for field in &init_fields {
+        if field.field_no == 10
+            && field.wire_type == 2
+            && let FieldValue::Bytes(data) = &field.value
+            && let Some(kind) = field_varint(&parse_fields(data)?, 1, None)
+        {
+            boot_validation_types.push(kind);
+        }
     }
-
+    let signature_type = field_varint(&wrapper_fields, 2, None);
     let signature = field_bytes(&wrapper_fields, 3)
         .or_else(|| field_bytes(&outer, 3))
         .unwrap_or_default();
@@ -506,6 +513,7 @@ pub fn parse_init_packet(data: &[u8]) -> Result<InitPacket> {
         signed,
         packet_type,
         signature_type,
+        boot_validation_types,
         raw_size: buf.len(),
     })
 }
@@ -537,7 +545,7 @@ impl Default for InitPacketConfig {
             signature: Some(vec![0; 64]),
             signed: None,
             packet_type: 1,
-            signature_type: 1,
+            signature_type: 0,
             include_layout_defaults: true,
         }
     }
@@ -572,14 +580,14 @@ pub fn build_init_packet(cfg: &InitPacketConfig) -> Vec<u8> {
     }
     if cfg.include_layout_defaults {
         init.extend_from_slice(&write_uint_field(9, 0));
-        let mut sig_cfg = write_uint_field(1, cfg.signature_type);
+        let mut sig_cfg = write_uint_field(1, 1);
         sig_cfg.extend_from_slice(&write_bytes_field(2, &[]));
         init.extend_from_slice(&write_bytes_field(10, &sig_cfg));
     }
     let mut command = write_uint_field(1, cfg.packet_type);
     command.extend_from_slice(&write_bytes_field(2, &init));
     let mut wrapper = write_bytes_field(1, &command);
-    wrapper.extend_from_slice(&write_uint_field(2, 0));
+    wrapper.extend_from_slice(&write_uint_field(2, cfg.signature_type));
     let signed = cfg.signed.unwrap_or_else(|| cfg.signature.is_some());
     if signed {
         if let Some(signature) = &cfg.signature {
@@ -633,6 +641,12 @@ pub fn validate_init_packet(
         errors.push(format!("signature length {} != 64", packet.signature.len()));
     }
     if let Some(fw) = firmware {
+        use sha2::{Digest, Sha256};
+        if packet.hash_type != Some(3) || packet.fw_hash.len() != 32 {
+            errors.push("expected Nordic SHA-256 firmware hash".to_string());
+        } else if !packet.fw_hash.iter().eq(Sha256::digest(fw).iter().rev()) {
+            errors.push("init packet firmware hash mismatch".to_string());
+        }
         if packet.firmware_size > 0 && fw.len() as i64 != packet.firmware_size {
             errors.push(format!(
                 "firmware size mismatch: actual {} != init packet {}",
@@ -834,9 +848,7 @@ impl DfuTarget {
 
     pub fn set_expected_firmware(&mut self, firmware: Option<Vec<u8>>, version: Option<&str>) {
         self.firmware_expected = firmware;
-        if let Some(v) = version {
-            self.version = Some(v.to_string());
-        }
+        self.version = version.map(str::to_owned);
     }
 
     pub fn set_expected_init(&mut self, init_packet: Option<Vec<u8>>) {
@@ -1095,16 +1107,10 @@ impl DfuTarget {
         if complete && !self.completed {
             self.completed = true;
             self.reboot_pending = true;
-            let mut version = self.version.clone();
-            if version.is_none() {
-                if let Some(pkt) = &self.init_packet {
-                    version = if pkt.application_version == 3 {
-                        Some("2.5.0.0005".to_string())
-                    } else {
-                        Some(format!("2.5.0.{:04}", pkt.application_version))
-                    };
-                }
-            }
+            // Both official init packets use application_version 3.
+            let version = application_version(&self.committed_firmware)
+                .map(str::to_owned)
+                .or_else(|| self.version.clone());
             self.version = version.clone();
             let mut info = Map::new();
             info.insert(
@@ -1198,4 +1204,12 @@ impl DfuTarget {
 fn round_digits(value: f64, digits: i32) -> f64 {
     let factor = 10f64.powi(digits);
     (value * factor).round_ties_even() / factor
+}
+
+pub fn application_version(image: &[u8]) -> Option<&'static str> {
+    match crate::g2::ota::sha256_hex(image).as_str() {
+        "2cb544e05413dec300f1b6e490af722c7e68c9b308ba085dc6353b1344a7bc1c" => Some("2.5.0.0005"),
+        "d3363ee5573ccd69204643229b06c0b6ecf7a0fd55f5dc8f4b2b5e0fc029d43c" => Some("2.5.1.0007"),
+        _ => None,
+    }
 }

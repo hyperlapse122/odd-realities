@@ -11,6 +11,7 @@ import {
 import {
   FIRMWARE_G2_SPEC,
   FIRMWARE_R1_SPEC,
+  FIRMWARE_R1_PREVIOUS_SPEC,
   FIRMWARE_SPECS,
   parseFirmwareSpec,
 } from '../../src/firmware/specs';
@@ -29,7 +30,7 @@ function expectFirmwareError(run: () => unknown): FirmwareError {
 
 describe('official firmware metadata', () => {
   it('matches the pinned knowledge metadata for G2 and R1', () => {
-    const g2 = JSON.parse(readFileSync(resolve(firmwareSpecRoot, 'g2-2.5.0.14.metadata.json'), 'utf8'));
+    const g2 = JSON.parse(readFileSync(resolve(firmwareSpecRoot, 'versions/g2-2.5.1.12.metadata.json'), 'utf8'));
     expect(FIRMWARE_G2_SPEC.version).toBe(g2.version);
     expect(FIRMWARE_G2_SPEC.sourceUrl).toBe(g2.sourceUrl);
     expect(FIRMWARE_G2_SPEC.sourceSize).toBe(g2.sourceSize);
@@ -38,7 +39,7 @@ describe('official firmware metadata', () => {
       { name: 'bundle.bin', size: g2.sourceSize, sha256: g2.sourceSha256 },
     ]);
 
-    const r1 = JSON.parse(readFileSync(resolve(firmwareSpecRoot, 'r1-2.5.0.0005.metadata.json'), 'utf8'));
+    const r1 = JSON.parse(readFileSync(resolve(firmwareSpecRoot, 'versions/r1-2.5.1.0007.metadata.json'), 'utf8'));
     expect(FIRMWARE_R1_SPEC.version).toBe(r1.version);
     expect(FIRMWARE_R1_SPEC.sourceUrl).toBe(r1.sourceUrl);
     expect(FIRMWARE_R1_SPEC.sourceSize).toBe(r1.sourceSize);
@@ -57,6 +58,9 @@ describe('official firmware metadata', () => {
         sha256: r1.application.datSha256,
       },
     ]);
+    const prior = JSON.parse(readFileSync(resolve(firmwareSpecRoot, 'r1-2.5.0.0005.metadata.json'), 'utf8'));
+    expect(FIRMWARE_R1_PREVIOUS_SPEC.version).toBe(prior.version);
+    expect(FIRMWARE_R1_PREVIOUS_SPEC.sourceSha256).toBe(prior.sourceSha256);
     expect(FIRMWARE_SPECS.g2).toBe(FIRMWARE_G2_SPEC);
     expect(FIRMWARE_SPECS.r1).toBe(FIRMWARE_R1_SPEC);
   });

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { R1DfuProto } from '@hyperlapse122/odd-realities-protocol';
+import { CompanionSession, sessionDiagnostics } from '@hyperlapse122/odd-realities-react-native/session';
 
 import {
   BlePlxTransport,
@@ -316,6 +317,23 @@ describe('BlePlxTransport scan classification', () => {
 });
 
 describe('BlePlxTransport connect, services, and notifications', () => {
+  it('exposes the discovered GATT inventory in session diagnostics and clears it on disconnect', async () => {
+    const { manager, transport } = setup();
+    const device = g2LeftDevice();
+    manager.setDevice(device.id, g2Services());
+    const session = new CompanionSession({ transport });
+    cleanups.push(() => session.dispose());
+    await session.connectToDevice('g2_l', device);
+    const link = sessionDiagnostics(session.getSnapshot()).links.find((entry) => entry.role === 'g2_l');
+    expect(link?.ready).toBe(true);
+    expect(link?.discoveredGatt).toContainEqual({
+      uuid: BLE_PLX_UUIDS.g2Service,
+      characteristics: expect.arrayContaining([BLE_PLX_UUIDS.g2Notify, BLE_PLX_UUIDS.g2Write]),
+    });
+    await session.disconnect('g2_l');
+    expect(sessionDiagnostics(session.getSnapshot()).links.find((entry) => entry.role === 'g2_l')?.discoveredGatt).toBeNull();
+  });
+
   it('connects G2 R, discovers full UUID services, enables CCCD monitor, and routes raw bytes', async () => {
     const { manager, transport } = setup();
     const device = g2Device();
@@ -325,6 +343,10 @@ describe('BlePlxTransport connect, services, and notifications', () => {
     expect(connection.generation).toBe(1);
     expect(connection.mtu).toBe(247);
     expect(connection.connected).toBe(true);
+    expect(connection.discoveredGatt).toContainEqual({
+      uuid: BLE_PLX_UUIDS.g2Service,
+      characteristics: expect.arrayContaining([BLE_PLX_UUIDS.g2Notify, BLE_PLX_UUIDS.g2Write]),
+    });
     expect(connection.capabilities.executesFirmware).toBe(false);
     expect(manager.connectCalls).toEqual([
       { deviceId: device.id, options: { autoConnect: false, timeout: 12_000 } },

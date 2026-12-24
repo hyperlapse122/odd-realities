@@ -125,6 +125,11 @@ fn pkg(
     fields.insert("1".to_string(), json!(command_id));
     fields.insert("2".to_string(), json!(magic & 0xFF));
     if let (Some(tag), Some(body)) = (body_field, body) {
+        if message == "evenhub_main_msg_ctx" && body.is_empty()
+            && schema().messages.get(message).and_then(|m| m.field_by_tag(tag)).is_none()
+        {
+            return Vec::new();
+        }
         fields.insert(tag.to_string(), bytes_val(&body));
     }
     enc_msg(message, Value::Object(fields))
@@ -2238,6 +2243,9 @@ pub fn evenhub_create_image_page(
     session_id: i64,
     magic: i64,
 ) -> Result<Vec<u8>> {
+    if !schema().messages.contains_key("ImageContainerProperty") {
+        return Err(crate::errors::EmulatorError::protocol("image page requires image schema"));
+    }
     let image_list = images.as_array().cloned().unwrap_or_default();
     if image_list.is_empty() || image_list.len() > 4 {
         return Err(crate::errors::EmulatorError::protocol(
@@ -2291,6 +2299,9 @@ pub fn evenhub_create_menu_page(
     session_id: i64,
     magic: i64,
 ) -> Vec<u8> {
+    if !schema().messages.contains_key("MenuContainerProperty") {
+        return Vec::new();
+    }
     let nav = text_container(
         0,
         0,
@@ -2327,6 +2338,9 @@ pub fn evenhub_create_list_page(
     session_id: i64,
     widget_id: i64,
 ) -> Vec<u8> {
+    if !schema().messages.contains_key("ListContainerProperty") {
+        return Vec::new();
+    }
     let nav = text_container(
         0,
         0,
@@ -2921,6 +2935,15 @@ pub fn evenai_package(
     body: &[u8],
     session_id: i64,
 ) -> Vec<u8> {
+    if body.is_empty()
+        && schema()
+            .messages
+            .get("EvenAIDataPackage")
+            .and_then(|package| package.field_by_tag(field_tag))
+            .is_none()
+    {
+        return Vec::new();
+    }
     let mut fields = Map::new();
     fields.insert("1".into(), json!(command_id));
     fields.insert("2".into(), json!(magic));
@@ -2968,16 +2991,34 @@ pub fn evenai_config(
     auto_exit_timeout_s: i64,
     session_id: i64,
 ) -> Vec<u8> {
-    let body = enc_msg(
-        "EvenAIConfig",
-        num_obj(vec![
-            (1, json!(voice_switch)),
-            (2, json!(stream_speed)),
-            (4, json!(duplex_mode)),
-            (5, json!(stream_enable)),
-            (6, json!(auto_exit_timeout_s)),
-        ]),
-    );
+    evenai_config_with_wake_mask(
+        magic, voice_switch, stream_speed, duplex_mode, stream_enable,
+        auto_exit_timeout_s, session_id, None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn evenai_config_with_wake_mask(
+    magic: i64,
+    voice_switch: i64,
+    stream_speed: i64,
+    duplex_mode: i64,
+    stream_enable: i64,
+    auto_exit_timeout_s: i64,
+    session_id: i64,
+    disable_voice_wakeup_during_features: Option<u32>,
+) -> Vec<u8> {
+    let mut fields = vec![
+        (1, json!(voice_switch)),
+        (2, json!(stream_speed)),
+        (4, json!(duplex_mode)),
+        (5, json!(stream_enable)),
+        (6, json!(auto_exit_timeout_s)),
+    ];
+    if let Some(mask) = disable_voice_wakeup_during_features {
+        fields.push((7, json!(mask)));
+    }
+    let body = enc_msg("EvenAIConfig", num_obj(fields));
     evenai_package(10, magic, 13, &body, session_id)
 }
 

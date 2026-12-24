@@ -5,10 +5,10 @@ import {
   formatDay,
   formatFixedDecimal,
   formatMonthDayTime,
-  type LocalHealth,
+  type ObservedHealth,
+  type ObservedSportSession,
   type R1SeriesPointUi,
   type R1SleepNightUi,
-  type R1SportSessionUi,
 } from '@hyperlapse122/odd-realities-protocol';
 
 import {
@@ -57,15 +57,17 @@ function formatSleepNight(night: R1SleepNightUi): string {
     + `HR ${doubleToInt(night.hrAvg)} · HRV ${doubleToInt(night.hrvAvg)} · skin temp ${formatFixedDecimal(night.tempAvg, 1)}°C`;
 }
 
-function formatSportSession(session: R1SportSessionUi): string {
+function formatSportSession(session: ObservedSportSession): string {
   return `${session.startedAt} ${session.type} · ${doubleToInt(session.durationSec)}s · ${doubleToInt(session.distanceM)}m · `
-    + `${doubleToInt(session.calories)}kcal · avg HR ${doubleToInt(session.avgHr)}`;
+    + `${session.calories === null ? 'unknown' : doubleToInt(session.calories)}kcal · avg HR ${session.avgHr === null ? 'unknown' : doubleToInt(session.avgHr)}`;
 }
 
-function formatVitals(local: LocalHealth | null): string {
-  if (local === null) return 'Local health data not initialized';
-  return `HR ${doubleToInt(local.latestHr)} bpm · HRV ${doubleToInt(local.latestHrv)} ms · SpO2 ${doubleToInt(local.latestSpo2)}% · `
-    + `skin temp ${formatFixedDecimal(local.latestTempRaw / 100.0, 2)}°C · steps ${doubleToInt(local.latestSteps)}`;
+function formatVitals(local: ObservedHealth | null): string {
+  if (local === null) return 'R1 health data not initialized';
+  const format = (value: number | null) => value === null ? 'unknown' : String(doubleToInt(value));
+  const temperature = local.latestTempRaw === null ? 'unknown' : formatFixedDecimal(local.latestTempRaw / 100, 2);
+  return `HR ${format(local.latestHr)} bpm · HRV ${format(local.latestHrv)} ms · SpO2 ${format(local.latestSpo2)}% · `
+    + `skin temp ${temperature}°C · steps ${format(local.latestSteps)}`;
 }
 
 function lastFailedOperation(
@@ -150,7 +152,7 @@ function createGoMorePresenter(health: import('./types').HealthState): GoMorePre
       ? `RAW frames ${health.rawCount}`
       : `RAW frames ${health.rawCount} · applied ${doubleToInt(local.rawApplied)} of ${doubleToInt(local.rawFrameCount)}`,
     rawExportText: health.rawExportReady
-      ? 'RAW export ready (go_more_raw_export.tsv)'
+      ? 'RAW export ready (transport-scoped file)'
       : 'RAW not exported',
     readyJsonText: health.readyJsonReady
       ? `Ready-to-use JSON ready (${READY_JSON_FILE})`

@@ -8,7 +8,7 @@
 # Even Realities 2.5.0 analysis protocol notes (implementation basis)
 
 This document summarizes the basis on which the protocol implementation of the early independent prototype (`even-kotlin`) was built.
-Original app: `com.even.sg` 2.5.0 (versionCode 250), XAPK `even-realities-2.5.0.xapk`.
+Original app: `com.even.sg` 2.5.0 (versionCode 250), app bundle.
 
 ## Analysis pipeline
 

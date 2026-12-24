@@ -43,6 +43,29 @@ fn start_session_with_storage(
     Some(session)
 }
 
+fn start_previous_release(storage_dir: Option<std::path::PathBuf>) -> Option<EmulatorSession> {
+    let base = common::cache_root().join("r1/2.5.0.0005");
+    let app = base.join("application.bin");
+    let dat = base.join("application.dat");
+    if !app.is_file() || !dat.is_file() {
+        common::skip_or_fail("R1 2.5.0.0005 application and DAT are required".to_string());
+        return None;
+    }
+    let cfg = EmulatorConfig {
+        r1_app: Some(app),
+        r1_dat: Some(dat),
+        storage_dir,
+        ..Default::default()
+    };
+    if cfg.find_renode().is_none() {
+        common::skip_or_fail("R1 previous release: Renode unavailable".to_string());
+        return None;
+    }
+    let session = EmulatorSession::new(cfg).expect("create previous-release session");
+    session.start().expect("start previous-release session");
+    Some(session)
+}
+
 fn outgoing_bytes(result: &Value) -> Vec<Vec<u8>> {
     result["outgoing"]
         .as_array()
@@ -221,7 +244,15 @@ fn r1_security_smp_buttonless_and_secure_dfu_transport() {
     );
     assert_eq!(dfu_snap["bootloader_present"].as_bool(), Some(false));
     assert_eq!(dfu_snap["expected_init_size"].as_u64(), Some(141));
-    assert_eq!(dfu_snap["expected_firmware_size"].as_u64(), Some(619_252));
+    let expected_size = if common::r1_version() == "2.5.1.0007" {
+        624_852
+    } else {
+        619_252
+    };
+    assert_eq!(
+        dfu_snap["expected_firmware_size"].as_u64(),
+        Some(expected_size)
+    );
     let evidence = dfu_snap["firmware_evidence"].to_string();
     assert!(evidence.contains("Device will enter bootloader mode."));
     assert!(evidence.contains("Shutdown complete."));
@@ -239,7 +270,8 @@ fn r1_security_smp_buttonless_and_secure_dfu_transport() {
     let dat = std::fs::read(common::r1_dat()).expect("read shipped application.dat");
     let app = std::fs::read(common::r1_app()).expect("read shipped application.bin");
     assert_eq!(dat.len(), 141);
-    assert_eq!(app.len(), 619_252);
+    assert_eq!(app.len(), expected_size as usize);
+    assert_eq!(dfu::application_version(&app), Some(common::r1_version()));
 
     let seq = session.last_event_seq();
     let resp = control(&session, &dfu::encode_set_prn(0));
@@ -280,7 +312,7 @@ fn r1_security_smp_buttonless_and_secure_dfu_transport() {
     assert_eq!(snap["r1"]["dfu"]["target"]["init_size"].as_u64(), Some(141));
     assert_eq!(
         snap["r1"]["dfu"]["target"]["init_packet"]["firmware_size"].as_u64(),
-        Some(619_252)
+        Some(expected_size)
     );
     assert_eq!(
         snap["r1"]["dfu"]["target"]["init_packet"]["application_version"].as_u64(),
@@ -427,12 +459,12 @@ fn r1_security_smp_buttonless_and_secure_dfu_transport() {
     let snap = session.snapshot();
     let dfu_snap = &snap["r1"]["dfu"];
     assert_eq!(dfu_snap["completed"].as_bool(), Some(true));
-    assert_eq!(dfu_snap["rebooted"].as_bool(), Some(true));
-    assert_eq!(dfu_snap["active"].as_bool(), Some(false));
-    assert_eq!(dfu_snap["mode"].as_str(), Some("app"));
+    assert_eq!(dfu_snap["rebooted"].as_bool(), Some(false));
+    assert_eq!(dfu_snap["active"].as_bool(), Some(true));
+    assert_eq!(dfu_snap["mode"].as_str(), Some("bootloader"));
     assert_eq!(dfu_snap["version"].as_str(), Some("2.5.0.0006"));
     assert_eq!(dfu_snap["progress"].as_f64(), Some(1.0));
-    assert_eq!(dfu_snap["target"]["rebooted"].as_bool(), Some(true));
+    assert_eq!(dfu_snap["target"]["rebooted"].as_bool(), Some(false));
     assert_eq!(
         dfu_snap["target"]["firmware_offset"].as_u64(),
         Some(firmware.len() as u64)
@@ -441,7 +473,12 @@ fn r1_security_smp_buttonless_and_secure_dfu_transport() {
         dfu_snap["target"]["firmware_crc32"].as_u64(),
         Some(dfu::dfu_crc32(&firmware, None) as u64)
     );
-    assert!(event_kinds(&session).iter().any(|k| k == "reboot"));
+    assert!(
+        session
+            .events_since(0, Some("r1"), 100_000)
+            .iter()
+            .any(|e| e["kind"] == "reboot" && e["data"]["booted"] == false)
+    );
 
     session.stop();
 }
@@ -498,7 +535,7 @@ fn check_dfu_application(persistent: bool) {
     let storage = persistent.then(|| {
         even_emulator_core::util::create_private_temp_dir("even-r1-dfu").expect("temp storage")
     });
-    let Some(session) = start_session_with_storage("completed R1 DFU", storage.clone()) else {
+    let Some(session) = start_previous_release(storage.clone()) else {
         if let Some(storage) = storage {
             std::fs::remove_dir_all(storage).expect("remove temp storage");
         }
@@ -672,6 +709,7 @@ fn r1_application_that_resets_during_boot_fails_the_boot() {
     for pkt in dfu::packets(&app, 0, None, 244) {
         assert!(packet(&session, &pkt).is_empty());
     }
+    let seq = session.last_event_seq();
     let err = session
         .send_wire("r1", "dfu_control", &dfu::encode_execute())
         .expect_err("a boot that keeps resetting must fail");
@@ -679,5 +717,150 @@ fn r1_application_that_resets_during_boot_fails_the_boot() {
         err.to_string().contains("reset") && err.to_string().contains("during boot"),
         "unclear error: {err}"
     );
+    let events = session.events_since(seq, Some("r1"), 100_000);
+    assert!(
+        events
+            .iter()
+            .any(|e| e["kind"] == "reboot" && e["data"]["booted"] == false)
+    );
+    assert!(
+        !events
+            .iter()
+            .any(|e| e["kind"] == "reboot" && e["data"]["booted"] == true)
+    );
     session.stop();
+}
+
+#[test]
+fn r1_boot_that_never_reaches_ready_cannot_report_success() {
+    let Some(session) = start_previous_release(None) else {
+        return;
+    };
+    let mut app = vec![0u8; 0x110];
+    app[0..4].copy_from_slice(&0x2003_B6C8u32.to_le_bytes());
+    app[4..8].copy_from_slice(&0x0002_7101u32.to_le_bytes());
+    app[0x100..0x102].copy_from_slice(&0xE7FEu16.to_le_bytes()); // tight loop
+    let init = dfu::build_init_packet(&dfu::InitPacketConfig {
+        firmware_size: app.len() as i64,
+        ..Default::default()
+    });
+    session
+        .inject(
+            "r1",
+            "dfu_mode",
+            json!({
+                "init": bytes_to_hex(&init), "firmware": bytes_to_hex(&app), "version": "fixture"
+            }),
+        )
+        .unwrap();
+    send_object(&session, 1, &init, 0, init.len());
+    let result = control(&session, &dfu::encode_create(2, app.len() as u32));
+    assert!(dfu::parse_response(&result).unwrap().ok());
+    for packet_data in dfu::packets(&app, 0, None, 244) {
+        packet(&session, &packet_data);
+    }
+    let seq = session.last_event_seq();
+    let error = session
+        .send_wire("r1", "dfu_control", &dfu::encode_execute())
+        .expect_err("unready application");
+    assert!(error.to_string().contains("boot-ready"), "{error}");
+    let events = session.events_since(seq, Some("r1"), 100_000);
+    assert!(
+        events
+            .iter()
+            .any(|e| e["kind"] == "reboot" && e["data"]["booted"] == false)
+    );
+    assert!(
+        !events
+            .iter()
+            .any(|e| e["kind"] == "reboot" && e["data"]["booted"] == true)
+    );
+    session.stop();
+}
+
+#[test]
+fn r1_official_250_to_251_dfu_boots_and_survives_reopen() {
+    let update_dir = common::cache_root().join("r1/2.5.1.0007");
+    let app_path = update_dir.join("application.bin");
+    let init_path = update_dir.join("application.dat");
+    if !app_path.is_file() || !init_path.is_file() {
+        common::skip_or_fail("R1 2.5.1.0007 application and DAT are required".to_string());
+        return;
+    }
+    let app = std::fs::read(app_path).expect("read 2.5.1.0007 image");
+    let init = std::fs::read(init_path).expect("read 2.5.1.0007 DAT");
+    assert_eq!(dfu::application_version(&app), Some("2.5.1.0007"));
+    let packet_info = dfu::parse_init_packet(&init).expect("decode real DAT");
+    assert!(dfu::is_valid_init_packet(
+        &packet_info,
+        Some(&app),
+        true,
+        Some(3),
+        Some(52)
+    ));
+    let storage = even_emulator_core::util::create_private_temp_dir("even-r1-release-dfu").unwrap();
+    let Some(session) = start_previous_release(Some(storage.clone())) else {
+        std::fs::remove_dir_all(storage).unwrap();
+        return;
+    };
+    assert_eq!(
+        session.snapshot()["r1"]["firmware"]["version"],
+        "2.5.0.0005"
+    );
+    let config = session.config();
+    let seq = session.last_event_seq();
+    session
+        .inject(
+            "r1",
+            "dfu_mode",
+            json!({
+                "init": bytes_to_hex(&init), "firmware": bytes_to_hex(&app)
+            }),
+        )
+        .expect("set expected update without a version label");
+    send_object(&session, 1, &init, 0, init.len());
+    let select = dfu::parse_select_response(&control(&session, &dfu::encode_select(2))).unwrap();
+    for start in (0..app.len()).step_by(select.max_size as usize) {
+        send_object(
+            &session,
+            2,
+            &app,
+            start,
+            (start + select.max_size as usize).min(app.len()),
+        );
+    }
+    let snapshot = session.snapshot();
+    assert_eq!(snapshot["r1"]["firmware"]["version"], "2.5.1.0007");
+    assert_eq!(snapshot["r1"]["dfu"]["version"], "2.5.1.0007");
+    assert_eq!(snapshot["r1"]["dfu"]["rebooted"], true);
+    let running_path = snapshot["r1"]["executor"]["firmware_path"]
+        .as_str()
+        .expect("running firmware path");
+    assert_eq!(std::fs::read(running_path).expect("running image"), app);
+    assert!(snapshot["r1"]["executor"]["init_packet_path"].is_null());
+    let events = session.events_since(seq, Some("r1"), 100_000);
+    assert!(events.iter().any(|e| e["kind"] == "reboot"
+        && e["data"]["booted"] == true
+        && e["data"]["version"] == "2.5.1.0007"));
+    assert!(
+        pair_auth_acked(&session),
+        "installed firmware responds to pairAuth"
+    );
+    session.stop();
+    drop(session);
+    let reopened = EmulatorSession::new(config).expect("reopen session");
+    reopened
+        .start()
+        .expect("boot installed image from persistent storage");
+    assert_eq!(
+        reopened.snapshot()["r1"]["firmware"]["version"],
+        "2.5.1.0007"
+    );
+    assert!(
+        pair_auth_acked(&reopened),
+        "persisted firmware responds to pairAuth"
+    );
+    reopened.stop();
+    drop(reopened);
+    std::fs::remove_dir_all(storage).unwrap();
 }

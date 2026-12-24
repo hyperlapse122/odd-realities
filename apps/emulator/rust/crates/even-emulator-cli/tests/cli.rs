@@ -46,7 +46,7 @@ fn doctor_reports_independent_schema_and_scenarios() {
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let data: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(data["schema"]["ok"], true);
-    assert_eq!(data["schema"]["messages"], 5);
+    assert_eq!(data["schema"]["messages"], 16);
     assert_eq!(data["scenarios"].as_array().unwrap().len(), 6);
 }
 

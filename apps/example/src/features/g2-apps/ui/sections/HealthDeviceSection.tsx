@@ -117,8 +117,8 @@ export function HealthDeviceSection({ state, g2Ready, presenter }: AppsSectionPr
         handler={ext.ringSetGoMorePkey === undefined ? undefined : () => ext.ringSetGoMorePkey?.(manualPkey)}
       />
       <Text>
-        GoMore and R1 health actions are owned by the health/firmware feature. Local built-in data and
-        GoMore pkey generation live in @hyperlapse122/odd-realities-protocol; no GoMore API or account is used.
+        Measurements come from received R1 frames. Missing values stay unknown. Hardware and Renode
+        histories are stored separately. GoMore key generation runs locally without an account.
       </Text>
 
       <Text>Audio report (0x13)</Text>

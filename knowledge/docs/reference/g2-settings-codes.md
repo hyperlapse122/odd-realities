@@ -67,7 +67,7 @@ For service 0x09, command 1, paths below start within InfoFromApp (outer field 3
 
 ## Reproduce and interpret the evidence
 
-The supplied 2.5.1 XAPK has SHA-256 `62deae05186b5d5b04af645d131b284e6536b26b55990b60e4b5876d374b49ff`. The ARM64 libapp.so in config.arm64_v8a.apk has SHA-256 `34ba9837a07f23ed3209399a27bfe68a332a609cc2835d0b84707746bfbb2714`. Use the [extraction guide](../analysis/proto-schema-extraction.md) for each version, then compare both schema and enum files with [schema_diff.py](../../tools/update/schema_diff.py). Blutter reported processCallLeafRuntime warnings. The diff covers recovered registrations and objects, not all executable behavior.
+The supplied 2.5.1 app bundle has SHA-256 `62deae05186b5d5b04af645d131b284e6536b26b55990b60e4b5876d374b49ff`. The ARM64 libapp.so in config.arm64_v8a.apk has SHA-256 `34ba9837a07f23ed3209399a27bfe68a332a609cc2835d0b84707746bfbb2714`. Use the [extraction guide](../analysis/proto-schema-extraction.md) for each version, then compare both schema and enum files with [schema_diff.py](../../tools/update/schema_diff.py). Blutter reported processCallLeafRuntime warnings. The diff covers recovered registrations and objects, not all executable behavior.
 
 On 2026-12-21 the [public archive](https://github.com/AM-Guru/evenRealities-webflasher/tree/946d619ddd25633956f41ffcfd81289a6746a8e8/public/firmware-updates) still listed G2 **2.5.0.14** and R1 **2.5.0.0005** as the newest archived versions. Both matched the [pinned firmware](../../specs/firmware/README.md). The official [G2 update procedure](https://support.evenrealities.com/hc/en-us/articles/13499311356943-Update-Even-G2-Firmware) checks availability on a connected device. A staged rollout can differ. No physical glasses were tested.
 

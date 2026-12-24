@@ -47,6 +47,9 @@ pub struct BridgeArgs {
     /// Write read-only status/snapshot/event JSON here every 250 ms and on shutdown (never the token)
     #[arg(long)]
     evidence_file: Option<PathBuf>,
+    /// Capture only the initial and final snapshots during long transfers.
+    #[arg(long, requires = "evidence_file")]
+    evidence_endpoints_only: bool,
 }
 
 fn evidence(bridge: &Bridge, session: &EmulatorSession) -> Value {
@@ -143,7 +146,7 @@ pub fn run(mut config: EmulatorConfig, args: &BridgeArgs) -> Result<(), Emulator
     let mut next_flush = Instant::now() + EVIDENCE_INTERVAL;
     while !shutdown.load(Ordering::SeqCst) {
         std::thread::sleep(Duration::from_millis(20));
-        if Instant::now() >= next_flush {
+        if !args.evidence_endpoints_only && Instant::now() >= next_flush {
             next_flush += EVIDENCE_INTERVAL;
             let _ = flush(&bridge);
         }

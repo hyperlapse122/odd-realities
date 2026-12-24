@@ -109,6 +109,23 @@ fn missing_firmware_is_explicit() {
 }
 
 #[test]
+fn explicit_firmware_directory_picks_the_newest_versioned_g2_bundle() {
+    let root = even_emulator_core::util::create_private_temp_dir("even-fw-dir-test").unwrap();
+    let old = root.join("g2/2.5.0.14/bundle.bin");
+    let new = root.join("g2/2.5.1.12/bundle.bin");
+    for path in [&old, &new] {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, b"x").unwrap();
+    }
+    let mut config = EmulatorConfig::default();
+    config.firmware_dir = Some(root.clone());
+    assert_eq!(config.resolve_firmware().g2_bundle, Some(new));
+    config.g2_bundle = Some(old.clone());
+    assert_eq!(config.resolve_firmware().g2_bundle, Some(old));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn firmware_cache_supplies_newest_version_only_when_nothing_is_named() {
     let cache = even_emulator_core::util::create_private_temp_dir("even-fw-cache-test").unwrap();
     let put = |rel: &str| {
@@ -136,6 +153,19 @@ fn firmware_cache_supplies_newest_version_only_when_nothing_is_named() {
     assert_eq!(fw.r1_app, Some(r1_app));
     assert_eq!(fw.r1_dat, Some(r1_dat));
     assert!(cfg.require_firmware("g2").is_ok() && cfg.require_firmware("r1").is_ok());
+
+    let latest = put("r1/2.5.1.0007/application.bin");
+    let named = EmulatorConfig {
+        firmware_dir: Some(cache.clone()),
+        ..EmulatorConfig::default()
+    };
+    for input in [&named, &cfg] {
+        let resolved = input.resolve_firmware();
+        assert_eq!(resolved.r1_app.as_ref(), Some(&latest));
+        assert_eq!(resolved.r1_dat, None);
+    }
+    let latest_dat = put("r1/2.5.1.0007/application.dat");
+    assert_eq!(named.resolve_firmware().r1_dat, Some(latest_dat));
 
     let explicit = put("elsewhere/bundle.bin");
     cfg.g2_bundle = Some(explicit.clone());

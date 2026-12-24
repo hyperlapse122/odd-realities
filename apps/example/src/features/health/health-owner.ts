@@ -4,7 +4,7 @@ import {
   RingProtocol,
   RingV2,
   encodeHex,
-  type LocalHealth,
+  type ObservedHealth,
   type R1HealthFrameUi,
   type RingGetAlgoKey,
   type RingPacket,
@@ -230,6 +230,8 @@ const HEALTH_COMMANDS = {
 } as const;
 
 const STOCK_R1_VERSION = '2.5.0.0005';
+const R1_251_VERSION = '2.5.1.0007';
+const lacksHealthAcknowledgment = (version: string) => version === STOCK_R1_VERSION || version === R1_251_VERSION;
 const STOCK_SET_COMMANDS: readonly HealthCommandSpec[] = [
   HEALTH_COMMANDS.heartRateTest,
   HEALTH_COMMANDS.heartRateStop,
@@ -302,7 +304,7 @@ export class R1HealthOwner implements R1FeatureOwner {
     this.r1Delegate = deps.r1Delegate;
     this.storage = deps.storage;
     this.serial = deps.deviceSeed?.serial ?? null;
-    this.repository = deps.repository ?? new GoMoreRawRepository(deps.storage);
+    this.repository = deps.repository ?? new GoMoreRawRepository(deps.storage, undefined, host.getSnapshot().backend ?? 'unknown');
     this.waiters = new ResponseWaiterSet(host.notificationTimeoutMs);
     const local = this.buildLocalHealth([]);
     patchHealthState(host, (health) => ({
@@ -330,9 +332,12 @@ export class R1HealthOwner implements R1FeatureOwner {
     return undefined;
   }
 
-  private buildLocalHealth(frames: readonly R1HealthFrameUi[]): LocalHealth {
+  private buildLocalHealth(frames: readonly R1HealthFrameUi[]): ObservedHealth {
     const nowSec = Math.floor(this.nowMs() / 1000);
-    return GoMoreLocal.buildOfflineHealth(nowSec, this.seed() ?? 'offline-r1', frames);
+    const backend = this.host.getSnapshot().backend;
+    const source = backend === 'hardware' ? 'R1 frames from hardware transport'
+      : backend === 'renode' ? 'R1 frames from Renode emulator' : 'R1 observed frames';
+    return GoMoreLocal.buildObservedHealth(nowSec, frames, this.offsetMinutes(), source);
   }
 
   private async initialize(): Promise<void> {
@@ -408,7 +413,7 @@ export class R1HealthOwner implements R1FeatureOwner {
     }));
   }
 
-  private recomputeLocalHealth(): LocalHealth {
+  private recomputeLocalHealth(): ObservedHealth {
     const local = this.buildLocalHealth(this.recentFrames);
     this.patchHealth((health) => ({
       ...health,
@@ -585,7 +590,10 @@ export class R1HealthOwner implements R1FeatureOwner {
       summary: (seq) => `deviceInfo seq=${seq}`,
     });
     const version = String.fromCharCode(...packet.payload.subarray(0, 16)).split('\0')[0]!.trim();
-    this.firmwareVersions.set(active, version);
+    if (this.host.isCurrentLink('r1', active.epoch, active.generation, active.connection)) {
+      this.firmwareVersions.set(active, version);
+      if (version) this.patchHealth((health) => ({ ...health, ringFirmware: { deviceId: active.device.id, generation: active.generation, version } }));
+    }
     return version;
   }
 
@@ -596,14 +604,15 @@ export class R1HealthOwner implements R1FeatureOwner {
     const checksFirmware = setCommand || unsupportedOnStock || spec === HEALTH_COMMANDS.activityAllDay;
     const version = checksFirmware ? await this.readFirmwareVersion(active) : undefined;
     const stock = version === STOCK_R1_VERSION;
-    if (stock && unsupportedOnStock) {
+    const knownNoAck = version !== undefined && lacksHealthAcknowledgment(version);
+    if (knownNoAck && unsupportedOnStock) {
       throw new R1ActionFailure(
         'r1_command_unsupported',
-        `${spec.summary} is unsupported by R1 firmware ${version}`,
+        `${spec.summary} is unsupported by the Example for R1 ${version}; no acknowledgment was observed in firmware emulation`,
         `${spec.logLabel}_FAILED`,
       );
     }
-    if (stock && (spec === HEALTH_COMMANDS.forceAwake || spec === HEALTH_COMMANDS.activityAllDay)) {
+    if ((knownNoAck && spec === HEALTH_COMMANDS.forceAwake) || (stock && spec === HEALTH_COMMANDS.activityAllDay)) {
       const seq = this.link.nextSeq();
       const write = await this.link.write('r1', active.epoch, active.generation, active, spec.build(seq, setCommand), {
         label: spec.logLabel,
@@ -616,7 +625,7 @@ export class R1HealthOwner implements R1FeatureOwner {
     }
     await this.sendCommand(active, {
       expected: spec.wire,
-      build: (seq) => spec.build(seq, stock && setCommand),
+      build: (seq) => spec.build(seq, knownNoAck && setCommand),
       label: spec.logLabel,
       summary: (seq) => `${spec.summary} seq=${seq}`,
     });
@@ -714,7 +723,7 @@ export class R1HealthOwner implements R1FeatureOwner {
     }
     this.patchHealth((health) => ({
       ...health,
-      healthSyncText: `${GoMoreLocal.DATA_SOURCE} · daily data request sent (${okCount}/${DAILY_HEALTH_SPECS.length}) — waiting for RAW response`,
+      healthSyncText: `${this.buildLocalHealth(this.recentFrames).source} · daily data request sent (${okCount}/${DAILY_HEALTH_SPECS.length}) — waiting for RAW response`,
       lastUpdatedMs: this.nowMs(),
     }));
   }
@@ -1028,7 +1037,7 @@ export class R1HealthOwner implements R1FeatureOwner {
     return this.runR1Action('requestDailyHealth', 'R1 daily health', async (active) => {
       for (const spec of DAILY_HEALTH_SPECS) {
         if (spec === HEALTH_COMMANDS.temperatureDaily
-          && await this.readFirmwareVersion(active) === STOCK_R1_VERSION) continue;
+          && lacksHealthAcknowledgment(await this.readFirmwareVersion(active))) continue;
         await this.sendSpec(active, spec);
       }
     });
@@ -1048,7 +1057,7 @@ export class R1HealthOwner implements R1FeatureOwner {
       const failures: string[] = [];
       for (const spec of specs) {
         if (spec === HEALTH_COMMANDS.temperatureDaily
-          && await this.readFirmwareVersion(active) === STOCK_R1_VERSION) continue;
+          && lacksHealthAcknowledgment(await this.readFirmwareVersion(active))) continue;
         try {
           await this.sendSpec(active, spec);
         } catch (error) {
@@ -1318,11 +1327,18 @@ export class R1HealthOwner implements R1FeatureOwner {
   // ---- R1FeatureOwner contract -----------------------------------------
 
   cancelWaitersForRole(role: 'g2_r' | 'g2_l' | 'r1', code: string, message: string): void {
-    if (role === 'r1') this.waiters.cancelRole(role, code, message);
+    if (role !== 'r1') return;
+    this.waiters.cancelRole(role, code, message);
+    this.clearRingFirmware();
   }
 
   cancelAllWaiters(code: string, message: string): void {
     this.waiters.cancelAll(code, message);
+    this.clearRingFirmware();
+  }
+
+  private clearRingFirmware(): void {
+    this.patchHealth(({ ringFirmware: _previous, ...health }) => health);
   }
 
   handleR1Message(message: R1FeatureMessage): void {

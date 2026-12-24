@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
-import { G2Reassembler, G2SettingProto, G2Sid, ModuleConfigProto, R1HealthProtocol, RingProtocol, type RingPacket } from '@hyperlapse122/odd-realities-protocol';
+import { G2Reassembler, G2SettingProto, G2Sid, ModuleConfigProto, R1HealthProtocol, RingProtocol, RingV2, type RingPacket } from '@hyperlapse122/odd-realities-protocol';
 import { GATT_UUIDS } from '@hyperlapse122/odd-realities-protocol/transport';
 
 import { createEvenLc3 } from '../../modules/even-lc3/src/even-lc3';
@@ -515,9 +515,17 @@ describe('App with the production feature wiring', () => {
   });
 
   it('shows R1 health data on the Status tab', async () => {
-    const { renderer, session } = await mountConnectedApp();
+    const { renderer, session, transport } = await mountConnectedApp();
     await openTab(renderer, 'status');
-    expect(textOf(renderer, 'state-r1-vitals')).toMatch(/HR \d+ bpm/);
+    expect(textOf(renderer, 'state-r1-vitals')).toContain('HR unknown bpm');
+    await act(async () => {
+      const point = RingProtocol.toFirmwareVariant(RingProtocol.buildCommand(
+        42, RingV2.MOD_HEALTH, RingV2.CMD_HEART_RATE, RingV2.SUB_POINT,
+        Uint8Array.of(0, 0, 0, 0xf1, 0x53, 0x65, 1, 72), false, false,
+      ));
+      connectionFor(transport, 'r1').emit(GATT_UUIDS.R1_MAIN_NOTIFY, point);
+    });
+    expect(textOf(renderer, 'state-r1-vitals')).toContain('HR 72 bpm');
     await act(async () => { await session.disconnectR1(); });
     expect(textOf(renderer, 'state-r1-vitals')).toContain('Ring disconnected');
   });

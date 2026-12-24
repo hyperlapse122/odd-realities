@@ -10,6 +10,8 @@ import { GATT_UUIDS } from '@hyperlapse122/odd-realities-protocol/transport';
 import type { ScannedDevice } from '@hyperlapse122/odd-realities-react-native/transport';
 import { EmulatorGattTransport } from '../../../example/src/transport/emulator-gatt-transport.ts';
 import { deviceClock } from '@hyperlapse122/odd-realities-react-native/session';
+import { EvenOta } from '@hyperlapse122/odd-realities-protocol';
+import { DEFAULT_FIRMWARE_PINS } from '../../../example/src/features/health/firmware/verify.ts';
 import { G2OtaTransfer } from '../../../example/src/features/health/firmware/g2-ota.ts';
 import { FirmwareProvisioner } from '../../../example/src/features/health/firmware/cache.ts';
 import { startEmulatorBridgeFixture } from '../../../example/scripts/emulator-bridge-fixture.mjs';
@@ -22,6 +24,12 @@ const lenses = [
   { side: 'LEFT', role: 'g2_l', folder: 'g2/left' },
 ] as const;
 
+const targetVersion = process.env.EVEN_TEST_G2_TARGET ?? EvenOta.PREVIOUS.VERSION;
+if (targetVersion !== EvenOta.VERSION && targetVersion !== EvenOta.PREVIOUS.VERSION) {
+  throw new Error('Unsupported EVEN_TEST_G2_TARGET');
+}
+const latest = targetVersion === EvenOta.VERSION;
+const pin = latest ? EvenOta : EvenOta.PREVIOUS;
 const selected = lenses.filter(({ side }) => !process.env.EVEN_TEST_LENS || process.env.EVEN_TEST_LENS === side);
 if (!selected.length) throw new Error('EVEN_TEST_LENS must be LEFT or RIGHT');
 
@@ -29,14 +37,15 @@ it.skipIf(process.env.EVEN_REQUIRE_RENODE !== '1').each(selected)(
   'installs the official G2 update on $side over WebSocket',
   async ({ side, role, folder }) => {
     const cache = process.env.EVEN_FIRMWARE_CACHE ?? join(homedir(), '.cache/odd-realities/firmware');
-    const source = join(cache, 'g2/2.4.1.4/bundle.bin');
+    const source = join(cache, latest ? 'g2/2.5.0.14/bundle.bin' : 'g2/2.4.1.4/bundle.bin');
     expect(createHash('sha256').update(await readFile(source)).digest('hex'))
-      .toBe('1706cf2fecf787a101a97e0abeb7646b55a5964cbcf1cb1c2015564d48bbe306');
-    const bundle = join(cache, 'g2/2.5.0.14/bundle.bin');
+      .toBe(latest ? EvenOta.PREVIOUS.BUNDLE_SHA256 : '1706cf2fecf787a101a97e0abeb7646b55a5964cbcf1cb1c2015564d48bbe306');
+    const bundle = join(cache, 'g2', targetVersion, 'bundle.bin');
     const target = new Uint8Array(await readFile(bundle));
     const dir = await mkdtemp(join(tmpdir(), 'even-ws-ota-'));
     cleanups.push(() => rm(dir, { recursive: true, force: true }));
     const bridge = await startEmulatorBridgeFixture({
+      evidenceEndpointsOnly: true,
       startupTimeoutMs: 1_800_000,
       env: {
         EVEN_G2_BUNDLE: source,
@@ -57,7 +66,17 @@ it.skipIf(process.env.EVEN_REQUIRE_RENODE !== '1').each(selected)(
       devices.set(found.role, found);
       if (devices.has('g2_l') && devices.has('g2_r')) scan.abort();
     }
-    const provisioner = new FirmwareProvisioner({ cache: {
+    const pins = {
+      ...DEFAULT_FIRMWARE_PINS,
+      g2: {
+        version: pin.VERSION,
+        bundleSha256: pin.BUNDLE_SHA256,
+        mainSha256: pin.MAIN_SHA256,
+        mainSize: pin.MAIN_SIZE,
+        requireSixComponents: true,
+      },
+    };
+    const provisioner = new FirmwareProvisioner({ pins, cache: {
       async readG2Bundle() { return { status: 'hit', value: target }; },
       async readR1Package() { return { status: 'miss' }; },
     } });
@@ -93,7 +112,7 @@ it.skipIf(process.env.EVEN_REQUIRE_RENODE !== '1').each(selected)(
     await transfer.start(side, device);
     if (transfer.currentState.status !== 'completed') throw new Error(JSON.stringify(transfer.currentState));
     await expect.poll(async () => (await readFile(uart)).subarray(offset).toString(), { timeout: 180_000 })
-      .toContain('software version: V2.5.0.14');
+      .toContain('software version: V' + targetVersion);
     await expect.poll(async () => (await stat(join(capture, 'ota-mram.bin')).catch(() => null))?.size,
       { timeout: 60_000 }).toBe(0x400000);
     execFileSync('uv', ['run', 'scripts/verify-g2-storage.py', bundle, capture, '--installed'], { stdio: 'inherit' });

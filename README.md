@@ -8,6 +8,8 @@ This project supports interoperability research and is not affiliated with Even 
 No license to third-party materials is granted. Product names belong to their
 owners and imply no endorsement.
 
+See the [Even 2.5.1 compatibility matrix and migration guide](knowledge/docs/analysis/release-251.md) for verified files and hardware limits.
+
 ## Quick start
 
 Use an Expo 58.1.4 development build with React Native 0.88.2, React 19.3.0
@@ -106,6 +108,11 @@ A GATT connection alone does not authenticate a session. See the
 coordination and R1 pairing. No physical-device compatibility is claimed
 for this release. Check the [version matrix](knowledge/compatibility.json)
 before testing a particular firmware.
+
+The current SDK firmware pins cover G2 2.5.1.12 and R1 2.5.1.0007.
+R1 2.5.0.0005 remains available through `R1DfuProto.PREVIOUS`. The
+[release review](knowledge/docs/analysis/release-251.md) records source hashes,
+version support and verification limits.
 
 ## Guides
 

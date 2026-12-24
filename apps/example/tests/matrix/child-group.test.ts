@@ -60,14 +60,13 @@ describe('a child group', () => {
   it('still reaches what the child started after the child itself exited', async () => {
     const child = spawnGroup('sh', ['-c', 'sleep 30 & echo $!'], { stdio: ['ignore', 'pipe', 'ignore'] });
     leftovers.push(child.pid!);
+    const exited = new Promise((resolve) => child.once('exit', resolve));
     const sleeper = await started(child);
     leftovers.push(sleeper);
-    // 'exit', not 'close': the sleeper keeps the stdout pipe open.
-    await new Promise((resolve) => child.once('exit', resolve));
+    await exited;
     expect(alive(sleeper)).toBe(true);
     signalGroup(child, 'SIGTERM');
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(alive(sleeper)).toBe(false);
+    await vi.waitFor(() => expect(alive(sleeper)).toBe(false), { interval: 10, timeout: 200 });
   });
 
   it('sends nothing once the child has closed, since its group id may be reused by then', async () => {

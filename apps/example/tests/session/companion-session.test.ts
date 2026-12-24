@@ -99,6 +99,52 @@ function decodeG2Writes(connection: FakeConnection): G2Message[] {
 }
 
 describe('companion session with fake transport', () => {
+  it('clears discovered services after subscription failure and records the retry', async () => {
+    const transport = createTransport();
+    const session = createSession(transport);
+    transport.connectionMutator = (connection) => {
+      Object.assign(connection, { discoveredGatt: [{ uuid: '180f', characteristics: ['2a19'] }] });
+      connection.subscribe = async () => ({ ok: false, error: { code: 'subscribe_failed', message: 'failed', retryable: true } });
+    };
+    await session.connectToDevice('g2_l', deviceFor('g2_l'));
+    expect(session.getSnapshot().g2.left).toMatchObject({ phase: 'error', connected: false, generation: null, mtu: null, discoveredGatt: null });
+    transport.connectionMutator = (connection) => {
+      Object.assign(connection, { discoveredGatt: [{ uuid: '180a', characteristics: ['2a29'] }] });
+    };
+    await session.retry('g2_l');
+    expect(session.getSnapshot().g2.left).toMatchObject({
+      phase: 'ready', generation: 2, discoveredGatt: [{ uuid: '180a', characteristics: ['2a29'] }],
+    });
+    await session.disconnect('g2_l');
+    expect(session.getSnapshot().g2.left.discoveredGatt).toBeNull();
+  });
+
+  it('ignores a late subscription failure after a newer connection is requested', async () => {
+    const transport = createTransport();
+    const session = createSession(transport);
+    let completeOld!: (result: Outcome<void>) => void;
+    const oldSubscription = new Promise<Outcome<void>>((resolve) => { completeOld = resolve; });
+    let first = true;
+    transport.connectionMutator = (connection) => {
+      if (first) {
+        first = false;
+        Object.assign(connection, { discoveredGatt: [{ uuid: '180f', characteristics: ['2a19'] }] });
+        connection.subscribe = () => oldSubscription;
+      } else {
+        Object.assign(connection, { discoveredGatt: [{ uuid: '180a', characteristics: ['2a29'] }] });
+      }
+    };
+    const oldAttempt = session.connectToDevice('g2_l', deviceFor('g2_l'));
+    await waitFor(() => session.getSnapshot().g2.left.phase === 'subscribing');
+    const newAttempt = session.connectToDevice('g2_l', deviceFor('g2_l'));
+    completeOld({ ok: false, error: { code: 'subscribe_failed', message: 'late', retryable: true } });
+    await oldAttempt;
+    await newAttempt;
+    expect(session.getSnapshot().g2.left).toMatchObject({
+      phase: 'ready', generation: 2, discoveredGatt: [{ uuid: '180a', characteristics: ['2a29'] }],
+    });
+  });
+
   it('scans deterministically, connects G2 right/left, authenticates, pairs R1 and syncs time from the injected clock', async () => {
     const transport = createTransport();
     const session = createSession(transport);
@@ -377,6 +423,8 @@ describe('companion session with fake transport', () => {
     await connecting;
     const snapshot = session.getSnapshot();
     expect(snapshot.g2.right.phase).toBe('disconnected');
+    expect(snapshot.g2.settings.firmwareLeft).toBeNull();
+    expect(snapshot.g2.settings.firmwareRight).toBeNull();
     expect(snapshot.g2.right.connected).toBe(false);
     expect(snapshot.g2.right.generation).toBeNull();
     expect(snapshot.logs.some((entry) => entry.label === 'LATE_RESULT_IGNORED')).toBe(true);
@@ -396,6 +444,7 @@ describe('companion session with fake transport', () => {
     transport.connectionMutator = (connection) => {
       if (!failFirstMtu) return;
       failFirstMtu = false;
+      Object.assign(connection, { discoveredGatt: [{ uuid: '180f', characteristics: ['2a19'] }] });
       connection.requestMtu = async () => ({ ok: false, error: mtuError });
     };
     await session.connectToDevice('g2_r');
@@ -403,16 +452,25 @@ describe('companion session with fake transport', () => {
     let snapshot = session.getSnapshot();
     expect(snapshot.g2.right.phase).toBe('error');
     expect(snapshot.g2.right.connected).toBe(false);
+    expect(snapshot.g2.right.generation).toBeNull();
+    expect(snapshot.g2.right.mtu).toBeNull();
+    expect(snapshot.g2.right.discoveredGatt).toBeNull();
     expect(snapshot.errorState?.code).toBe('mtu_failed');
     expect(snapshot.logs[0]?.label).toBe('MTU_FAILED');
 
+    transport.connectionMutator = (connection) => {
+      Object.assign(connection, { discoveredGatt: [{ uuid: '180a', characteristics: ['2a29'] }] });
+    };
     await session.retry('g2_r');
+    transport.connectionMutator = null;
     snapshot = session.getSnapshot();
     expect(snapshot.g2.right.phase).toBe('ready');
     expect(snapshot.errorState).toBeNull();
     expect(snapshot.g2.right.generation).toBe(2);
+    expect(snapshot.g2.right.discoveredGatt).toEqual([{ uuid: '180a', characteristics: ['2a29'] }]);
 
     await session.disconnect('g2_r');
+    expect(session.getSnapshot().g2.right.discoveredGatt).toBeNull();
     transport.connectionMutator = (connection) => {
       connection.authResult = 1;
     };
@@ -613,6 +671,8 @@ describe('companion session with fake transport', () => {
     await pending;
     const snapshot = session.getSnapshot();
     expect(snapshot.g2.right.phase).toBe('disconnected');
+    expect(snapshot.g2.settings.firmwareLeft).toBeNull();
+    expect(snapshot.g2.settings.firmwareRight).toBeNull();
     expect(snapshot.g2.right.connected).toBe(false);
     expect(snapshot.g2.timeSync.status).toBe('idle');
     expect(snapshot.errorState).toBeNull();
@@ -652,6 +712,8 @@ describe('companion session with fake transport', () => {
     expect(snapshot.disposed).toBe(true);
     expect(snapshot.scan.status).toBe('idle');
     expect(snapshot.g2.right.phase).toBe('disconnected');
+    expect(snapshot.g2.settings.firmwareLeft).toBeNull();
+    expect(snapshot.g2.settings.firmwareRight).toBeNull();
     expect(connection.disconnectCalls).toBeGreaterThanOrEqual(1);
     expect(transport.disposed).toBe(true);
     expect(transport.scanSignals[0]?.aborted).toBe(true);

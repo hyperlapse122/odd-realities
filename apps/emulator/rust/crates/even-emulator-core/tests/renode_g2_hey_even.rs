@@ -86,7 +86,6 @@ fn is_voice_wake(ctrl: &Value) -> bool {
 }
 
 #[test]
-#[cfg_attr(not(feature = "full-schema-tests"), ignore = "requires externally supplied full wire schema")]
 fn g2_hey_even_wakes_even_ai_through_the_codec() {
     let Some(session) = start_authed_session("G2 Hey Even Renode test") else {
         return;

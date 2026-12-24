@@ -4,6 +4,15 @@ import { R1DfuProto } from '../src/dfu/r1-dfu-proto.js';
 import { requireValue } from './helpers.js';
 
 describe('R1DfuProtoTest', () => {
+  it('keeps both official firmware pins available', () => {
+    expect(R1DfuProto.VERSION).toBe('2.5.1.0007');
+    expect(R1DfuProto.APPLICATION_SIZE).toBe(624_852);
+    expect(R1DfuProto.ARCHIVE_SHA256).toBe('488a941ab47afc04d63863e26285fc62a02e1f566a9c62b4b42c2cc2fe0435a6');
+    expect(R1DfuProto.PREVIOUS.VERSION).toBe('2.5.0.0005');
+    expect(R1DfuProto.PREVIOUS.ARCHIVE_SHA256).toBe('8f54bee3ae7eea0b3a442dd59201eedf07262a17e54130fa4e018f4cad94a0e8');
+    expect(Object.isFrozen(R1DfuProto.PREVIOUS)).toBe(true);
+  });
+
   it('commandPayloadsAndCrc', () => {
     expect(R1DfuProto.crc32(encodeUtf8('123456789'))).toBe(0xcbf43926);
     expect(R1DfuProto.createObjectPayload(2, 4096)).toEqual(

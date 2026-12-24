@@ -31,6 +31,20 @@
       "notes": "Firmware research baseline. Physical-device compatibility remains unverified."
     },
     {
+      "component": "g2-firmware",
+      "version": "2.5.1.12",
+      "evidence": "knowledge/docs/analysis/release-251.md",
+      "status": "emulator-partial",
+      "notes": "Both lenses reported 2.5.1.12 in a Renode session with R1 2.5.0.0005. No physical transfer."
+    },
+    {
+      "component": "r1-firmware",
+      "version": "2.5.1.0007",
+      "evidence": "knowledge/docs/analysis/release-251.md",
+      "status": "unverified",
+      "notes": "Announced version only. No distribution hash or device capture."
+    },
+    {
       "component": "protocol-specification",
       "version": "unversioned",
       "evidence": "knowledge/docs/protocols/communication.md",

@@ -22,7 +22,7 @@ class EvenOtaTest {
     private fun bundleFile(): File {
         val file = File(firmwareCacheRoot(), "g2/${EvenOta.VERSION}/bundle.bin")
         assumeTrue(
-            "firmware cache absent at ${file.path}; run python3 knowledge/tools/update/fetch_firmware.py ensure --device g2",
+            "firmware cache absent at ${file.path}; run python3 knowledge/tools/update/fetch_firmware.py ensure --device g2 --version 2.5.1.12",
             file.isFile
         )
         return file
@@ -39,7 +39,7 @@ class EvenOtaTest {
     @Test
     fun parsesAndValidatesLatestPinnedG2Bundle() {
         val bundle = EvenOta.parse(bundleFile().readBytes())
-        assertEquals("2.5.0.14", bundle.version)
+        assertEquals("2.5.1.12", bundle.version)
         assertEquals(EvenOta.BUNDLE_SHA256, bundle.sha256)
         assertEquals(6, bundle.components.size)
         assertEquals(EvenOta.EXPECTED_COMPONENTS, bundle.components.map { it.name })
@@ -50,9 +50,16 @@ class EvenOtaTest {
         assertNotNull(main.main)
         assertEquals(0x04, main.main!!.flags)
         assertEquals(0x00438000, main.main!!.runBase)
-        assertEquals(0x931F99B6L, main.main!!.crc32)
+        assertEquals(0x6A4747A2L, main.main!!.crc32)
         assertTrue(bundle.caseImageSize != null && bundle.caseImageSize!! > 0)
         EvenOta.assertPinnedLatest(bundle)
+        val payload = bundle.components.first().payload
+        payload[0] = (payload[0].toInt() xor 1).toByte()
+        try {
+            EvenOta.assertPinnedLatest(bundle)
+            fail("Changed component accepted")
+        } catch (_: EvenOta.OtaException) {
+        }
     }
 
     @Test

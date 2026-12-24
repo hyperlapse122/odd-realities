@@ -31,14 +31,23 @@ export const DfuObjType = {
 export class R1DfuProto {
   private constructor() {}
 
-  static readonly VERSION = '2.5.0.0005';
+  /** Known archived release. Hash pins identify bytes, not the firmware signer. */
+  static readonly PREVIOUS = Object.freeze({
+    VERSION: '2.5.0.0005',
+    ARCHIVE_SHA256: '8f54bee3ae7eea0b3a442dd59201eedf07262a17e54130fa4e018f4cad94a0e8',
+    APPLICATION_SHA256: '2cb544e05413dec300f1b6e490af722c7e68c9b308ba085dc6353b1344a7bc1c',
+    APPLICATION_SIZE: 619_252,
+    DAT_SHA256: '266029c48a43382f7ccbe3a6ee07683aed2164f3a198ceaa966d96fb0c26a0d1',
+    DAT_SIZE: 141,
+  });
+  static readonly VERSION = '2.5.1.0007';
   static readonly ARCHIVE_SHA256 =
-    '8f54bee3ae7eea0b3a442dd59201eedf07262a17e54130fa4e018f4cad94a0e8';
+    '488a941ab47afc04d63863e26285fc62a02e1f566a9c62b4b42c2cc2fe0435a6';
   static readonly APPLICATION_SHA256 =
-    '2cb544e05413dec300f1b6e490af722c7e68c9b308ba085dc6353b1344a7bc1c';
-  static readonly APPLICATION_SIZE = 619_252;
+    'd3363ee5573ccd69204643229b06c0b6ecf7a0fd55f5dc8f4b2b5e0fc029d43c';
+  static readonly APPLICATION_SIZE = 624_852;
   static readonly DAT_SHA256 =
-    '266029c48a43382f7ccbe3a6ee07683aed2164f3a198ceaa966d96fb0c26a0d1';
+    '9dc8c79fdfb6ecd3d1dbad937b72a35f9b13cf60ae527440efe269a264e7eeae';
   static readonly DAT_SIZE = 141;
   static readonly PACKET_BYTES = 20;
   static readonly PRN_INTERVAL = 12;

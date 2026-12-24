@@ -1,4 +1,14 @@
-# Even R1 2.5.0.0005 on Renode 1.17.1
+# Even R1 on Renode 1.17.1
+
+## Release profiles verified on 2026-12-24
+
+Set `EVEN_TEST_R1_VERSION=2.5.1.0007` or `2.5.0.0005` for the Rust boot and sensor tests. Use `EVEN_REQUIRE_RENODE=1` to require the runtime. Provision the matching [official image](../../../knowledge/docs/analysis/r1-251.md) first.
+
+The new application loads at `0x27000`, with SP `0x2003A7D0` and reset vector `0x27489` (Thumb). The shim selects release-specific instruction and data addresses. The HRV callback moves from `0x72680` to `0x73FAC`. The sensor test supplies synthetic measurements to the hardware model and requires application-generated wire notifications for HR 72, SpO2 96 and HRV 64. This exercises serialization and event delivery. It cannot establish optical accuracy or the rate of spurious readings.
+
+The DFU model accepts the original application and init packet, then runs the installed image and checks pairing after restart. Radio timing, vendor signature acceptance on hardware and the physical bootloader remain outside this model.
+
+## Historical baseline for 2.5.0.0005
 
 Board model: `apps/emulator/renode_assets/r1/` (loaded by the Rust `R1ExecutorAdapter` in `even-emulator-core::backend::renode::r1`).
 

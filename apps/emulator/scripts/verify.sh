@@ -12,8 +12,14 @@ case "$FIRMWARE_CACHE" in
 esac
 export EVEN_FIRMWARE_CACHE="$FIRMWARE_CACHE"
 G2_BUNDLE="$FIRMWARE_CACHE/g2/2.5.0.14/bundle.bin"
-R1_APP="$FIRMWARE_CACHE/r1/2.5.0.0005/application.bin"
-R1_DAT="$FIRMWARE_CACHE/r1/2.5.0.0005/application.dat"
+R1_VERSION="${EVEN_TEST_R1_VERSION:-2.5.0.0005}"
+case "$R1_VERSION" in
+  2.5.0.0005) R1_SIZE=619252 ;;
+  2.5.1.0007) R1_SIZE=624852 ;;
+  *) echo "Unsupported R1 version" >&2; exit 1 ;;
+esac
+R1_APP="$FIRMWARE_CACHE/r1/$R1_VERSION/application.bin"
+R1_DAT="$FIRMWARE_CACHE/r1/$R1_VERSION/application.dat"
 
 echo "== rust workspace tests =="
 # Required Renode verification ensures the external cache before running tests. Without
@@ -109,9 +115,9 @@ else
 fi
 if [ -f "$R1_APP" ] && [ -f "$R1_DAT" ]; then
   "$EMU" firmware inspect "$R1_DAT" >/tmp/even-fw-r1.json
-  node -e "const d=require('/tmp/even-fw-r1.json'); if(d.kind!=='NordicDFUInitPacket'||d.init.firmware_size!==619252) process.exit(1); console.log('R1 init packet inspect ok');"
+  node -e "const d=require('/tmp/even-fw-r1.json'); if(d.kind!=='NordicDFUInitPacket'||d.init.firmware_size!==$R1_SIZE) process.exit(1); console.log('R1 init packet inspect ok');"
 else
-  echo "R1 firmware cache absent at $FIRMWARE_CACHE/r1/2.5.0.0005; skipping R1 init packet inspect"
+  echo "R1 firmware cache absent at $FIRMWARE_CACHE/r1/$R1_VERSION; skipping R1 init packet inspect"
 fi
 
 echo "== verify ok =="

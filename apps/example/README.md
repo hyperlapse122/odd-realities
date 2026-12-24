@@ -7,8 +7,8 @@
 - Native dependencies: `react-native-ble-plx` 3.5.1, EvenAudio, EvenLc3, SDK bindings EvenBond and EvenDiscovery, and the Android-only local EvenNotifications module are linked with Expo config. Hardware BLE is the default transport.
 - The emulator bridge supplies synthetic lens addresses for R1-to-G2 binding. R1 pairAuth establishes a modeled bond, and the stock R1 firmware must acknowledge binding. The app reports OS bonding as skipped throughout this flow.
 - OS R1 bonding uses EvenBond on Android hardware only. iOS exposes CoreBluetooth UUIDs, not MAC addresses, so OS bonding and real R1-to-G2 binding stay unavailable there; ring binding reports that restriction explicitly.
-- Session state resets on restart. Feature data survives a restart as files in the app Document directory (`src/storage/document-storage.ts`): Tools settings in `tools_settings.json` (notification preferences/whitelist, notes, quicklist, weather/calendar edits, last translation, ring ownership), G2 Apps notes and quicklist in `g2_apps_data.json`, and GoMore data in `go_more_raw.tsv`, `go_more_raw_export.tsv`, `health_ready.json`, and `gomore_pkey.txt`. Each write goes to a temporary file that then replaces the old one, and read or write failures appear as the feature's storage error. An Android OS bond is OS-owned state that can also survive. Signal and console logs are bounded and redact auth payloads, keys, and tokens.
-- Firmware: Info states that firmware is not bundled and is fetched on demand from the official pinned URLs. Nothing is downloaded at launch.
+- Session state resets on restart. Feature data survives a restart as files in the app Document directory (`src/storage/document-storage.ts`): Tools settings in `tools_settings.json` (notification preferences/whitelist, notes, quicklist, weather/calendar edits, last translation, ring ownership), G2 Apps notes and quicklist in `g2_apps_data.json`, and GoMore data in transport-scoped `go_more_raw.hardware.tsv`, `go_more_raw.renode.tsv` or `go_more_raw.unknown.tsv`, transport-scoped `go_more_raw_export.<backend>.tsv`, `health_ready.json`, and `gomore_pkey.txt`. Each write goes to a temporary file that then replaces the old one, and read or write failures appear as the feature's storage error. An Android OS bond is OS-owned state that can also survive. Signal and console logs are bounded and redact auth payloads, keys, and tokens.
+- Firmware: Info states that firmware is not bundled and is fetched on demand from the official pinned URLs. Nothing is downloaded at launch. The Firmware panel shows the connected versions separately from the G2 2.5.1.12 and R1 2.5.1.0007 packages. Hardware R1 DFU remains unavailable because signer authenticity and physical transfer have not been verified. The Terminal demo uses BLE. For remote access use the [official pairing flow](../../knowledge/docs/analysis/release-251.md).
 - Not used: EAS, `expo-updates`, Expo Go, Appium, Maestro, Detox, or any production mock connection.
 
 ## Navigation
@@ -38,6 +38,14 @@ The Node integration tests for the shared companion session live in `apps/emulat
 Required host tools for native evidence: Node, pnpm, Xcode, CocoaPods, `xcodegen`, Android SDK/platform-tools, `adb`, Python 3, and a booted iOS Simulator plus Android emulator. `python3` is used only with the standard library; the Android driver runs only `adb` and Python stdlib.
 
 ## Session boundaries
+
+`sessionDiagnostics(session.getSnapshot())` produces a read-only report from the current SDK snapshot. It includes the backend, observed connection phases, MTUs, G2 firmware version strings, setup operation states and GATT service and characteristic UUIDs already discovered by the native BLE transport. Transports that do not expose the inventory report it as unavailable. It does not initiate BLE discovery or writes. Device IDs, error text, logs, packet data and feature payloads are excluded. R1 firmware is not included because it is owned by the Example's health feature rather than the SDK session snapshot. Treat the report as a snapshot, not evidence that a command or a physical device was tested.
+
+```ts
+import { sessionDiagnostics } from '@hyperlapse122/odd-realities-react-native/session';
+
+const report = sessionDiagnostics(session.getSnapshot());
+```
 
 `CompanionSession` owns transport selection, scan, per-role link lifecycle and epochs, bounded per-role operation queues, and immutable snapshot publication. Protocol owners use the narrow `SessionHost` and `ProtocolOwner` interfaces in `packages/react-native/src/session/session-host.ts` for logging, redaction, error state, clock/timeout, current-link fencing, active-link lookup, admission, and bond-capable transport access.
 

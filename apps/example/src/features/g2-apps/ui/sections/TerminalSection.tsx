@@ -12,6 +12,8 @@ export function TerminalSection({ state, g2Ready, presenter }: AppsSectionProps)
   const [prompt, setPrompt] = useState("Show me today's schedule");
   return (
     <PanelCard testID={`apps-section-${SECTION.id}`}>
+      <Text>G2 Terminal demo</Text>
+      <Text>For remote access, run even-terminal --cloud (0.20.2) and scan the QR code in Even App 2.5.1. This demo cannot pair with Even Cloud.</Text>
       <InfoRow label="Status" value={term.status} />
       <InfoRow label="Session" value={term.sessionId?.toString() ?? '-'} />
       <InfoRow label="Agents" value={term.agents.join(', ') || '-'} />

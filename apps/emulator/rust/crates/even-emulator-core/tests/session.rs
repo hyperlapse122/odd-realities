@@ -84,7 +84,6 @@ fn r1_frames(result: &Value) -> Vec<r1_frame::R1Frame> {
 }
 
 #[test]
-#[cfg_attr(not(feature = "full-schema-tests"), ignore = "requires externally supplied full wire schema")]
 fn g2_auth_role_evenhub_click() {
     let Some(session) = g2() else {
         return;
@@ -203,7 +202,6 @@ fn r1_pair_status_health() {
 }
 
 #[test]
-#[cfg_attr(not(feature = "full-schema-tests"), ignore = "requires externally supplied full wire schema")]
 fn bundled_scenarios_run() {
     let Some(config) = common::both_config("bundled scenarios") else {
         return;

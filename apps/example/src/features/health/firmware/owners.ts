@@ -459,6 +459,10 @@ export class R1DfuOwner implements R1FeatureOwner {
       this.reportFailure('r1_dfu_busy', 'An R1 DFU transfer is already running');
       return;
     }
+    if (snapshot.backend !== 'renode') {
+      this.reportFailure('r1_image_unavailable', 'R1 DFU is available only in Renode until hardware transfer and signer verification are established');
+      return;
+    }
     if (snapshot.r1.osBond.status === 'failed') {
       const message = `R1 DFU requires a confirmed OS bond/security: ${snapshot.r1.osBond.detail}`;
       patchFirmwareState(this.host, (firmware) => ({

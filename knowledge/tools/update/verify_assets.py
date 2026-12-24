@@ -69,7 +69,12 @@ EXPECTED_FIRMWARE_HASHES = {
     '2cb544e05413dec300f1b6e490af722c7e68c9b308ba085dc6353b1344a7bc1c': 'R1 2.5.0.0005 application.bin',
     '266029c48a43382f7ccbe3a6ee07683aed2164f3a198ceaa966d96fb0c26a0d1': 'R1 2.5.0.0005 application.dat',
 }
-FORBIDDEN_FIRMWARE_SIZES = {4591169, 619252, 141}
+NEW_R1_HASHES = {
+    '488a941ab47afc04d63863e26285fc62a02e1f566a9c62b4b42c2cc2fe0435a6': 'R1 2.5.1.0007 archive',
+    'd3363ee5573ccd69204643229b06c0b6ecf7a0fd55f5dc8f4b2b5e0fc029d43c': 'R1 2.5.1.0007 application.bin',
+    '9dc8c79fdfb6ecd3d1dbad937b72a35f9b13cf60ae527440efe269a264e7eeae': 'R1 2.5.1.0007 application.dat',
+}
+FORBIDDEN_FIRMWARE_SIZES = {4591169, 619252, 141, 625483, 624852}
 FORBIDDEN_FIRMWARE_DIR = 'examples/android/app/src/main/assets/firmware'
 REQUIRED = [
     'README.md', 'knowledge/docs/README.md', 'knowledge/docs/protocols/communication.md', 'knowledge/docs/protocols/r1-health.md',
@@ -372,6 +377,23 @@ def main():
                 errors.append(f"firmware README missing R1 {key} {app.get(key)}")
         if r1.get('sourceSha256') not in fw_doc:
             errors.append('firmware README missing R1 zip hash')
+        r1_new = json.loads((root / 'knowledge/specs/firmware/versions/r1-2.5.1.0007.metadata.json').read_text())
+        for key, expected in (
+            ('version', '2.5.1.0007'),
+            ('sourceUrl', 'https://cdn.evenreal.co/firmware/2101b3849ddc3569e1bc5e23b0d18b77.zip'),
+            ('sourceSize', 625483),
+            ('sourceSha256', '488a941ab47afc04d63863e26285fc62a02e1f566a9c62b4b42c2cc2fe0435a6'),
+        ):
+            if r1_new.get(key) != expected:
+                errors.append(f'R1 2.5.1.0007 metadata {key} changed: {r1_new.get(key)}')
+        for key, expected in (
+            ('binSize', 624852),
+            ('binSha256', 'd3363ee5573ccd69204643229b06c0b6ecf7a0fd55f5dc8f4b2b5e0fc029d43c'),
+            ('datSize', 141),
+            ('datSha256', '9dc8c79fdfb6ecd3d1dbad937b72a35f9b13cf60ae527440efe269a264e7eeae'),
+        ):
+            if r1_new.get('application', {}).get(key) != expected:
+                errors.append(f'R1 2.5.1.0007 application.{key} changed')
     except Exception as e:
         errors.append(f'metadata check failed: {e}')
 
@@ -388,9 +410,9 @@ def main():
                 digest = sha256(p)
             except OSError:
                 continue
-            if digest in EXPECTED_FIRMWARE_HASHES:
-                errors.append(
-                    f'forbidden firmware binary tracked: {rel} ({EXPECTED_FIRMWARE_HASHES[digest]})')
+            if digest in (EXPECTED_FIRMWARE_HASHES | NEW_R1_HASHES):
+                label = (EXPECTED_FIRMWARE_HASHES | NEW_R1_HASHES)[digest]
+                errors.append(f'forbidden firmware binary tracked: {rel} ({label})')
     else:
         legacy = root / FORBIDDEN_FIRMWARE_DIR
         if legacy.exists():

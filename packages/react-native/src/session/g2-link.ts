@@ -100,15 +100,21 @@ export class G2Link {
     payload: Uint8Array,
     options: G2WriteOptions,
   ): Promise<Outcome<void>> {
-    const frames = G2FrameCodec.encode(
-      serviceId,
-      payload,
-      this.nextSyncId(),
-      options.syncBoth,
-      1,
-      2,
-      Math.max(record.connection.mtu, 23),
-    );
+    let frames: Uint8Array[];
+    try {
+      frames = G2FrameCodec.encode(
+        serviceId,
+        payload,
+        this.nextSyncId(),
+        options.syncBoth,
+        1,
+        2,
+        Math.max(record.connection.mtu, 23),
+      );
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      return failOutcome('invalid_g2_frame', error.message, false);
+    }
     if (frames.length === 0) {
       return failOutcome('empty_payload', 'Refusing to encode an empty G2 payload', false);
     }

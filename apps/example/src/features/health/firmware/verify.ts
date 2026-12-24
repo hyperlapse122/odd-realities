@@ -65,6 +65,18 @@ export const DEFAULT_FIRMWARE_PINS: FirmwarePins = {
   },
 };
 
+/** Use with a cache service configured with FIRMWARE_R1_PREVIOUS_SPEC. */
+export const PREVIOUS_R1_FIRMWARE_PINS: R1FirmwarePins = Object.freeze({
+  version: R1DfuProto.PREVIOUS.VERSION,
+  datSha256: R1DfuProto.PREVIOUS.DAT_SHA256,
+  datSize: R1DfuProto.PREVIOUS.DAT_SIZE,
+  binSha256: R1DfuProto.PREVIOUS.APPLICATION_SHA256,
+  binSize: R1DfuProto.PREVIOUS.APPLICATION_SIZE,
+  applicationVersion: 3,
+  hardwareVersion: 52,
+  requireSigned: true,
+});
+
 export interface VerifiedR1Package {
   readonly version: string;
   readonly dat: Uint8Array;
@@ -173,7 +185,7 @@ export class PinnedFirmwareVerifier implements FirmwareVerifierPort {
     try {
       initPacket = parseR1InitPacket(dat);
       assertValidR1InitPacket(initPacket, {
-        firmwareLength: bin.length,
+        firmware: bin,
         requireSigned: pins.requireSigned,
         applicationVersion: pins.applicationVersion,
         hardwareVersion: pins.hardwareVersion,

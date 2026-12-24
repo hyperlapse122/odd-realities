@@ -140,7 +140,9 @@ DFU.
 
 The `features` command and `GET /api/features` report the capability set of the running
 firmware. The bundled protobuf schema covers only a small independently documented
-subset. `GET /api/schema/messages` and `/api/schema/message?message=...` list the
+subset of 16 messages, including role, time, ring information, startup text and its acknowledgment.
+Menu, list and image page builders require additional definitions.
+`GET /api/schema/messages` and `/api/schema/message?message=...` list the
 available definitions. Operations that require other definitions are unavailable
 without an authorized external schema. Session APIs return an error when a message or field is unavailable. Legacy Rust
 `g2::services` builders may return an empty payload when definitions are missing.

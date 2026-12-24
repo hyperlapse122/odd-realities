@@ -14,7 +14,7 @@ use gpui_kit::{
 };
 use serde_json::Value;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use support::common::{both_config, r1_config};
 use support::{launch, settle};
 
@@ -43,20 +43,23 @@ fn open(
         .unwrap_or_else(|| panic!("{shortcut} opens the window with {marker}"))
 }
 
-/// Makes `count` short writes to the ring. Sets the returned flag once the host has made
-/// every write.
-fn send_short(host: &Entity<DeviceHost>, count: usize, cx: &mut TestAppContext) -> Arc<AtomicBool> {
-    let done = Arc::new(AtomicBool::new(false));
+/// Makes `count` short writes to the ring. Reports the number of completed writes.
+fn send_short(
+    host: &Entity<DeviceHost>,
+    count: usize,
+    cx: &mut TestAppContext,
+) -> Arc<AtomicUsize> {
+    let done = Arc::new(AtomicUsize::new(0));
     let flag = done.clone();
     // The call runs on the host thread whether or not its reply is awaited.
     drop(host.read_with(cx, |host, _| {
         host.call(move |session| {
-            for _ in 0..count {
+            for written in 1..=count {
                 session
                     .send_wire("r1", "r1", &[1, 2, 3])
                     .expect("the ring takes the write");
+                flag.store(written, Ordering::SeqCst);
             }
-            flag.store(true, Ordering::SeqCst);
         })
     }));
     done
@@ -368,10 +371,18 @@ fn both_windows_keep_up_when_the_feed_drops_old_events(cx: &mut TestAppContext) 
     let events = open(cx, device, "secondary-1", "events-count");
     let logs = open(cx, device, "secondary-3", "logs-count");
     // Three feed events per write: past the feed's 20,000 the oldest are dropped.
-    let done = send_short(&host, 7_000, cx);
+    // The uninterrupted producer advances 1,050 virtual seconds. Bound each
+    // progress interval independently, then require the entire feed to arrive.
+    let written = send_short(&host, 7_000, cx);
+    for milestone in (1_000..=7_000).step_by(1_000) {
+        settle(cx, |_| written.load(Ordering::SeqCst) >= milestone);
+        eprintln!("completed {milestone} writes");
+    }
     settle(cx, |cx| {
-        done.load(Ordering::SeqCst)
-            && host.read_with(cx, |host, cx| host.feed().read(cx).dropped() > 0)
+        host.read_with(cx, |host, cx| {
+            let feed = host.feed().read(cx);
+            feed.events().len() == 20_000 && feed.total_dropped() >= 1_000
+        })
     });
 
     let (held, log_lines) = host.read_with(cx, |host, cx| {

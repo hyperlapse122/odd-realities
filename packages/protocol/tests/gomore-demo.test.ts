@@ -70,6 +70,15 @@ describe('GoMoreDemoTest', () => {
       'run12 packet',
     );
     expect(R1HealthProtocol.parse(run12).values['calories']).toBe(0);
+    expect(R1HealthProtocol.parse(run12, { allowHeuristics: false }).values).not.toHaveProperty('calories');
+    expect(R1HealthProtocol.parse(runPacket, { allowHeuristics: false }).values['calories']).toBe(8000);
+
+    const high = requireValue(
+      RingProtocol.decode(RingProtocol.encodeV2Raw(9, 3, 8, 0, new Uint8Array(13).fill(255))),
+      'unsigned sport counters',
+    );
+    expect(R1HealthProtocol.parse(high, { allowHeuristics: false }).values)
+      .toMatchObject({ duration: 0xffffffff, calories: 0xffffffff });
 
     const temp = requireValue(
       RingProtocol.decode(
@@ -85,6 +94,7 @@ describe('GoMoreDemoTest', () => {
       'hrv packet',
     );
     expect(R1HealthProtocol.parse(hrvPacket).values['hrv']).toBe(48);
+    expect(R1HealthProtocol.parse(hrvPacket, { allowHeuristics: false }).values).toEqual({});
 
     const sys8 = requireValue(
       RingProtocol.decode(RingProtocol.encodeV2Raw(11, 1, 8, 0, new Uint8Array(1))),

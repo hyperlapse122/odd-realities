@@ -1,6 +1,6 @@
 # protobuf schema extraction (`parse_proto.py` / `extract_enums.py`)
 
-The Dart AOT code (`libapp.so`) of official app 2.5.1 retains field metadata for the generated protobuf classes. Reading blutter asm with regex and instruction patterns reconstructs `BuilderInfo` registrations into JSON. Use `RESEARCH_DIR` for an external working directory when reproducing them.
+The Dart AOT code (`libapp.so`) of official app 2.5.1 retains field metadata for generated protobuf classes. Reading blutter asm with regex and instruction patterns reconstructs `BuilderInfo` registrations into JSON. Use `RESEARCH_DIR` for an external working directory when reproducing them.
 
 ## 1. Artifacts
 
@@ -14,7 +14,7 @@ The Dart AOT code (`libapp.so`) of official app 2.5.1 retains field metadata for
 Based on the official 2.5.1 Dart generated files:
 
 - `even_connect/g2/proto/generated/**/*.pb.dart`: 28 generated files. Examples: `dashboard.pb.dart` (44 messages), `even_ai.pb.dart` (44), `EvenHub.pb.dart` (36), `terminal.pb.dart` (32), `dashboard_ext.pb.dart` (24), `conversate.pb.dart` (22), `g2_setting.pb.dart` (22), `teleprompt.pb.dart` (20), `note.pb.dart` (16), `navigation.pb.dart` (11), `translate.pb.dart` (10), `quicklist.pb.dart` (9), `health.pb.dart` (7), `ring.pb.dart` (3), `sync_info.pb.dart` (2), etc.
-- `parse_proto.py` scans both the g2 path and the g1 path (`even_connect/g1/proto/generated/**/*.pb.dart`). The 362 G2 messages in 2.5.1 are the baseline, and G1 messages are not interpreted separately.
+- `parse_proto.py` scans both the g2 path and the g1 path (`even_connect/g1/proto/generated/**/*.pb.dart`). The default count covers 362 G1/G2-path messages in 2.5.1, and G1 messages are not interpreted separately. Additional packages are outside the default output.
 - Some services are not in the schema. The file service `efs_transmit` (0xC4/0xC5/0xC6), the OTA envelope (0xAA 0x21), and R1 frames are not protobuf or are defined separately, so they are analyzed separately with asm/firmware/public captures.
 
 ## 2. Extraction method
@@ -31,7 +31,27 @@ A directory containing the following, obtained by analyzing the official app's `
   asm/even_connect/g1/proto/generated/**/*.pb.dart
 ```
 
-### 2.2 Message schema
+### 2.2 Blutter failure and coverage
+
+The locally researched Blutter commit `4a60ac648bf448c5a7596437243bcd0b9376fdf0` crashes when a synthetic `DartField` has no resolved type. Apply [the field-print patch](../../tools/analysis/blutter-dart-field.patch) to a separate checkout with `git apply --unidiff-zero /absolute/path/to/blutter-dart-field.patch` and rebuild it against the application's Dart VM version. The patch preserves the unresolved state as `<unresolved-type>`. Each inspected app produces one placeholder in Flutter `navigator.dart`. Inspect the tool's log for both analysis warnings and `exception:`. This Blutter revision catches standard exceptions and can return zero after one.
+
+After running the extractor, check the emitted registrations with an independent counter.
+
+```bash
+python3 knowledge/tools/analysis/audit_proto_coverage.py /path/to/blutter_out
+python3 -m unittest discover -s knowledge/tools/analysis/tests -v
+```
+
+To include audio, transcription, translation, MCU and vector-tile generated messages as well, use the expanded output and audit. The default output remains unchanged.
+
+```bash
+python3 knowledge/tools/analysis/parse_proto.py --all /path/to/blutter_out
+python3 knowledge/tools/analysis/audit_proto_coverage.py --all /path/to/blutter_out
+```
+
+The expanded 2.5.1 output has 394 messages and 1,434 field registrations in 38 files. The `aD` type identifies a Dart double, whose specific float or double wire encoding must be verified separately. The specialized `aQS` fallback requires the observed constants in the emitted protobuf implementation. A clean audit covers emitted generated assembly, not omitted app code or the correctness of inferred field types.
+
+### 2.3 Message schema
 
 ```bash
 python3 knowledge/tools/analysis/parse_proto.py /path/to/blutter_out
@@ -60,7 +80,7 @@ JSON example:
 }
 ```
 
-### 2.3 Enums
+### 2.4 Enums
 
 ```bash
 python3 knowledge/tools/analysis/extract_enums.py /path/to/blutter_out/objs.txt /path/to/blutter_out/proto_enums.json

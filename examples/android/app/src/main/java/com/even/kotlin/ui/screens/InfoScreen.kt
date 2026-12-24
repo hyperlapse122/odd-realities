@@ -36,7 +36,7 @@ fun InfoScreen(modifier: Modifier = Modifier) {
     ) {
         ScreenHeader(
             title = "Info",
-            subtitle = "Even Realities 2.5.0 analysis results and protocol summary"
+            subtitle = "Even Realities 2.5.0 and 2.5.1 protocol summary"
         )
 
         PanelCard(accent = Mint) {
@@ -49,7 +49,7 @@ fun InfoScreen(modifier: Modifier = Modifier) {
                 color = TextMuted
             )
             Spacer(Modifier.height(10.dp))
-            InfoRow("Original app", "com.even.sg 2.5.0 (versionCode 250)")
+            InfoRow("Original app", "com.even.sg 2.5.0 (250) and 2.5.1 (251)")
             InfoRow("Min SDK / target", "28 / 36")
             InfoRow("Language", "Kotlin (0 Java sources)")
             InfoRow("UI", "Jetpack Compose + Material 3")
@@ -57,9 +57,9 @@ fun InfoScreen(modifier: Modifier = Modifier) {
 
         PanelCard {
             SectionTitle("Analysis pipeline")
-            InfoRow("APK splits", "base + arm64_v8a + locale splits (XAPK)")
+            InfoRow("APK splits", "base + arm64_v8a + locale splits (app bundle)")
             InfoRow("DEX", "jadx 1.5.2 — Kotlin, ezw_ble, okhttp, protobuf")
-            InfoRow("Dart AOT", "blutter 3.11.5 — 69 packages, 362 messages / 1318 fields extracted")
+            InfoRow("Dart AOT", "blutter 3.11.5 — 362 messages, 1,318 fields in 2.5.0 and 1,320 in 2.5.1")
             InfoRow("Native", "Ghidra 12.2 — libehpk, libmmkv, libeven(headless)")
             InfoRow("References", "Cross-checked against public G2CC and g2-kit-unofficial protocol/capture notes")
             Spacer(Modifier.height(6.dp))

@@ -124,6 +124,8 @@ describe('buildHealthFrame daily/point payloads', () => {
       dailyMax: 55,
     });
     expect(result.values['dailyMin']).toBe(-30);
+    expect(result.values).not.toHaveProperty('hrv');
+    expect(result.summary).not.toContain('hrv=');
   });
 
   it('parses all-day activity and truncates average toward zero like Kotlin', () => {
@@ -279,6 +281,19 @@ describe('buildHealthFrame daily/point payloads', () => {
 });
 
 describe('buildHealthFrame corrupt/invalid payloads and ACKs', () => {
+  it('preserves unsigned sleep timestamps while keeping signed point timestamps', () => {
+    const sleep = new Uint8Array(32);
+    view(sleep).setUint32(12, 0x80000001, true);
+    view(sleep).setUint32(16, 0xffffffff, true);
+    const decoded = buildHealthFrame(packetFor(RingV2.MOD_HEALTH, RingV2.CMD_SLEEP, RingV2.SUB_DAILY, sleep), OPTIONS);
+    expect(decoded.values['startTs']).toBe(0x80000001);
+    expect(decoded.values['endTs']).toBe(0xffffffff);
+    const point = new Uint8Array(8);
+    view(point).setInt32(2, -1, true);
+    const hr = buildHealthFrame(packetFor(RingV2.MOD_HEALTH, RingV2.CMD_HEART_RATE, RingV2.SUB_POINT, point), OPTIONS);
+    expect(hr.values['pointTimestampSec']).toBe(-1);
+  });
+
   it('ignores truncated or inconsistent layouts without throwing or inventing values', () => {
     const cases: Array<{ readonly module: number; readonly cmd: number; readonly sub: number; readonly payload: Uint8Array; readonly absent: string }> = [
       {

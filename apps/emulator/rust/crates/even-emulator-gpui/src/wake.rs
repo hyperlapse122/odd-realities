@@ -98,7 +98,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(feature = "full-schema-tests"), ignore = "requires externally supplied full wire schema")]
     fn the_wake_up_notification_means_the_glasses_woke() {
         let payload = evenai_ctrl(7, 1, 3, Some(1), Some(1), 0);
         assert_eq!(
@@ -108,7 +107,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(feature = "full-schema-tests"), ignore = "requires externally supplied full wire schema")]
     fn other_evenai_controls_and_services_are_not_a_wake() {
         let exit = evenai_ctrl(7, 4, 3, None, None, 0);
         assert_eq!(classify(&wire_out(EVENAI_SID, &exit)), None);
