@@ -2,68 +2,118 @@ name: SDK
 on: [push, pull_request]
 permissions:
   contents: read
+concurrency:
+  group: sdk-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  checks:
+  publication:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 26
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 12.29.0
       - run: python3 scripts/public-check.py
       - run: python3 scripts/public-check.py --history
       - run: go run github.com/zricethezav/gitleaks/v8@v8.28.0 git --redact .
       - run: python3 -m unittest discover -s scripts
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - run: python3 -m unittest discover -s knowledge/tools/update/tests
-      - run: python3 scripts/compatibility.py && python3 knowledge/tools/update/verify_assets.py
-      - run: pnpm install --frozen-lockfile
+      - run: python3 scripts/compatibility.py
+      - run: python3 knowledge/tools/update/verify_assets.py
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/workspace
       - run: python3 scripts/licenses.py
       - run: pnpm audit --audit-level high
-      - run: pnpm build
-      - run: pnpm --filter @hyperlapse122/odd-realities-protocol typecheck && pnpm --filter @hyperlapse122/odd-realities-protocol test
-      - run: pnpm --filter @odd-realities/example typecheck && pnpm --filter @odd-realities/example test
+  protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/workspace
+      - run: pnpm --filter @hyperlapse122/odd-realities-protocol typecheck
+      - run: pnpm --filter @hyperlapse122/odd-realities-protocol test
       - run: pnpm test:scripts
+  example:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/workspace
+      - run: pnpm build
+      - run: pnpm --filter @odd-realities/example typecheck
+      - run: pnpm --filter @odd-realities/example test
       - run: pnpm --filter @odd-realities/example parity:check
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/workspace
+      - run: pnpm build
       - run: pnpm --filter @odd-realities/emulator typecheck
       - run: cargo test --locked -p even-emulator-core -p even-emulator-bridge --lib
       - run: cargo test --locked -p even-emulator-core --test independent_schema
-      - uses: actions/setup-java@v4
+  native:
+    name: ${{ matrix.platform }} / ${{ matrix.app }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [android, ios]
+        app: [consumer, example]
+    runs-on: ${{ matrix.platform == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/workspace
+      - if: matrix.platform == 'android'
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - run: BUILD_ANDROID=1 bash scripts/consumer.sh
+      - run: df -h .
+      - if: matrix.app == 'consumer'
+        env:
+          BUILD_ANDROID: ${{ matrix.platform == 'android' && '1' || '0' }}
+          BUILD_IOS: ${{ matrix.platform == 'ios' && '1' || '0' }}
+        run: bash scripts/consumer.sh
+      - if: matrix.app == 'example'
+        run: pnpm build
       - name: Build example on Android
+        if: matrix.app == 'example' && matrix.platform == 'android'
         working-directory: apps/example
         run: |
           pnpm exec expo prebuild --platform android --no-install
           cd android
           ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64 --max-workers=2
-  ios:
-    runs-on: macos-latest
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 26
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 12.29.0
-      - run: pnpm install --frozen-lockfile
-      - run: BUILD_IOS=1 bash scripts/consumer.sh
       - name: Build example on iOS
+        if: matrix.app == 'example' && matrix.platform == 'ios'
         working-directory: apps/example
         run: |
           pnpm exec expo prebuild --platform ios --no-install
           cd ios
           pod install
-          xcodebuild -workspace OddRealities.xcworkspace -scheme OddRealities -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -workspace OddRealities.xcworkspace -scheme OddRealities -configuration Debug -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+      - if: always()
+        run: df -h .
