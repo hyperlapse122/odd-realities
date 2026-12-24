@@ -1,6 +1,11 @@
 # Development
 
 Use Node 26, pnpm 12.29.0, Python 3.12+, OpenSSL, Git and Rust 1.100.1 for the GPUI workbench.
+With mise activated, run `mise install` at the repository root to install
+the versions in [mise.toml](mise.toml), including cargo-nextest. Install
+OpenSSL and Git separately. Without shell activation, prefix commands with
+`mise exec --`.
+
 Run these commands at the repository root. Keep external inputs outside the checkout.
 
 ```sh
@@ -20,6 +25,12 @@ python3 scripts/licenses.py
 cargo test --locked -p even-emulator-core -p even-emulator-bridge --lib
 bash scripts/consumer.sh
 ```
+
+For the full parallel test run, prepare the emulator prerequisites below,
+then run `pnpm --filter @odd-realities/emulator build` after `pnpm build`.
+The emulator tests load the native Node addon from that build. Run
+`pnpm test:parallel` for all four suites or `pnpm test:parallel protocol example`
+for the SDK and example without the emulator.
 
 Use BUILD_ANDROID=1 for a debug APK with Android SDK 37, JDK 17 and
 NDK 27.1.12297006. The script prints its temporary directory so you can
