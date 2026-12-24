@@ -634,10 +634,10 @@ export class CompanionSession<T extends SessionFeatureOwners<T> = NoSessionFeatu
           unsubscribeDisconnect();
         },
       };
+      this.active[role] = record;
       unsubscribe = connection.onNotification((notification) => {
         this.handleNotification(role, epoch, connection.generation, connection, notification);
       });
-      this.active[role] = record;
       this.apply((current) => {
         const capabilities = connection.capabilities;
         const withCaps: CompanionSnapshot = {
@@ -700,7 +700,7 @@ export class CompanionSession<T extends SessionFeatureOwners<T> = NoSessionFeatu
             });
             continue;
           }
-          await this.failActiveSetup(role, epoch, record, 'subscribe', subscribed.error);
+          await this.failActiveSetup(role, epoch, record, 'SUBSCRIBE_FAILED', subscribed.error);
           return;
         }
         this.apply((current) => {
@@ -723,7 +723,7 @@ export class CompanionSession<T extends SessionFeatureOwners<T> = NoSessionFeatu
         return;
       }
       if (!mtuOutcome.ok) {
-        await this.failActiveSetup(role, epoch, record, 'request_mtu', mtuOutcome.error);
+        await this.failActiveSetup(role, epoch, record, 'MTU_FAILED', mtuOutcome.error);
         return;
       }
       this.apply((current) =>
@@ -757,13 +757,18 @@ export class CompanionSession<T extends SessionFeatureOwners<T> = NoSessionFeatu
       readyLink = record;
     }, { bypassLimit: true }).then(() => {
       if (readyLink !== null) this.features.scheduleReady(readyLink);
-    }, (error: unknown) => {
-      if (this.isCurrentEpoch(role, epoch)) {
-        this.failConnect(role, epoch, deviceCopy, {
-          code: errorCodeOf(error, 'connect_failed'),
-          message: errorMessageOf(error),
-          retryable: true,
-        });
+    }, async (error: unknown) => {
+      if (!this.isCurrentEpoch(role, epoch)) return;
+      const failure = {
+        code: errorCodeOf(error, 'connect_failed'),
+        message: errorMessageOf(error),
+        retryable: true,
+      };
+      const record = this.active[role];
+      if (record !== undefined) {
+        await this.failActiveSetup(role, epoch, record, 'CONNECT_FAILED', failure);
+      } else {
+        this.failConnect(role, epoch, deviceCopy, failure);
       }
     });
   }
@@ -828,7 +833,7 @@ export class CompanionSession<T extends SessionFeatureOwners<T> = NoSessionFeatu
     role: ActiveRole,
     epoch: number,
     record: ActiveLink,
-    step: string,
+    label: 'SUBSCRIBE_FAILED' | 'MTU_FAILED' | 'CONNECT_FAILED',
     error: AppError,
   ): Promise<void> {
     if (!this.isCurrentEpoch(role, epoch) || this.active[role] !== record) {
@@ -851,7 +856,7 @@ export class CompanionSession<T extends SessionFeatureOwners<T> = NoSessionFeatu
       const logged = this.withLog(patched, {
         dir: 'SYS',
         tag: roleTag(role),
-        label: step === 'subscribe' ? 'SUBSCRIBE_FAILED' : 'MTU_FAILED',
+        label,
         summary: `${error.code}: ${error.message}`,
       });
       return this.withError(logged, role, error.code, error.message);
