@@ -10,7 +10,7 @@ const fixture = resolve(__dirname, 'lock-holder.mjs');
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "lock ' $ 달러-"));
+  dir = mkdtempSync(join(tmpdir(), "lock ' $ \uB2EC\uB7EC-"));
 });
 
 afterEach(() => {
