@@ -42,7 +42,7 @@
     "expo": "^58.1.4",
     "react": "^19.3.0",
     "react-native": "0.88.x",
-    "expo-modules-core": "~58.2.3",
+    "expo-modules-core": "~59.0.5",
     "react-native-ble-plx": "3.5.1",
     "@hyperlapse122/odd-realities-protocol": "0.1.0-next.0"
   },
@@ -50,7 +50,7 @@
     "expo": "catalog:",
     "react": "catalog:",
     "react-native": "catalog:",
-    "expo-modules-core": "~58.2.3",
+    "expo-modules-core": "~59.0.5",
     "react-native-ble-plx": "3.5.1",
     "typescript": "catalog:",
     "@types/react": "~19.3.0",

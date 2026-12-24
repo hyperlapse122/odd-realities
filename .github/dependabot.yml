@@ -1,14 +1,26 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
+    open-pull-requests-limit: 1
+    groups:
+      github-actions-updates:
+        patterns: ["*"]
     directory: /
     schedule:
       interval: weekly
   - package-ecosystem: npm
+    open-pull-requests-limit: 1
+    groups:
+      npm-updates:
+        patterns: ["*"]
     directory: /
     schedule:
       interval: weekly
   - package-ecosystem: cargo
+    open-pull-requests-limit: 1
+    groups:
+      cargo-updates:
+        patterns: ["*"]
     directory: /
     schedule:
       interval: weekly
