@@ -1,6 +1,6 @@
 // Run with: node --test scripts/*.test.mjs
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -23,3 +23,9 @@ for (const [signal, code] of [
     assert.deepEqual(await stopWith(signal), { code, killedBy: null });
   });
 }
+
+test('rejects inherited property names before launching suites', () => {
+  const run = spawnSync(process.execPath, [script, 'constructor'], { encoding: 'utf8' });
+  assert.equal(run.status, 2);
+  assert.match(run.stderr, /unknown suite: constructor/);
+});

@@ -15,7 +15,7 @@ const SUITES = {
 };
 
 const names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SUITES);
-const unknown = names.filter((name) => !(name in SUITES));
+const unknown = names.filter((name) => !Object.hasOwn(SUITES, name));
 if (unknown.length > 0) {
   console.error(`unknown suite: ${unknown.join(', ')} (known: ${Object.keys(SUITES).join(', ')})`);
   process.exit(2);
