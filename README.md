@@ -18,12 +18,12 @@ with read:packages and read access to both packages. Enter your GitHub
 username and use the token as the password. Keep credentials out of Git.
 Check the [releases](https://github.com/hyperlapse122/odd-realities/releases)
 for availability before installing. The SDK packages have independent versions.
-The command below installs the 0.0.1 preview. When choosing a newer React
+The command below installs the 0.1.0-next.0 preview. When choosing a newer React
 Native package, install the protocol version listed in its peer dependencies.
 
 ```sh
 npm login --scope=@hyperlapse122 --auth-type=legacy --registry=https://npm.pkg.github.com
-npm install @hyperlapse122/odd-realities-protocol@0.0.1 @hyperlapse122/odd-realities-react-native@0.0.1 expo-modules-core@58.2.3 react-native-ble-plx@3.5.1
+npm install @hyperlapse122/odd-realities-protocol@0.1.0-next.0 @hyperlapse122/odd-realities-react-native@0.1.0-next.0 expo-modules-core@58.2.3 react-native-ble-plx@3.5.1
 ```
 
 Add `react-native-ble-plx` to the Expo plugins array. In Android's manifest

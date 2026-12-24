@@ -64,6 +64,20 @@
       "evidence": "packages/react-native/package.json",
       "status": "unverified",
       "notes": "GitHub Packages preview. Android and iOS simulator builds passed. Physical BLE compatibility remains unverified."
+    },
+    {
+      "component": "sdk-protocol",
+      "version": "0.1.0-next.0",
+      "evidence": "packages/protocol/CHANGELOG.md",
+      "status": "unverified",
+      "notes": "GitHub Packages preview for Even 2.5.1. Physical device compatibility remains unverified."
+    },
+    {
+      "component": "sdk-react-native",
+      "version": "0.1.0-next.0",
+      "evidence": "packages/react-native/CHANGELOG.md",
+      "status": "unverified",
+      "notes": "GitHub Packages preview for Even 2.5.1. Physical device compatibility remains unverified."
     }
   ]
 }
