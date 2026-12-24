@@ -438,8 +438,18 @@ class DriverChannel {
         body += chunk;
       });
       request.on('end', () => {
+        let result;
+        try {
+          result = JSON.parse(body);
+        } catch {
+          response.writeHead(400).end();
+          return;
+        }
+        if (!Number.isSafeInteger(result?.seq) || result.seq < 1) {
+          response.writeHead(400).end();
+          return;
+        }
         this.reply(response, { ok: true });
-        const result = JSON.parse(body);
         const waiter = this.pending.get(result.seq);
         if (waiter !== undefined) {
           this.pending.delete(result.seq);

@@ -1,4 +1,4 @@
-import { decodeUtf8 } from '../byte/utf8.js';
+import { decodePaddedText } from './padded-text.js';
 import { encodeHex } from '../hex.js';
 
 export interface SystemInfo {
@@ -16,7 +16,7 @@ export class RingV2Codec {
     if (payload.length === 0) {
       return { hw: null, sw: null, serial: null, raw };
     }
-    const ascii = decodeUtf8(payload).replace(/\u0000+$/, '');
+    const ascii = decodePaddedText(payload);
     const texts: string[] = [];
     for (const match of ascii.matchAll(/[\x20-\x7e]{4,}/g)) {
       const text = match[0].trim();

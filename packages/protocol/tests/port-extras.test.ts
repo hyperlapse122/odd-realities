@@ -174,3 +174,11 @@ describe('ProtocolPortExtras', () => {
     ]);
   });
 });
+
+it('ignores trailing NUL padding without losing the original packet bytes', () => {
+  const bytes = new Uint8Array(32768);
+  bytes.set([65, 66, 67, 68]);
+  const parsed = RingV2Codec.parseSystemInfo(bytes);
+  expect(parsed.raw).toHaveLength(bytes.length * 2);
+  expect(parsed.hw).toBe('ABCD');
+});

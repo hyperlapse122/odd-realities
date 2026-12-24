@@ -1,3 +1,4 @@
+import { decodePaddedText } from './padded-text.js';
 import { computeCrc32, computeEvenCrc32c } from '../byte/crc32.js';
 import {
   readU16Le,
@@ -651,7 +652,7 @@ export class RingProtocol {
     const status = packet.payload[0]!;
     const prefixByte = packet.payload.length > 1 ? packet.payload[1]! : 0;
     const raw = packet.payload.length > 2 ? packet.payload.slice(2) : EMPTY;
-    const uuid = decodeUtf8(raw).replace(/\u0000+$/, '');
+    const uuid = decodePaddedText(raw);
     return { status, uuid, prefixByte };
   }
 

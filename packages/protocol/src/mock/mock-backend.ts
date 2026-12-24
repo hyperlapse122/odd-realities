@@ -39,7 +39,9 @@ export class MockBackend {
   static translate(text: string, targetLang: string): string {
     const trimmed = text.trim();
     if (trimmed.length === 0) return '';
-    const normalized = trimmed.replace(/[?.!]+$/, '').toLowerCase();
+    let end = trimmed.length;
+    while (end > 0 && '?.!'.includes(trimmed.charAt(end - 1))) end--;
+    const normalized = trimmed.slice(0, end).toLowerCase();
     switch (targetLang.toLowerCase()) {
       case 'en':
         return EN_TO_EN[normalized] ?? `[Mock EN] ${trimmed}`;

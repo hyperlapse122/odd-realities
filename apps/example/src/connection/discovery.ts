@@ -19,7 +19,7 @@ export const INITIAL_DISCOVERY: DiscoveryState = { emulators: [], error: null };
 /** Brackets an IPv6 host and percent-encodes its `%scope` zone (RFC 6874), which a link-local address needs. */
 function urlHost(host: string): string {
   const bare = host.replace(/\.$/, '');
-  return bare.includes(':') ? `[${bare.replace('%', '%25')}]` : bare;
+  return bare.includes(':') ? `[${bare.replaceAll('%', '%25')}]` : bare;
 }
 
 /** Reads TXT `v=1`, `path`, `backend`, `fw`; any other version or value is not this contract. */
@@ -27,6 +27,7 @@ export function emulatorFromService(service: DiscoveredService): DiscoveredEmula
   const { txt } = service;
   if (txt.v !== '1') return null;
   if (txt.backend !== 'renode' || txt.fw !== '1') return null;
+  if (!/^(?:[a-zA-Z0-9._-]+|[a-fA-F0-9.:]+:[a-fA-F0-9.:]*(?:%[a-zA-Z0-9._-]+)?)$/.test(service.host)) return null;
   const path = txt.path ?? '/';
   if (!path.startsWith('/')) return null;
   return {

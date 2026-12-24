@@ -78,6 +78,8 @@ describe('emulator discovery', () => {
     native.emit('onFound', { id: 'nofw', host: 'h', port: 1, txt: { ...TXT, fw: 'yes' } });
     native.emit('onFound', { id: 'idle', host: 'h', port: 1, txt: { ...TXT, fw: '0' } });
     native.emit('onFound', { id: 'port', host: 'h', port: 0, txt: TXT });
+    native.emit('onFound', { id: 'invalid', host: 'host@other', port: 1, txt: TXT });
+    native.emit('onFound', { id: 'zones', host: 'fe80::2%en0%extra', port: 1, txt: TXT });
     native.emit('onFound', 'garbage');
     expect(run.state().emulators).toEqual([]);
   });

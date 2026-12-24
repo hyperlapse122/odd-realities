@@ -5,6 +5,7 @@ import type { MockNote, MockQuickItem } from '../src/model/models.js';
 describe('MockBackendTest', () => {
   it('translateUsesSampleDictionaryAndFallback', () => {
     expect(MockBackend.translate('Hello', 'en')).toBe('Hello');
+    expect(MockBackend.translate('Hello' + '?!'.repeat(10000), 'en')).toBe('Hello');
     expect(MockBackend.translate('Hello', 'ja')).toBe('こんにちは');
     expect(MockBackend.translate('Hello', 'ko')).toBe('[Mock KO] Hello');
     expect(MockBackend.translate('Unknown sentence', 'en').startsWith('[Mock EN]')).toBe(true);

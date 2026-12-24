@@ -9,7 +9,7 @@ const closedChildren = new WeakSet();
 
 /** `spawn` with the child as the leader of a new process group. */
 export function spawnGroup(command, args, options = {}) {
-  const child = spawn(command, args, { ...options, detached: true });
+  const child = spawn(command, args, { ...options, shell: false, detached: true });
   child.once('close', () => closedChildren.add(child));
   return child;
 }
