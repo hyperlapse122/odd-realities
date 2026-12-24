@@ -24,7 +24,7 @@ jobs:
       - if: matrix.language == 'java-kotlin' || matrix.language == 'swift'
         uses: ./.github/actions/workspace
       - if: matrix.language == 'java-kotlin'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
