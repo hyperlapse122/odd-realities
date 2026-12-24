@@ -77,10 +77,12 @@ state before issuing commands. Call `syncGlassesClock()` only after G2 authentic
 ## Direct GATT access
 
 Call this function from a user action. Pass the role you intend to connect
-to and cancel the controller when leaving the screen. Only use devices you own.
+to and cancel the controller when leaving the screen. Break out of the scan
+before connecting so low-latency discovery stops while you use the link.
+Only use devices you own.
 
 ```ts
-import { createBlePlxTransport as createTransport, type GattConnection } from '@hyperlapse122/odd-realities-react-native';
+import { createBlePlxTransport as createTransport, type ScannedDevice as Device, type GattConnection } from '@hyperlapse122/odd-realities-react-native';
 
 export async function visit(role: 'g2_l' | 'g2_r' | 'r1', signal: AbortSignal,
   use: (link: GattConnection) => Promise<void>) {
@@ -88,16 +90,19 @@ export async function visit(role: 'g2_l' | 'g2_r' | 'r1', signal: AbortSignal,
   try {
     const access = await ble.checkAccess(signal);
     if (!access.ok) throw new Error(access.error.message);
+    let target: Device | undefined;
     for await (const device of ble.scan(signal)) {
       if (device.role !== role) continue;
-      const result = await ble.connect(device, signal);
-      if (!result.ok) throw new Error(result.error.message);
-      try {
-        await use(result.value);
-      } finally {
-        await result.value.disconnect();
-      }
-      return;
+      target = device;
+      break;
+    }
+    if (!target || signal.aborted) return;
+    const result = await ble.connect(target, signal);
+    if (!result.ok) throw new Error(result.error.message);
+    try {
+      await use(result.value);
+    } finally {
+      await result.value.disconnect();
     }
   } finally {
     await ble.dispose();
