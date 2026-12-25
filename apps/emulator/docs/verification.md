@@ -24,6 +24,12 @@ pnpm --dir apps/emulator test:bun
 - The GPUI build with the `driver` feature. With Renode and a display, `scripts/gpui-capture.sh` drives the workbench through the gpui-kit driver and saves 7 window screenshots (`device`, `device-zoom2`, `events`, `protocol-console`, `logs`, `inspector`, `scenarios`) on macOS or Linux; each is the app's own window, never the whole screen.
 - `firmware inspect` of the cached G2 EVENOTA bundle (2.5.0.14, 6 components) and R1 init packet (firmware_size 619252).
 
+## Scenario tests
+
+`pnpm emulator:test --all` runs the six bundled scenarios against the firmware and exits 0
+only when every check holds (about 10 minutes, mostly `r1_health_roundtrip`). The attended
+mode has been driven only by the gpui-kit driver, not by a person.
+
 ## Protocol vectors verified
 
 - CRC16 CCITT-FALSE and MODBUS, CRC32 IEEE, and CRC-32C vectors, including `crc32c(&[b'A';64]) == 0x405C3FFE`.

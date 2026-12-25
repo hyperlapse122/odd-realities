@@ -59,6 +59,40 @@ apps/emulator/bin/even-emu stdio
 | Native headed workbench | `cargo run -p even-emulator-gpui` | GPUI + gpui-kit device window (live lens, touchpad, ring, LAN bridge for the Expo app) plus Events, Protocol Console, Logs, Inspector and Scenarios windows; see `docs/gpui.md` |
 | Browser workbench | `serve --open` | Local static web UI plus the same HTTP API |
 
+## Scenario tests
+
+A scenario in `scenarios/` is one definition that both modes run and judge the same way.
+
+```bash
+pnpm emulator:test g2_boot_touch        # unattended: boots, runs, judges, cleans up
+pnpm emulator:test --all                # every bundled scenario, one process each
+pnpm emulator:attend g2_evenhub_page    # attended: a person gives the inputs and checks the lens
+```
+
+`even-emu test <scenario>|--all [--timeout S] [--out DIR] [--bless]` reads nothing from
+stdin. `even-emu-gpui --attend <scenario> [--out DIR] [--timeout S]` shows a card with
+what to do; the time limit does not run while it waits for you. `<scenario>` is a bundled
+name or a path to a scenario file.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | every step passed |
+| 1 | a step failed, or the time limit was reached |
+| 2 | could not run: bad scenario, missing firmware or Renode |
+| 3 | incomplete: a step was skipped or had nothing to compare with, or the window was closed |
+| 130, 143 | interrupted by SIGINT, SIGTERM |
+
+The result folder (default `target/even-test/<scenario>`) holds `report.json` with the
+verdict, firmware versions, hashes and a repro command, plus `events.jsonl`,
+`snapshot.json`, the Renode and firmware logs, and the last lens frame. Do not commit
+rendered lens images.
+
+Steps are `scenario_run` commands with an `id`, plus three the harness adds: `operate`
+(an input to give, with `ask`), `expect` (a `state` path or an `event` since the latest
+command or input, within `within_ms` of device time) and `look` (the lens against a
+reference hash per G2 firmware version). `--bless` records the hashes of a run that
+passed; it refuses a blank lens. A scenario needs at least one `expect` or `look`.
+
 ## Rust workspace
 
 | Crate | Role |

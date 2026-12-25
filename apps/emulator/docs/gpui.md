@@ -142,6 +142,22 @@ To connect the Expo app, start it with the address from the device window (a sim
 the workbench from the list it finds over DNS-SD (a phone on the same network), then enter the
 pairing code.
 
+## Attended tests
+
+`--attend <scenario>` runs a test scenario (see the emulator README) in the device window,
+with the phone bridge off. The device clock is stopped whenever no step is running, so
+device time and the lens match an unattended run. A card at the top of the right column
+names the step:
+
+- An input step takes only the input it asks for. Another one is not sent to the firmware,
+  and the card says so.
+- A lens step takes Matches (Y), Differs (N) or Skip (S). It passes only when you pick
+  Matches and the hash comparison agrees.
+
+Run, Step, Restart, scenario starts, console sends, injections and device resets are
+refused while the run owns the devices. Closing the window ends the run and writes the
+report.
+
 ## On firmware
 
 Measured on the development Mac with the shipped G2 2.5.0.14 and R1 2.5.0.0005 firmware
