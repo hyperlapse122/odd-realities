@@ -37,7 +37,6 @@ export const BUILD_INPUTS = [
   'pnpm-workspace.yaml',
   'package.json',
   'mise.toml',
-  'mise.lock',
 ];
 
 function git(repoRoot, args, env = {}) {

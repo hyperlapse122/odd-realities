@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { buildFingerprint, reusableBuild, sourceFingerprint } from '../../scripts/build-record.mjs';
@@ -41,7 +41,6 @@ beforeEach(() => {
   write('pnpm-workspace.yaml', 'catalog:\n  react-native: "0.88.2"\n');
   write('package.json', '{ "packageManager": "pnpm@12.29.0" }\n');
   write('mise.toml', '[tools]\nnode = "lts"\n');
-  write('mise.lock', '[tools.node]\nversion = "24.0.0"\n');
   write('apps/example/README.md', '# Example\n');
   write('apps/example/src/features/health/README.md', '# Health\n');
   write('apps/example/modules/even-lc3/tests/lc3.test.ts', 'test\n');
@@ -88,12 +87,15 @@ describe('a kept Release build', () => {
       ['pnpm-workspace.yaml', 'catalog:\n  react-native: "0.88.3"\n'],
       ['package.json', '{ "packageManager": "pnpm@12.30.0" }\n'],
       ['mise.toml', '[tools]\nnode = "22"\n'],
-      ['mise.lock', '[tools.node]\nversion = "24.1.0"\n'],
     ]) {
       recordBuild();
       write(path, text);
       expect(reusableBuild(recordPath, sourceFingerprint(repo)), path).toBeNull();
     }
+  });
+
+  it('fingerprints this repository, where every input exists', () => {
+    expect(sourceFingerprint(resolve(import.meta.dirname, '../../../..'))).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('is stale once the commands that build it change', () => {

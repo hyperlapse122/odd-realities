@@ -41,7 +41,7 @@ describe('a matrix run with --reuse-build', () => {
       mkdirSync(join(sourceRoot, dir), { recursive: true });
       writeFileSync(join(sourceRoot, dir, 'index.ts'), 'export {};');
     }
-    for (const name of ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'mise.toml', 'mise.lock']) {
+    for (const name of ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'mise.toml']) {
       writeFileSync(join(sourceRoot, name), '');
     }
   });
