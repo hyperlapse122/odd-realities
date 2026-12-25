@@ -19,8 +19,8 @@ BYTE_RUNS = re.compile(
     # Base64 and other unbroken encodings
     r'|[A-Za-z0-9+/=]{64,}'
 )
-# Pretty-printed arrays put one element on each line.
-LONE_BYTE = re.compile(r'^\s*(?:0x[0-9a-fA-F]{1,2}|\d{1,3}),?\s*$')
+# Pretty-printed arrays put one element on each line, and assertion diffs mark it with - or +.
+LONE_BYTE = re.compile(r'^\s*[-+]?\s*(?:0x[0-9a-fA-F]{1,2}|\d{1,3}),?\s*$')
 LONE_BYTES_SHOWN = 8
 
 

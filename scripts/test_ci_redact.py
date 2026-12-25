@@ -34,6 +34,11 @@ class RedactTest(unittest.TestCase):
         self.assertNotIn(f'{PAYLOAD[-1]},', result)
         self.assertTrue(result.endswith(']'))
 
+    def test_byte_lists_in_assertion_diffs_are_cut(self):
+        result = self.output('  Uint8Array [\n' + ''.join(f'-   {b},\n+   {b + 1},\n' for b in PAYLOAD) + '  ]\n')
+        self.assertIn('[bytes redacted]', result)
+        self.assertNotIn(f'{PAYLOAD[-1]},', result)
+
     def test_binary_and_long_lines_are_bounded(self):
         result = self.output('MZ\x00\x01' + 'word ' * 500 + '\n')
         self.assertTrue(result.startswith('MZ??word'))
