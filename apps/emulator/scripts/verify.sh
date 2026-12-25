@@ -48,6 +48,8 @@ if [ "$require_renode" = "1" ]; then
   fi
   echo "Renode available: ensuring firmware cache at $FIRMWARE_CACHE"
   python3 knowledge/tools/update/fetch_firmware.py ensure --device all --cache-dir "$FIRMWARE_CACHE"
+  # `all` is each device's default release. The R1 DFU and health tests also read this one.
+  python3 knowledge/tools/update/fetch_firmware.py ensure --device r1 --version 2.5.1.0007 --cache-dir "$FIRMWARE_CACHE"
   export EVEN_REQUIRE_RENODE=1
   echo "Renode + verified firmware cache present: requiring Renode tests"
 else
@@ -81,6 +83,8 @@ if [ "$require_renode" = "1" ]; then
 fi
 
 echo "== node bindings build + vitest + bun =="
+# The emulator imports the workspace SDK packages by their built output.
+pnpm build
 pnpm --dir apps/emulator build:native
 pnpm --dir apps/emulator build:ts
 pnpm --dir apps/emulator typecheck
