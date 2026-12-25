@@ -214,7 +214,8 @@ impl DeviceView {
 
     pub(super) fn attend(&mut self, setup: Setup, cx: &mut Context<Self>) {
         let host = self.host.clone();
-        self.attendance = Some(cx.new(|cx| Attendance::new(host, setup, cx)));
+        let focus = self.focus.clone();
+        self.attendance = Some(cx.new(|cx| Attendance::new(host, setup, focus, cx)));
     }
 
     fn answer(&self, answer: Answer, cx: &mut Context<Self>) {
@@ -223,7 +224,7 @@ impl DeviceView {
         }
     }
 
-    /// Whether the devices got the input. An attended run takes only the one it asked for.
+    /// Whether the devices got the input. An attended test takes only the one it asked for.
     fn send(&self, input: DeviceInput, cx: &mut Context<Self>) -> bool {
         match &self.attendance {
             Some(attendance) => attendance.update(cx, |attendance, cx| {
@@ -342,7 +343,7 @@ impl DeviceView {
             Lifecycle::Failed(_) => Tag::danger().small().child("Stopped with an error"),
             Lifecycle::Stopped => Tag::secondary().small().child("Stopped"),
             // The clock only moves while the run moves it, which is not a pause to end.
-            Lifecycle::Ready(_) if attended => Tag::secondary().small().child("Attended run"),
+            Lifecycle::Ready(_) if attended => Tag::secondary().small().child("Attended test"),
             Lifecycle::Ready(_) if !running => Tag::warning().small().child("Paused"),
             Lifecycle::Ready(info) => match host.stage() {
                 Some(stage) if stage < BootStage::FirstFrame && info.executes_firmware => {
@@ -532,29 +533,38 @@ impl DeviceView {
     fn render_failure(&self, message: String, cx: &mut Context<Self>) -> impl IntoElement {
         let firmware_hint = message.to_ascii_lowercase().contains("firmware");
         let renode_hint = message.contains("Renode");
+        // An attended test ends with its devices; only a new one starts them again.
+        let attended = self.host.read(cx).attended();
+        let again = if attended {
+            "run the test again"
+        } else {
+            "try again"
+        };
         v_flex()
             .id("device-failure")
+            .test_support()
             .gap_2()
             .w(px((CANVAS_W * self.zoom) as f32))
             .child(Alert::error("device-error", message).title("The devices could not start"))
             .when(firmware_hint, |this| {
                 this.child(
-                    Label::new(
-                        "Fetch the firmware with `python3 knowledge/tools/update/fetch_firmware.py ensure --device all`, then try again.",
-                    )
+                    Label::new(format!(
+                        "Fetch the firmware with `python3 knowledge/tools/update/fetch_firmware.py ensure --device all`, then {again}.",
+                    ))
                     .text_sm(),
                 )
             })
             .when(renode_hint, |this| {
                 this.child(
-                    Label::new("Install Renode, or pass --renode with its path, then try again.")
-                        .text_sm(),
+                    Label::new(format!(
+                        "Install Renode, or pass --renode with its path, then {again}."
+                    ))
+                    .text_sm(),
                 )
             })
-            .child(
-                h_flex()
-                    .gap_2()
-                    .child(
+            .when(!attended, |this| {
+                this.child(
+                    h_flex().gap_2().child(
                         Button::new("relaunch")
                             .small()
                             .label("Try again")
@@ -562,7 +572,8 @@ impl DeviceView {
                                 this.host.update(cx, |host, cx| host.relaunch(cx));
                             })),
                     ),
-            )
+                )
+            })
     }
 
     fn render_boot_steps(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {

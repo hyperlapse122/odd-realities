@@ -4,6 +4,8 @@
 
 use crate::device_host::DeviceHost;
 use crate::host::{DeviceInput, Lifecycle, RingGesture, TouchGesture};
+use crate::windows::DEVICE_CONTEXT;
+use crate::windows::device::{AttendDiffers, AttendMatches, AttendSkip};
 use even_emulator_core::harness::{
     Answer, Evidence, Job, Mode, Run, Started, Stop, Turn, Verdict, Watchdog,
 };
@@ -19,8 +21,9 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, SharedString, Styled as _, Subscription, TestSupportExt as _, Window, div, rems,
+    Action, AnyElement, App, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, SharedString, Styled as _, Subscription, TestSupportExt as _,
+    Window, div, rems,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -99,11 +102,18 @@ pub struct Attendance {
     total: usize,
     state: State,
     note: Option<SharedString>,
+    /// The device window's, which handles the card's commands.
+    focus: FocusHandle,
     _observe: Subscription,
 }
 
 impl Attendance {
-    pub fn new(host: Entity<DeviceHost>, setup: Setup, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        host: Entity<DeviceHost>,
+        setup: Setup,
+        focus: FocusHandle,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let observe = cx.observe(&host, |this, _, cx| this.follow(cx));
         Self {
             host,
@@ -114,6 +124,7 @@ impl Attendance {
             total: setup.run.step_count(),
             state: State::Booting(setup.run),
             note: None,
+            focus,
             _observe: observe,
         }
     }
@@ -335,31 +346,30 @@ impl Render for Attendance {
             },
             State::Done(ending) => (ending.counts.clone(), ending.reason.clone()),
         };
-        let skip = || {
-            Button::new("attend-skip")
+        let command = |id: &'static str, label: &'static str, action: Box<dyn Action>| {
+            let focus = self.focus.clone();
+            Button::new(id)
                 .small()
-                .ghost()
-                .label("Skip")
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.answer(Answer::Skip, cx);
-                }))
+                .label(label)
+                .tooltip_with_action(label, action.as_ref(), Some(DEVICE_CONTEXT))
+                .on_click(move |_, window, cx| focus.dispatch_action(action.as_ref(), window, cx))
         };
-        // The height is fixed so that the ring card below stays put from step to step.
+        // The minimum heights keep the ring card below in place from step to step; longer text
+        // still fits.
         v_flex()
             .id("attend-card")
             .test_support()
-            .h(rems(17.))
             .flex_shrink_0()
-            .overflow_hidden()
             .gap_2()
             .p_3()
             .w_full()
             .bg(theme.group_box)
             .border_1()
-            .border_color(theme.primary)
+            .border_color(theme.border)
             .rounded(theme.radius_lg)
             .child(
                 h_flex()
+                    .min_h(rems(1.5))
                     .justify_between()
                     .items_center()
                     .child(Label::new("Attended test").text_sm().font_semibold())
@@ -369,66 +379,51 @@ impl Render for Attendance {
             .child(
                 div()
                     .id("attend-ask")
-                    .h(rems(3.75))
+                    .min_h(rems(3.75))
                     .text_sm()
                     .font_semibold()
-                    .line_clamp(3)
                     .child(headline),
             )
             .child(
                 div()
                     .id("attend-detail")
-                    .h(rems(2.5))
+                    .min_h(rems(2.5))
                     .text_xs()
                     .text_color(muted)
-                    .line_clamp(2)
-                    .text_ellipsis()
                     .child(detail),
             )
             .child(
                 h_flex()
                     .id("attend-note")
-                    .h(rems(2.5))
+                    .min_h(rems(2.5))
                     .gap_2()
                     .items_start()
                     .text_xs()
                     .when_some(self.note.clone(), |this, note| {
                         this.child(Icon::new(IconName::Info).small().flex_shrink_0())
-                            .child(div().flex_1().min_w_0().line_clamp(2).child(note))
+                            .child(div().flex_1().min_w_0().child(note))
                     }),
             )
-            .child(h_flex().h(rems(2.)).gap_2().items_center().map(|row| {
-                let looking = matches!(&self.state, State::Asking(run)
-                    if matches!(run.turn(), Turn::NeedsLook { .. }));
+            .child(h_flex().min_h(rems(2.)).gap_2().items_center().map(|row| {
                 match &self.state {
                     State::Booting(_) | State::Working { .. } => row,
-                    State::Asking(_) if !looking => row.child(skip()),
-                    State::Asking(_) => row
-                        .child(
-                            Button::new("attend-matches")
-                                .small()
-                                .primary()
-                                .label("Matches")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.answer(Answer::Matches, cx);
-                                })),
-                        )
-                        .child(
-                            Button::new("attend-differs")
-                                .small()
-                                .outline()
-                                .label("Differs")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.answer(Answer::Differs, cx);
-                                })),
-                        )
-                        .child(skip()),
+                    State::Asking(run) => row
+                        .when(matches!(run.turn(), Turn::NeedsLook { .. }), |row| {
+                            row.child(
+                                command("attend-matches", "Matches", Box::new(AttendMatches))
+                                    .outline(),
+                            )
+                            .child(
+                                command("attend-differs", "Differs", Box::new(AttendDiffers))
+                                    .outline(),
+                            )
+                        })
+                        .child(command("attend-skip", "Skip", Box::new(AttendSkip)).ghost()),
                     State::Done(_) => row
                         .child(
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .truncate()
                                 .text_xs()
                                 .child("Close the window to finish."),
                         )
@@ -479,7 +474,10 @@ mod tests {
         };
         let owner = setup.owner();
         let host = cx.new(|cx| DeviceHost::new(config, Some(owner), cx));
-        let attendance = cx.new(|cx| Attendance::new(host, setup, cx));
+        let attendance = cx.new(|cx| {
+            let focus = cx.focus_handle();
+            Attendance::new(host, setup, focus, cx)
+        });
         attendance.update(cx, |this, cx| {
             this.on_devices(cx, |run, session| run.work(session));
             this.finish(Some(Stop::CouldNotRun("the devices died".into())), cx);

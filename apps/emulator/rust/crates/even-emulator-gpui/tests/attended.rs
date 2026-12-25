@@ -2,6 +2,7 @@
 
 mod support;
 
+use even_emulator_core::config::EmulatorConfig;
 use even_emulator_core::harness::{Job, Source, Verdict};
 use even_emulator_gpui::attend::Setup;
 use even_emulator_gpui::device_host::{DeviceHost, Refused};
@@ -30,9 +31,8 @@ impl Drop for Attended {
 
 impl Attended {
     /// Opens the workbench on a scenario that asks for one click and checks that the firmware
-    /// took it, and waits until it asks.
-    fn start(cx: &mut TestAppContext, context: &str) -> Option<Self> {
-        let emulator = g2_config(context)?;
+    /// took it.
+    fn open(cx: &mut TestAppContext, emulator: EmulatorConfig) -> Self {
         cx.executor().allow_parking();
         let folder =
             even_emulator_core::util::create_private_temp_dir("even-attended-test").unwrap();
@@ -66,12 +66,17 @@ impl Attended {
         };
         cx.update(|cx| even_emulator_gpui::run(config, Some(setup), cx));
         cx.run_until_parked();
-        let attended = Self {
+        Self {
             folder,
             window: cx.update(|cx| cx.windows()[0]),
             host: cx.update(|cx| windows::host(cx)).unwrap(),
             exits,
-        };
+        }
+    }
+
+    /// `open`, and waits until the scenario asks for the click.
+    fn start(cx: &mut TestAppContext, context: &str) -> Option<Self> {
+        let attended = Self::open(cx, g2_config(context)?);
         settle(cx, |cx| {
             attended.host.read_with(cx, |host, _| {
                 if let Lifecycle::Failed(message) = host.lifecycle() {
@@ -164,4 +169,22 @@ fn a_skipped_step_never_ends_in_a_pass(cx: &mut TestAppContext) {
     assert_eq!(report["exit_code"], 3);
     assert_eq!(report["steps"][2]["outcome"], "skipped");
     assert_eq!(attended.gestures(), 0);
+}
+
+#[gpui_kit::test]
+fn a_failed_start_could_not_run_and_offers_no_retry(cx: &mut TestAppContext) {
+    let Some(config) = g2_config("a_failed_start_could_not_run_and_offers_no_retry") else {
+        return;
+    };
+    let attended = Attended::open(
+        cx,
+        EmulatorConfig {
+            renode: Some("/usr/bin/false".into()),
+            ..config
+        },
+    );
+    let report = attended.wait_for_verdict(cx);
+    assert_eq!(report["verdict"], "could_not_run", "{report:#}");
+    assert!(attended.shows("device-failure", cx));
+    assert!(!attended.shows("relaunch", cx));
 }
