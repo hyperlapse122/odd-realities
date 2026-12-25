@@ -25,6 +25,7 @@ futures = "0.3"
 gpui-kit.workspace = true
 image = { version = "0.25", default-features = false }
 serde_json.workspace = true
+signal-hook.workspace = true
 
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }

@@ -6,6 +6,9 @@ use crate::host::{
 };
 use crate::wake::{self, WakeOutcome};
 use even_emulator_core::backend::BootStage;
+use even_emulator_core::harness::Evidence;
+use even_emulator_core::harness::Stop;
+use even_emulator_core::harness::watchdog::exit_now;
 use even_emulator_core::session::{EmulatorSession, ScenarioRun};
 use futures::{StreamExt, channel::mpsc};
 use gpui_kit::{AppContext as _, Context, Entity, Subscription, Task};
@@ -37,6 +40,8 @@ pub struct DeviceHost {
     /// The glasses' answer to the last Hey Even; kept until the next one.
     wake: Option<WakeOutcome>,
     feed: Entity<EventFeed>,
+    /// The result folder of the attended test run that owns the devices, if one does.
+    attended: Option<Evidence>,
     _drain: Task<()>,
     _quit: Subscription,
 }
@@ -46,7 +51,16 @@ impl DeviceHost {
         let (handle, events) = HostHandle::spawn(config.clone());
         let feed = cx.new(|_| EventFeed::default());
         let quit = cx.on_app_quit(|this, _| {
+            // Ahead of the shutdown, which removes the logs the report keeps.
+            let verdict = this
+                .attended
+                .as_ref()
+                .map(|evidence| evidence.conclude(Some(Stop::Closed)));
             this.handle.shutdown(QUIT_WAIT);
+            // A GPUI app exits with 0 on its own.
+            if let Some(verdict) = verdict {
+                exit_now(verdict.exit_code());
+            }
             async {}
         });
         Self {
@@ -66,9 +80,25 @@ impl DeviceHost {
             last_input: None,
             wake: None,
             feed,
+            attended: None,
             _drain: Self::drain_events(events, cx),
             _quit: quit,
         }
+    }
+
+    /// Hands the devices to an attended run: the clock stops, and everything that would
+    /// disturb the run is refused from here on. Call it right after `new`: the host takes
+    /// the pause before its first slice, so no device time passes outside the run.
+    pub fn attend(&mut self, evidence: Evidence, cx: &mut Context<Self>) {
+        self.attended = Some(evidence);
+        if self.handle.set_running(false) {
+            self.requested_running = Some(false);
+        }
+        cx.notify();
+    }
+
+    pub fn attended(&self) -> bool {
+        self.attended.is_some()
     }
 
     fn drain_events(mut events: mpsc::Receiver<HostEvent>, cx: &mut Context<Self>) -> Task<()> {
@@ -92,6 +122,9 @@ impl DeviceHost {
     /// Replaces the host with a new one. The old host shuts down first, so its bridge port is
     /// free again.
     pub fn relaunch(&mut self, cx: &mut Context<Self>) {
+        if self.attended() {
+            return;
+        }
         self.handle.shutdown(QUIT_WAIT);
         self.feed.update(cx, |feed, _| feed.begin_session());
         let (handle, events) = HostHandle::spawn(self.config.clone());
@@ -124,6 +157,11 @@ impl DeviceHost {
                     }
                     self.lifecycle = lifecycle;
                     changed = true;
+                }
+                HostEvent::RunDir(run_dir) => {
+                    if let Some(evidence) = &self.attended {
+                        evidence.attach(run_dir);
+                    }
                 }
                 HostEvent::Stage(stage) => {
                     self.stage = Some(stage);
@@ -240,18 +278,20 @@ impl DeviceHost {
     }
 
     pub fn set_running(&mut self, running: bool, cx: &mut Context<Self>) {
-        if self.is_running() != running && self.handle.set_running(running) {
+        if !self.attended() && self.is_running() != running && self.handle.set_running(running) {
             self.requested_running = Some(running);
             cx.notify();
         }
     }
 
     pub fn step(&self, ms: u32) {
-        self.handle.step(ms);
+        if !self.attended() {
+            self.handle.step(ms);
+        }
     }
 
     pub fn input(&mut self, input: DeviceInput, cx: &mut Context<Self>) {
-        if self.is_ready() && !self.handle.input(input) {
+        if !self.attended() && self.is_ready() && !self.handle.input(input) {
             self.apply(
                 vec![HostEvent::InputApplied(InputReport {
                     input,
@@ -265,7 +305,8 @@ impl DeviceHost {
     }
 
     pub fn restart(&mut self, cx: &mut Context<Self>) {
-        if (self.is_ready() || matches!(self.lifecycle, Lifecycle::Failed(_)))
+        if !self.attended()
+            && (self.is_ready() || matches!(self.lifecycle, Lifecycle::Failed(_)))
             && self.handle.restart()
         {
             self.lifecycle = Lifecycle::Booting;
@@ -284,13 +325,38 @@ impl DeviceHost {
         async move { reply.await.ok() }
     }
 
+    /// `call` for work that changes the devices. Resolves to `None` without running `f` while
+    /// an attended run owns them.
+    pub fn change<R, F>(&self, f: F) -> impl Future<Output = Option<R>> + use<R, F>
+    where
+        R: Send + 'static,
+        F: FnOnce(&EmulatorSession) -> R + Send + 'static,
+    {
+        let reply = (!self.attended()).then(|| self.handle.call(f));
+        async move { reply?.await.ok() }
+    }
+
+    /// Why `change` or a scenario was refused, for the line that reports it.
+    pub fn refusal(&self) -> &'static str {
+        if self.attended() {
+            "an attended run is in progress"
+        } else {
+            "the devices are not running"
+        }
+    }
+
     /// See `HostHandle::run_scenario`. `None` when the host stopped before the run finished.
     pub fn run_scenario(
         &self,
         run: ScenarioRun,
     ) -> impl Future<Output = Option<ScenarioOutcome>> + use<> {
-        let reply = self.handle.run_scenario(run);
-        async move { reply.await.ok() }
+        let reply = (!self.attended()).then(|| self.handle.run_scenario(run));
+        async move {
+            match reply {
+                Some(reply) => reply.await.ok(),
+                None => Some(Err("An attended run is in progress.".into())),
+            }
+        }
     }
 }
 

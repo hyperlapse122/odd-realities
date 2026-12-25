@@ -362,7 +362,9 @@ impl InspectorView {
                 failed: false,
             },
         );
-        let sent = self.host.read(cx).call(move |session| {
+        let host = self.host.read(cx);
+        let refusal = host.refusal();
+        let sent = host.change(move |session| {
             let started = Instant::now();
             session
                 .inject(device.key(), kind, payload)
@@ -379,7 +381,7 @@ impl InspectorView {
                         false,
                     ),
                     Some(Err(err)) => (format!("{summary}: {err}"), true),
-                    None => (format!("{summary}: the devices are not running"), true),
+                    None => (format!("{summary}: {refusal}"), true),
                 };
                 this.activity.insert(
                     device,
@@ -403,7 +405,9 @@ impl InspectorView {
             Device::R1 => "reset-r1",
         };
         self.busy.insert(control);
-        let reset = self.host.read(cx).call(move |session| {
+        let host = self.host.read(cx);
+        let refusal = host.refusal();
+        let reset = host.change(move |session| {
             session
                 .reset(Some(device.key()))
                 .map(|_| ())
@@ -416,10 +420,7 @@ impl InspectorView {
                 let (text, failed) = match reset {
                     Some(Ok(())) => ("Reset".to_string(), false),
                     Some(Err(err)) => (format!("Reset failed: {err}"), true),
-                    None => (
-                        "Reset failed: the devices are not running".to_string(),
-                        true,
-                    ),
+                    None => (format!("Reset failed: {refusal}"), true),
                 };
                 this.activity.insert(
                     device,

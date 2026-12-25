@@ -12,6 +12,7 @@ use futures::channel::{mpsc, oneshot};
 use futures::future::{FutureExt, Shared, select};
 use serde_json::Value;
 use std::collections::VecDeque;
+use std::path::PathBuf;
 use std::sync::mpsc as std_mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -169,6 +170,8 @@ pub struct InputReport {
 #[derive(Clone, Debug)]
 pub enum HostEvent {
     Lifecycle(Lifecycle),
+    /// Where the devices about to boot keep their logs.
+    RunDir(PathBuf),
     Stage(BootStage),
     Frame(LensFrame),
     Clock(ClockStats),
@@ -462,6 +465,7 @@ fn run(config: HostConfig, commands: std_mpsc::Receiver<Command>, out: Outbox) {
             return;
         }
     };
+    out.send(HostEvent::RunDir(session.run_dir()));
     let mut stage = StageWatch::new(&session);
     if let Err(err) = stage.during(&out, || session.start()) {
         session.stop();
@@ -887,7 +891,9 @@ impl DeviceLoop {
         if !self.running || self.failed {
             return;
         }
-        let slice = allowed.map_or(i64::from(self.slice_ms), |ms| ms.min(i64::from(self.slice_ms)));
+        let slice = allowed.map_or(i64::from(self.slice_ms), |ms| {
+            ms.min(i64::from(self.slice_ms))
+        });
         if slice == 0 {
             std::thread::sleep(DRIVEN_WAIT);
             return;
@@ -1135,9 +1141,7 @@ mod tests {
         let Some((host, mut events)) = ring_host(BridgeMode::Off) else {
             return;
         };
-        let first = collect_until(&mut events, HANG, |e| {
-            matches!(e, HostEvent::Readings(_))
-        });
+        let first = collect_until(&mut events, HANG, |e| matches!(e, HostEvent::Readings(_)));
         let Some(HostEvent::Readings(initial)) = first.last() else {
             panic!("no initial device readings");
         };
@@ -1318,16 +1322,12 @@ mod tests {
         let Some((host, mut events)) = glasses_host() else {
             return;
         };
-        collect_until(&mut events, HANG, |e| {
-            matches!(e, HostEvent::Frame(_))
-        });
+        collect_until(&mut events, HANG, |e| matches!(e, HostEvent::Frame(_)));
         host.restart();
         collect_until(&mut events, HANG, |e| {
             matches!(e, HostEvent::Lifecycle(Lifecycle::Ready(_)))
         });
-        collect_until(&mut events, HANG, |e| {
-            matches!(e, HostEvent::Frame(_))
-        });
+        collect_until(&mut events, HANG, |e| matches!(e, HostEvent::Frame(_)));
     }
 
     fn advances(steps: usize, ms: i64) -> ScenarioRun {
@@ -1557,9 +1557,7 @@ mod tests {
         let Some((_host, mut events)) = ring_host(BridgeMode::Loopback { port: Some(0) }) else {
             return;
         };
-        let seen = collect_until(&mut events, HANG, |e| {
-            matches!(e, HostEvent::Bridge(_))
-        });
+        let seen = collect_until(&mut events, HANG, |e| matches!(e, HostEvent::Bridge(_)));
         let Some(HostEvent::Bridge(BridgeStatus::Listening(info))) = seen.last() else {
             panic!("bridge did not start: {:?}", seen.last());
         };

@@ -262,7 +262,12 @@ impl ConsoleView {
         let id = self.history.begin(request);
         let host = self.host.read(cx);
         let clock_ms = host.clock().time_ms;
-        let outcome = host.call(move |session| {
+        let refused = host.attended().then(|| CallOutcome {
+            since_seq: 0,
+            time_ms: None,
+            result: Err(format!("Not sent: {}.", host.refusal())),
+        });
+        let outcome = host.change(move |session| {
             let since_seq = session.last_event_seq();
             let result = session
                 .command(method, &params)
@@ -279,7 +284,7 @@ impl ConsoleView {
             }
         });
         cx.spawn(async move |this, cx| {
-            let outcome = outcome.await;
+            let outcome = outcome.await.or(refused);
             this.update(cx, |this, cx| {
                 this.history.finish(id, outcome, clock_ms);
                 let feed = this.host.read(cx).feed().clone();
