@@ -230,3 +230,20 @@ fn a_failed_bless_run_leaves_the_scenario_alone() {
     assert_eq!(evidence.finish(None), Verdict::Failed);
     assert_eq!(folder.json("scenario.json")["steps"][0]["lens"], json!({}));
 }
+
+#[test]
+fn a_pass_whose_report_cannot_be_written_fails() {
+    let folder = Folder::new();
+    let devices = devices();
+    let steps = json!([{"id": "auth", "op": "expect", "state": "g2.auth", "equals": true}]);
+    let (evidence, mut run) = open(&folder, steps, false);
+    while run.current().is_some() {
+        run.work(&devices);
+        evidence.record(&run, &devices);
+    }
+    assert_eq!(evidence.report().verdict(), Verdict::Passed);
+    std::fs::remove_dir_all(evidence.folder()).unwrap();
+    assert_eq!(evidence.finish(None), Verdict::Failed);
+    let reason = evidence.report().reason().unwrap();
+    assert!(reason.starts_with("the report was not written"), "{reason}");
+}

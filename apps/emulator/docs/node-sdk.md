@@ -69,7 +69,7 @@ for one-off tests.
 | `command(method, params?)` | Same method surface as CLI/stdio/HTTP |
 | `screenshotPng(device?, scale?)`, `screenshot4bpp(device?)` | Lens framebuffer bytes (PNG or packed 4bpp) |
 | `files()`, `fileGet(path)`, `filePut(path, hex)`, `fileDelete(path)` | G2 storage; the firmware executor rejects `filePut` and `fileDelete` |
-| `scenarioRunFile(file)`, `scenarioRun(scenario)`, `scenarios()` | Bundled or inline deterministic scenarios |
+| `scenarioRunFile(file)`, `scenarioRun(scenario)`, `scenarios()` | Bundled or inline deterministic scenarios; a scenario whose steps have an `id` must be a valid [test scenario](../README.md#scenario-tests), and its checks are not judged here |
 | `schemaMessages()`, `schemaMessage(name)` | Available protobuf messages and field/enum metadata |
 | `close()` / `dispose()` | Stop the session and release Renode processes |
 

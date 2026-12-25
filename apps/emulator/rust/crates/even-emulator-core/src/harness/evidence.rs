@@ -84,7 +84,7 @@ fn remove_leftover(folder: &Path, name: &Path) -> std::io::Result<()> {
 }
 
 impl Inner {
-    fn write_report(&mut self) {
+    fn write_report(&mut self) -> std::io::Result<()> {
         self.report.elapsed = self.started.elapsed();
         let position = self.position;
         let age = |at: Option<Position>| {
@@ -101,10 +101,7 @@ impl Inner {
         };
         let json = self.report.to_json(self.verdict.is_some());
         let text = format!("{json:#}\n");
-        written(
-            "report.json",
-            write(&self.folder, "report.json", text.as_bytes()),
-        );
+        write(&self.folder, "report.json", text.as_bytes())
     }
 
     fn copy_logs(&self) {
@@ -151,7 +148,7 @@ impl Evidence {
             started: Instant::now(),
             summarized: false,
         })));
-        evidence.lock().write_report();
+        evidence.lock().write_report()?;
         Ok(evidence)
     }
 
@@ -234,7 +231,7 @@ impl Evidence {
                 inner.saved.lens = Some(position);
             }
         }
-        inner.write_report();
+        written("report.json", inner.write_report());
     }
 
     /// `finish`, then prints the summary once. Another thread that concludes meanwhile waits
@@ -269,13 +266,24 @@ impl Evidence {
         if inner.report.bless && inner.report.verdict() == Verdict::Passed {
             match inner.report.write_references() {
                 Ok(done) => say(done),
-                Err(why) => inner.report.stop = Some(Stop::NotRecorded(why)),
+                Err(why) => {
+                    let why = format!("the lens references were not recorded: {why}");
+                    inner.report.stop = Some(Stop::NotRecorded(why));
+                }
+            }
+        }
+        inner.verdict = Some(inner.report.verdict());
+        inner.copy_logs();
+        if let Err(err) = inner.write_report() {
+            let why = format!("the report was not written: {err}");
+            say(format!("harness: {why}"));
+            // A pass that left no report is not one.
+            if inner.report.verdict() == Verdict::Passed {
+                inner.report.stop = Some(Stop::NotRecorded(why));
             }
         }
         let verdict = inner.report.verdict();
         inner.verdict = Some(verdict);
-        inner.copy_logs();
-        inner.write_report();
         verdict
     }
 }

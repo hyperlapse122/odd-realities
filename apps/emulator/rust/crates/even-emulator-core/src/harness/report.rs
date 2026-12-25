@@ -36,7 +36,7 @@ pub enum Stop {
     Interrupted(Signal),
     /// The person closed the window.
     Closed,
-    /// A bless run passed, but its lens references could not be written.
+    /// The run passed, but its report or the lens references of a bless run could not be written.
     NotRecorded(String),
 }
 
@@ -312,9 +312,7 @@ impl Report {
             Some(Stop::Closed) if self.verdict() != Verdict::Passed => {
                 return Some("the window was closed before the run finished".into());
             }
-            Some(Stop::NotRecorded(why)) => {
-                return Some(format!("the lens references were not recorded: {why}"));
-            }
+            Some(Stop::NotRecorded(why)) => return Some(why.clone()),
             _ => {}
         }
         self.steps.iter().find_map(|step| match &step.outcome {

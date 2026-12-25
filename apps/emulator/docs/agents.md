@@ -48,7 +48,7 @@ Each line gets one JSON response with the same `id`. End with `{"id": 9, "method
 | `r1_send` | `module`, `cmd`, `sub`, `payload` hex, `status`, `serial`, `variant` | build v2 frame, send, return outgoing |
 | `schema_messages` | – | available protobuf message names |
 | `schema_message` | `message` | fields, tags, types, enum values |
-| `scenario_run` | `file` or `scenario` | deterministic scenario execution |
+| `scenario_run` | `file` or `scenario` | deterministic scenario execution; a scenario whose steps have an `id` must be a valid [test scenario](../README.md#scenario-tests), and its checks are not judged here |
 | `scenarios` | – | bundled scenario catalog |
 | `files`, `file_get`, `file_put`, `file_delete` | path/hex/base64 | G2 storage; the firmware executor rejects `file_put` and `file_delete` |
 | `frame_canvas` | device optional | PNG/4bpp hex for custom clients |
