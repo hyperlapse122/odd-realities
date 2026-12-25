@@ -26,9 +26,20 @@ pub trait Devices {
     /// Events after sequence number `since`, oldest first, at most `limit`.
     fn events_since(&self, since: u64, limit: usize) -> Vec<Value>;
     fn last_event_seq(&self) -> u64;
-    /// The G2 lens: 576x288, 4 bits per pixel.
-    fn lens(&self) -> Result<Vec<u8>, String>;
+    /// The G2 lens as it is now; an error when it cannot be read, never an earlier frame.
+    fn lens(&self) -> Result<Lens, String>;
     fn lens_png(&self) -> Result<Vec<u8>, String>;
+    /// An error when a device has died. State the emulator keeps itself, events included,
+    /// still reads as it was then.
+    fn check_alive(&self) -> Result<(), String>;
+}
+
+pub struct Lens {
+    /// The firmware has drawn since it last started. Until then the pixels are a diagnostic
+    /// canvas of the emulator's.
+    pub drawn: bool,
+    /// 576x288, 4 bits per pixel.
+    pub pixels: Vec<u8>,
 }
 
 impl Devices for EmulatorSession {
@@ -52,12 +63,20 @@ impl Devices for EmulatorSession {
         EmulatorSession::last_event_seq(self)
     }
 
-    fn lens(&self) -> Result<Vec<u8>, String> {
-        self.screenshot_4bpp("g2").map_err(|e| e.to_string())
+    fn lens(&self) -> Result<Lens, String> {
+        let frame = self.frame_since("g2", 0).map_err(|e| e.to_string())?;
+        Ok(Lens {
+            drawn: frame.seq != 0,
+            pixels: frame.fb4.ok_or("the G2 returned no frame")?,
+        })
     }
 
     fn lens_png(&self) -> Result<Vec<u8>, String> {
         self.screenshot_png("g2", 1).map_err(|e| e.to_string())
+    }
+
+    fn check_alive(&self) -> Result<(), String> {
+        EmulatorSession::check_alive(self).map_err(|e| e.to_string())
     }
 }
 
@@ -214,16 +233,24 @@ impl Run {
         }
     }
 
-    fn finish(&mut self, outcome: Outcome) {
-        self.outcomes[self.next] = outcome;
+    /// Records how the current step ended. No step passes on a dead device: a check could
+    /// have read state from before it died.
+    fn finish(&mut self, outcome: Outcome, devices: &dyn Devices) {
+        self.outcomes[self.next] = match outcome {
+            Outcome::Passed | Outcome::Unconfirmed(_) => devices
+                .check_alive()
+                .map_or_else(Outcome::Failed, |()| outcome),
+            _ => outcome,
+        };
         self.next += 1;
         self.waited = 0;
         self.ring_opening = false;
         self.ring_ready = false;
     }
 
-    fn settle(&mut self, result: Result<(), String>) {
-        self.finish(result.map_or_else(Outcome::Failed, |()| Outcome::Passed));
+    fn settle(&mut self, result: Result<(), String>, devices: &dyn Devices) {
+        let outcome = result.map_or_else(Outcome::Failed, |()| Outcome::Passed);
+        self.finish(outcome, devices);
     }
 
     fn new_cause(&mut self, devices: &dyn Devices) {
@@ -243,7 +270,7 @@ impl Run {
                     self.new_cause(devices);
                 }
                 let result = devices.command(&json);
-                self.settle(result);
+                self.settle(result, devices);
             }
             Action::Advance { ms } => {
                 let chunk = (ms - self.waited).min(UNIT_MS);
@@ -251,31 +278,32 @@ impl Run {
                     Ok(()) => {
                         self.waited += chunk;
                         if self.waited >= ms {
-                            self.finish(Outcome::Passed);
+                            self.finish(Outcome::Passed, devices);
                         }
                     }
-                    Err(e) => self.finish(Outcome::Failed(e)),
+                    Err(e) => self.finish(Outcome::Failed(e), devices),
                 }
             }
             Action::Operate { .. } => {
                 if let Err(e) = self.open_ring(devices) {
-                    self.finish(Outcome::Failed(e));
+                    self.finish(Outcome::Failed(e), devices);
                 }
             }
             Action::Expect { check, within_ms } => {
                 if self.cause_skipped {
-                    return self.finish(Outcome::Skipped);
+                    return self.finish(Outcome::Skipped, devices);
                 }
                 match evaluate(&check, self.mark, devices) {
-                    Ok(()) => self.finish(Outcome::Passed),
-                    Err(seen) if self.waited >= within_ms => self.finish(Outcome::Failed(format!(
-                        "{seen} after {within_ms} ms of device time"
-                    ))),
+                    Ok(()) => self.finish(Outcome::Passed, devices),
+                    Err(seen) if self.waited >= within_ms => self.finish(
+                        Outcome::Failed(format!("{seen} after {within_ms} ms of device time")),
+                        devices,
+                    ),
                     Err(_) => {
                         let chunk = (within_ms - self.waited).min(POLL_MS);
                         match devices.advance(chunk) {
                             Ok(()) => self.waited += chunk,
-                            Err(e) => self.finish(Outcome::Failed(e)),
+                            Err(e) => self.finish(Outcome::Failed(e), devices),
                         }
                     }
                 }
@@ -330,16 +358,16 @@ impl Run {
                 let result = devices.command(
                     &json!({"op": "inject", "device": device, "kind": kind, "payload": payload}),
                 );
-                self.settle(result);
+                self.settle(result, devices);
             }
             (Turn::NeedsInput { .. }, Answer::Skip) => {
                 self.cause_skipped = true;
-                self.finish(Outcome::Skipped);
+                self.finish(Outcome::Skipped, devices);
             }
-            (Turn::NeedsLook { .. }, Answer::Skip) => self.finish(Outcome::Skipped),
+            (Turn::NeedsLook { .. }, Answer::Skip) => self.finish(Outcome::Skipped, devices),
             _ => {
                 let outcome = self.judge(answer, devices);
-                self.finish(outcome);
+                self.finish(outcome, devices);
             }
         }
         Ok(())
@@ -351,11 +379,12 @@ impl Run {
         let Action::Look { lens, .. } = &step.action else {
             return Outcome::Failed("not a look step".into());
         };
-        let pixels = match devices.lens() {
-            Ok(pixels) => pixels,
+        let lens_now = match devices.lens() {
+            Ok(lens) if lens.drawn => lens,
+            Ok(_) => return Outcome::Failed("the firmware has not drawn yet".into()),
             Err(e) => return Outcome::Failed(format!("cannot read the lens: {e}")),
         };
-        let actual = sha256_hex(&pixels);
+        let actual = sha256_hex(&lens_now.pixels);
         let version = self.lens_version.as_deref();
         let expected = version.and_then(|v| lens.get(v));
         if answer == Answer::Differs {
@@ -374,8 +403,8 @@ impl Run {
             ));
         };
         if self.bless {
-            // Most often the look came before the firmware drew.
-            if pixels.iter().all(|byte| *byte == 0) {
+            // The display is off, or the firmware has just cleared it.
+            if lens_now.pixels.iter().all(|byte| *byte == 0) {
                 return Outcome::Failed(
                     "the lens is blank, so there is no reference to record".into(),
                 );

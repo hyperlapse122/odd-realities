@@ -15,6 +15,8 @@ struct Fake {
     ring_opens_after: i64,
     ring_init_at: RefCell<Option<i64>>,
     lens: Vec<u8>,
+    undrawn: bool,
+    dead: std::cell::Cell<bool>,
 }
 
 impl Fake {
@@ -80,8 +82,18 @@ impl Devices for Fake {
         self.events.borrow().len() as u64
     }
 
-    fn lens(&self) -> Result<Vec<u8>, String> {
-        Ok(self.lens.clone())
+    fn lens(&self) -> Result<Lens, String> {
+        Ok(Lens {
+            drawn: !self.undrawn,
+            pixels: self.lens.clone(),
+        })
+    }
+
+    fn check_alive(&self) -> Result<(), String> {
+        match self.dead.get() {
+            true => Err("no answer".into()),
+            false => Ok(()),
+        }
     }
 
     fn lens_png(&self) -> Result<Vec<u8>, String> {
@@ -283,6 +295,61 @@ fn a_look_passes_only_when_the_person_and_the_comparison_agree() {
     assert_eq!(judge(&same, Some("2.0"), Answer::Differs), "failed");
     assert_eq!(judge(&same, Some("3.0"), Answer::Differs), "failed");
     assert_eq!(judge(&same, Some("2.0"), Answer::Skip), "skipped");
+}
+
+/// The fake still answers from what it knew, as the emulator does when a Renode dies.
+#[test]
+fn no_check_passes_once_a_device_is_dead() {
+    let pixels = vec![7u8; 16];
+    for step in [
+        look("page", json!({"2.0": sha256_hex(&pixels)})),
+        look("page", json!({})),
+        json!({"id": "auth", "op": "expect", "state": "g2.auth", "equals": true}),
+    ] {
+        let devices = Fake {
+            lens: pixels.clone(),
+            ..Fake::default()
+        };
+        let mut run = run(
+            json!([step, {"id": "after", "op": "advance", "ms": 5}]),
+            Some("2.0"),
+        );
+        devices.dead.set(true);
+        run_unattended(&mut run, &devices, |_| {});
+        assert_eq!(labels(&run), ["failed", "not_run"], "{step}");
+    }
+}
+
+#[test]
+fn a_run_does_not_pass_when_a_device_dies_in_its_last_command() {
+    let devices = Fake::default();
+    let mut run = run(
+        json!([{"id": "auth", "op": "expect", "state": "g2.auth", "equals": true},
+               {"id": "last", "op": "inject", "device": "g2", "kind": "case_remove"}]),
+        None,
+    );
+    run.work(&devices);
+    devices.dead.set(true);
+    run.work(&devices);
+    assert_eq!(labels(&run), ["passed", "failed"]);
+}
+
+#[test]
+fn a_look_before_the_firmware_draws_fails_blessed_or_not() {
+    let pixels = vec![7u8; 16];
+    let devices = Fake {
+        lens: pixels.clone(),
+        undrawn: true,
+        ..Fake::default()
+    };
+    let steps = json!([look("page", json!({"2.0": sha256_hex(&pixels)}))]);
+    let scenario = Scenario::parse(&json!({"name": "t", "steps": steps}).to_string()).unwrap();
+    for bless in [false, true] {
+        let mut run = Run::new(&scenario, Some("2.0".into()), bless);
+        run_unattended(&mut run, &devices, |_| {});
+        assert_eq!(labels(&run), ["failed"], "bless: {bless}");
+        assert!(run.blessed().is_empty());
+    }
 }
 
 #[test]

@@ -185,15 +185,16 @@ fn run_one(
     if let Some(why) = job.blocker() {
         could_not_run(why);
     }
-    let session = EmulatorSession::new(job.config.clone()).and_then(|session| {
-        evidence.attach(session.run_dir());
-        session.start()?;
-        Ok(Arc::new(session))
-    });
-    let session = match session {
-        Ok(session) => session,
+    let session = match EmulatorSession::new(job.config.clone()) {
+        Ok(session) => Arc::new(session),
         Err(err) => could_not_run(format!("the devices did not start: {err}")),
     };
+    evidence.attach(session.logs());
+    if let Err(err) = session.start() {
+        // The logs of the failed boot go away with the session.
+        let why = format!("the devices did not start: {err}");
+        report_and_exit(&evidence, Some(Stop::CouldNotRun(why)), Some(session));
+    }
     session.set_scenario_base(evidence.folder());
     evidence.capture(session.as_ref());
 

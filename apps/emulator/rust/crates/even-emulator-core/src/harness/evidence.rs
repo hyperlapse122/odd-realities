@@ -4,6 +4,7 @@
 
 use super::report::{Report, Stop, Verdict};
 use super::run::{Devices, Outcome, Run};
+use crate::backend::DeviceLogs;
 use serde_json::Value;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -25,7 +26,7 @@ const FILES: [&str; 7] = [
 struct Inner {
     folder: PathBuf,
     report: Report,
-    run_dir: Option<PathBuf>,
+    logs: Option<DeviceLogs>,
     current: Option<usize>,
     event_cursor: u64,
     verdict: Option<Verdict>,
@@ -59,28 +60,22 @@ impl Inner {
         );
     }
 
-    /// Renode's own output and the G2 firmware's UART log. R1 firmware logs are events.
     fn copy_logs(&self) {
-        let Some(run_dir) = &self.run_dir else { return };
-        let collect = |files: &[&str]| {
+        let Some(logs) = &self.logs else { return };
+        for (name, files) in [
+            ("renode.log", &logs.renode),
+            ("firmware.log", &logs.firmware),
+        ] {
             let mut out = Vec::new();
             for file in files {
-                if let Ok(bytes) = std::fs::read(run_dir.join(file)) {
-                    out.extend(format!("==> {file} <==\n").into_bytes());
-                    out.extend(bytes);
-                    out.push(b'\n');
+                out.extend(format!("==> {} <==\n", file.display()).into_bytes());
+                match std::fs::read(file) {
+                    Ok(bytes) => out.extend(bytes),
+                    Err(err) => out.extend(format!("no log: {err}").into_bytes()),
                 }
+                out.push(b'\n');
             }
-            out
-        };
-        for (name, files) in [
-            (
-                "renode.log",
-                &["g2/g2.log", "g2/left/g2.log", "r1/r1.log"][..],
-            ),
-            ("firmware.log", &["g2/uart1.txt", "g2/left/uart1.txt"][..]),
-        ] {
-            warn(name, write(&self.folder, name, &collect(files)));
+            warn(name, write(&self.folder, name, &out));
         }
     }
 }
@@ -98,7 +93,7 @@ impl Evidence {
         let evidence = Self(Arc::new(Mutex::new(Inner {
             folder,
             report,
-            run_dir: None,
+            logs: None,
             current: None,
             event_cursor: 0,
             verdict: None,
@@ -121,9 +116,9 @@ impl Evidence {
         self.lock().report.clone()
     }
 
-    /// Where the running devices keep their logs.
-    pub fn attach(&self, run_dir: PathBuf) {
-        self.lock().run_dir = Some(run_dir);
+    /// The logs `finish` copies. They must still exist then.
+    pub fn attach(&self, logs: DeviceLogs) {
+        self.lock().logs = Some(logs);
     }
 
     /// Records the step outcomes so far, without asking the devices anything.
@@ -151,7 +146,12 @@ impl Evidence {
         }
         let snapshot: Value = devices.snapshot();
         let has_g2 = snapshot["g2"].is_object();
-        let lens = has_g2.then(|| (devices.lens().ok(), devices.lens_png().ok()));
+        let lens = has_g2.then(|| {
+            (
+                devices.lens().ok().map(|lens| lens.pixels),
+                devices.lens_png().ok(),
+            )
+        });
 
         let mut inner = self.lock();
         if inner.verdict.is_some() {

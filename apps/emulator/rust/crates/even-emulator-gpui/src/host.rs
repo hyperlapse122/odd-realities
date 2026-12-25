@@ -3,7 +3,7 @@
 //! clock stats and lifecycle changes over a channel. Nothing else calls the session.
 
 use even_emulator_bridge::{Bind, Bridge, BridgeConfig, Clock};
-use even_emulator_core::backend::BootStage;
+use even_emulator_core::backend::{BootStage, DeviceLogs};
 use even_emulator_core::config::EmulatorConfig;
 pub use even_emulator_core::input::{DeviceInput, RingGesture, TouchGesture};
 use even_emulator_core::session::{EmulatorSession, MAX_ADVANCE_MS, ScenarioRun};
@@ -12,7 +12,6 @@ use futures::channel::{mpsc, oneshot};
 use futures::future::{FutureExt, Shared, select};
 use serde_json::Value;
 use std::collections::VecDeque;
-use std::path::PathBuf;
 use std::sync::mpsc as std_mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -171,7 +170,7 @@ pub struct InputReport {
 pub enum HostEvent {
     Lifecycle(Lifecycle),
     /// Where the devices about to boot keep their logs.
-    RunDir(PathBuf),
+    Logs(DeviceLogs),
     Stage(BootStage),
     Frame(LensFrame),
     Clock(ClockStats),
@@ -465,7 +464,7 @@ fn run(config: HostConfig, commands: std_mpsc::Receiver<Command>, out: Outbox) {
             return;
         }
     };
-    out.send(HostEvent::RunDir(session.run_dir()));
+    out.send(HostEvent::Logs(session.logs()));
     let mut stage = StageWatch::new(&session);
     if let Err(err) = stage.during(&out, || session.start()) {
         session.stop();

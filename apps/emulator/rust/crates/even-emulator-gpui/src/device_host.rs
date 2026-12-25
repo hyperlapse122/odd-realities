@@ -158,9 +158,9 @@ impl DeviceHost {
                     self.lifecycle = lifecycle;
                     changed = true;
                 }
-                HostEvent::RunDir(run_dir) => {
+                HostEvent::Logs(logs) => {
                     if let Some(evidence) = &self.attended {
-                        evidence.attach(run_dir);
+                        evidence.attach(logs);
                     }
                 }
                 HostEvent::Stage(stage) => {

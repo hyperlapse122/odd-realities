@@ -1,6 +1,6 @@
 //! EmulatorSession: one API for CLI, HTTP/UI, stdio agents and Node bindings.
 
-use crate::backend::{Backend, BackendCapabilities, BootProgress, create_backend};
+use crate::backend::{Backend, BackendCapabilities, BootProgress, DeviceLogs, create_backend};
 use crate::config::EmulatorConfig;
 use crate::errors::{EmulatorError, Result};
 use crate::harness::Scenario;
@@ -157,10 +157,10 @@ impl EmulatorSession {
         self.boot.clone()
     }
 
-    /// Where the backend writes its logs. Read it once after `start`, so a caller can still
-    /// copy the logs while another call holds the session.
-    pub fn run_dir(&self) -> PathBuf {
-        self.lock_inner().backend.run_dir().to_path_buf()
+    /// Where the devices keep their logs. Read it before `start`, so a caller can still copy
+    /// the logs while another call holds the session.
+    pub fn logs(&self) -> DeviceLogs {
+        self.lock_inner().backend.logs()
     }
 
     pub fn is_started(&self) -> bool {
@@ -294,6 +294,11 @@ impl EmulatorSession {
     /// Current framebuffer counter for `device`; see `Backend::frame_seq`.
     pub fn frame_seq(&self, device: &str) -> Result<u64> {
         self.lock_inner().backend.frame_seq(device)
+    }
+
+    /// An error when a device has died; see `Backend::check_alive`.
+    pub fn check_alive(&self) -> Result<()> {
+        self.lock_inner().backend.check_alive()
     }
 
     /// The framebuffer when it changed since the caller's `since` counter, under one lock

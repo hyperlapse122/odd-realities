@@ -792,6 +792,11 @@ impl R1ExecutorAdapter {
         });
     }
 
+    /// See `Backend::check_alive`.
+    pub fn check_alive(&self) -> Result<()> {
+        self.cmd("cpu PC").map(drop)
+    }
+
     fn cmd(&self, command: &str) -> Result<String> {
         let mut guard = self.proc.borrow_mut();
         let proc = guard

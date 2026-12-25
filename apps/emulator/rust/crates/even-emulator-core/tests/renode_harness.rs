@@ -40,7 +40,7 @@ fn a_ring_input_reaches_the_firmware_and_an_unmet_check_fails_the_run() {
     assert_eq!(job.blocker(), None);
     let (evidence, mut run) = job.open(Mode::Unattended, false).unwrap();
     let session = EmulatorSession::new(job.config.clone()).unwrap();
-    evidence.attach(session.run_dir());
+    evidence.attach(session.logs());
     session.start().unwrap();
     run_unattended(&mut run, &session, |run| evidence.progress(run));
     evidence.capture(&session);
@@ -62,5 +62,12 @@ fn a_ring_input_reaches_the_firmware_and_an_unmet_check_fails_the_run() {
     for name in ["report.json", "events.jsonl", "snapshot.json", "renode.log"] {
         assert!(out.join(name).is_file(), "{name} is missing");
     }
+    let renode_log = std::fs::read_to_string(out.join("renode.log")).unwrap();
+    let header = renode_log.lines().next().unwrap_or_default();
+    assert!(header.ends_with("r1.log <=="), "{header}");
+    assert!(
+        renode_log.lines().count() > 2 && !renode_log.contains("no log:"),
+        "{renode_log}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
