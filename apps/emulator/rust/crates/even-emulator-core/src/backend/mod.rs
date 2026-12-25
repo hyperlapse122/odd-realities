@@ -53,6 +53,8 @@ pub trait Backend: Send {
     /// Virtual time in ms. No device round trip.
     fn time_ms(&self) -> i64;
     fn drain_events(&mut self) -> Vec<DeviceEvent>;
+    /// Where the backend writes its process and firmware logs.
+    fn run_dir(&self) -> &std::path::Path;
     /// Cheap state: no device round trips and no log rescans.
     fn status(&self) -> Value;
     /// Full state for inspection. Costs device round trips and a framebuffer dump on Renode.

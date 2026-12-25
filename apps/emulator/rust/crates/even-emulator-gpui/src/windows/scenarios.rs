@@ -8,7 +8,7 @@ use super::common::{UiId, label, mono_label};
 use crate::device_host::DeviceHost;
 use crate::host::Lifecycle;
 use crate::model;
-use even_emulator_core::session::{SCENARIO_FILES, ScenarioRun};
+use even_emulator_core::session::{SCENARIO_FILES, ScenarioRun, bundled_scenario};
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _,
     alert::Alert,
@@ -55,8 +55,8 @@ struct Scenario {
 fn catalog() -> Vec<Scenario> {
     SCENARIO_FILES
         .iter()
-        .filter_map(|(stem, text)| {
-            let scenario: Value = serde_json::from_str(text).ok()?;
+        .filter_map(|(stem, _)| {
+            let scenario = bundled_scenario(stem)?;
             let steps = scenario.get("steps").and_then(Value::as_array)?;
             let device_ms = steps
                 .iter()

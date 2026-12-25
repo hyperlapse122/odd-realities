@@ -409,6 +409,10 @@ fn on_both(
 }
 
 impl Backend for RenodeBackend {
+    fn run_dir(&self) -> &Path {
+        &self.run_dir
+    }
+
     fn capabilities(&self) -> BackendCapabilities {
         self.capabilities.clone()
     }

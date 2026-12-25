@@ -2,10 +2,16 @@
   "name": "G2 case lifecycle",
   "description": "Insert the right lens, repeat insertion, remove it, and repeat removal.",
   "steps": [
-    {"op": "inject", "device": "g2", "kind": "case_insert", "payload": {"soc": 81, "charging": true, "lid_status": 1}},
-    {"op": "inject", "device": "g2", "kind": "case_insert", "payload": {"soc": 42, "charging": false, "lid_status": 0}},
-    {"op": "advance", "ms": 150},
-    {"op": "inject", "device": "g2", "kind": "case_remove"},
-    {"op": "inject", "device": "g2", "kind": "case_remove"}
+    {"id": "insert", "op": "inject", "device": "g2", "kind": "case_insert", "payload": {"soc": 81, "charging": true, "lid_status": 1}},
+    {"id": "in-case", "op": "expect", "state": "g2.case.in_case", "equals": 1},
+    {"id": "insert-again", "op": "inject", "device": "g2", "kind": "case_insert", "payload": {"soc": 42, "charging": false, "lid_status": 0}},
+    {"id": "lid-kept", "op": "expect", "state": "g2.case.lid_status", "equals": 1},
+    {"id": "hold", "op": "advance", "ms": 150},
+    {"id": "still-in-case", "op": "expect", "state": "g2.case.in_case", "equals": 1},
+    {"id": "remove", "op": "inject", "device": "g2", "kind": "case_remove"},
+    {"id": "out-of-case", "op": "expect", "state": "g2.case.in_case", "equals": 0},
+    {"id": "removed-seen", "op": "expect", "event": {"device": "g2", "channel": "case", "kind": "removed"}},
+    {"id": "remove-again", "op": "inject", "device": "g2", "kind": "case_remove"},
+    {"id": "still-out", "op": "expect", "state": "g2.case.in_case", "equals": 0}
   ]
 }

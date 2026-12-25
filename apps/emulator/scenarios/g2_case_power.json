@@ -2,12 +2,19 @@
   "name": "G2 modeled case power",
   "description": "Drain an inserted case, remove the lens, and reinsert it with an open return contact.",
   "steps": [
-    {"op": "inject", "device": "g2", "kind": "case_insert", "payload": {"soc": 1, "charging": false, "lid_status": 1}},
-    {"op": "advance", "ms": 400},
-    {"op": "advance", "ms": 700},
-    {"op": "inject", "device": "g2", "kind": "case_remove"},
-    {"op": "advance", "ms": 100},
-    {"op": "inject", "device": "g2", "kind": "case_insert", "payload": {"soc": 1, "charging": true, "lid_status": 0, "return_contact": false}},
-    {"op": "advance", "ms": 100}
+    {"id": "insert", "op": "inject", "device": "g2", "kind": "case_insert", "payload": {"soc": 1, "charging": false, "lid_status": 1}},
+    {"id": "drain", "op": "advance", "ms": 400},
+    {"id": "drain-empty", "op": "advance", "ms": 700},
+    {"id": "case-empty", "op": "expect", "state": "g2.case.power.case_charge_units", "equals": 0},
+    {"id": "lens-charged", "op": "expect", "state": "g2.case.power.right_lens_charge_units", "equals": 84900},
+    {"id": "stopped-delivering", "op": "expect", "state": "g2.case.power.delivering", "equals": false},
+    {"id": "remove", "op": "inject", "device": "g2", "kind": "case_remove"},
+    {"id": "no-contact", "op": "expect", "state": "g2.case.power.contacts.positive", "equals": false},
+    {"id": "lens-drains", "op": "advance", "ms": 100},
+    {"id": "reinsert", "op": "inject", "device": "g2", "kind": "case_insert", "payload": {"soc": 1, "charging": true, "lid_status": 0, "return_contact": false}},
+    {"id": "return-open", "op": "expect", "state": "g2.case.power.contacts.return", "equals": false},
+    {"id": "hold", "op": "advance", "ms": 100},
+    {"id": "not-delivering", "op": "expect", "state": "g2.case.power.delivering", "equals": false},
+    {"id": "lens-end", "op": "expect", "state": "g2.case.power.right_lens_charge_units", "equals": 84700}
   ]
 }

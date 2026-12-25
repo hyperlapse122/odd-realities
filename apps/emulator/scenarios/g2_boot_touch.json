@@ -2,10 +2,12 @@
   "name": "G2 boot, touch, screenshot",
   "description": "Advance the G2 device, tap the touchpad, and save the lens frame.",
   "steps": [
-    {"op": "reset", "device": "g2"},
-    {"op": "advance", "ms": 1000},
-    {"op": "inject", "device": "g2", "kind": "gesture", "payload": {"action": "click"}},
-    {"op": "advance", "ms": 500},
-    {"op": "screenshot", "device": "g2", "path": "g2_boot_touch.png", "scale": 2}
+    {"id": "reset", "op": "reset", "device": "g2"},
+    {"id": "boot", "op": "advance", "ms": 1000},
+    {"id": "click", "op": "operate", "input": {"touchpad": "click"}, "ask": "Click the touchpad once."},
+    {"id": "click-seen", "op": "expect", "event": {"device": "g2", "channel": "input", "kind": "touch_gesture"}, "within_ms": 500},
+    {"id": "settle", "op": "advance", "ms": 500},
+    {"id": "display-on", "op": "expect", "state": "g2.display_on", "equals": true},
+    {"id": "frame", "op": "screenshot", "device": "g2", "path": "g2_boot_touch.png", "scale": 2}
   ]
 }
