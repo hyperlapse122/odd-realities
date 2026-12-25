@@ -48,13 +48,23 @@ fn percent_decode(input: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// A read with a timeout can fail with `EINTR` on Linux without a signal handler.
+fn read_some(stream: &mut TcpStream, chunk: &mut [u8]) -> std::io::Result<usize> {
+    loop {
+        match stream.read(chunk) {
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            result => return result,
+        }
+    }
+}
+
 fn parse_request(stream: &mut TcpStream) -> std::io::Result<Option<Request>> {
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     let mut buffer = Vec::new();
     let mut chunk = [0u8; 8192];
     let header_end;
     loop {
-        let n = stream.read(&mut chunk)?;
+        let n = read_some(stream, &mut chunk)?;
         if n == 0 {
             if buffer.is_empty() {
                 return Ok(None);
@@ -94,7 +104,7 @@ fn parse_request(stream: &mut TcpStream) -> std::io::Result<Option<Request>> {
         .unwrap_or(0);
     let mut body = buffer[header_end..].to_vec();
     while body.len() < length {
-        let n = stream.read(&mut chunk)?;
+        let n = read_some(stream, &mut chunk)?;
         if n == 0 {
             break;
         }
