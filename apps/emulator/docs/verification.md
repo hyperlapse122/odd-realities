@@ -27,8 +27,12 @@ pnpm --dir apps/emulator test:bun
 ## Scenario tests
 
 `pnpm emulator:test --all` runs the six bundled scenarios against the firmware and exits 0
-only when every check holds (about 10 minutes, mostly `r1_health_roundtrip`). The attended
-mode has been driven only by the gpui-kit driver, not by a person.
+only when every check holds (about 10 minutes, mostly `r1_health_roundtrip`). The clicks in
+`g2_boot_touch` and `g2_evenhub_page` are checked by the firmware's own touch log line, and
+the 30 minutes in `r1_health_roundtrip` by the ring's own heart-rate log line.
+
+The attended mode has been driven only by the gpui-kit driver and by
+`cargo test -p even-emulator-gpui --test attended`, not by a person.
 
 ## Protocol vectors verified
 

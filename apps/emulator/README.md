@@ -85,13 +85,25 @@ name or a path to a scenario file.
 The result folder (default `target/even-test/<scenario>`) holds `report.json` with the
 verdict, firmware versions, hashes and a repro command, plus `events.jsonl`,
 `snapshot.json`, the Renode and firmware logs, and the last lens frame. Do not commit
-rendered lens images.
+rendered lens images. In the report, `evidence` says whether the events, the snapshot and
+the lens frame are from the end of the run (`final`), from the start of the step that was
+running (`step_start`), from an `earlier` step, or missing (`null`).
 
-Steps are `scenario_run` commands with an `id`, plus three the harness adds: `operate`
-(an input to give, with `ask`), `expect` (a `state` path or an `event` since the latest
-command or input, within `within_ms` of device time) and `look` (the lens against a
-reference hash per G2 firmware version). `--bless` records the hashes of a run that
-passed; it refuses a blank lens. A scenario needs at least one `expect` or `look`.
+Each step has an `id` and an `op`. The `op` is a `scenario_run` command, except `sleep` and
+`assert_time`, or one of three checks and inputs that the harness adds:
+
+- `operate`: an `input` to give, with an `ask` that tells the person what to do.
+- `expect`: a `state` path that `equals` a value, or an `event` since the latest command or
+  input, within `within_ms` of device time. `contains` looks for a text in the event's data.
+  Check something the firmware produced: an injection emits events of its own.
+- `look`: the lens against a reference hash per G2 firmware version.
+
+A scenario needs at least one `expect` or `look`. Unknown and duplicate keys are refused.
+
+`--bless` records the lens hashes of a run that passed into the scenario file. The report
+then has `bless: true`, and each recorded look has `recorded: true` because nothing was
+compared. A look fails before the firmware has drawn, and a hash that cannot be written
+ends in exit code 1.
 
 ## Rust workspace
 

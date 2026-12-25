@@ -149,14 +149,17 @@ with the phone bridge off. The device clock is stopped whenever no step is runni
 device time and the lens match an unattended run. A card at the top of the right column
 names the step:
 
-- An input step takes only the input it asks for. Another one is not sent to the firmware,
-  and the card says so.
+- An input step takes only the input it asks for, or Skip (S). Another input is not sent to
+  the firmware, and the card says so.
 - A lens step takes Matches (Y), Differs (N) or Skip (S). It passes only when you pick
   Matches and the hash comparison agrees.
 
-Run, Step, Restart, scenario starts, console sends, injections and device resets are
-refused while the run owns the devices. Closing the window ends the run and writes the
-report.
+A skipped step never counts as passed: the test ends as incomplete, with exit code 3.
+
+Run, Step, Restart, scenario starts, console sends, Mac mic audio, injections and device
+resets are refused while the test owns the devices. If the devices cannot start, the test
+could not run (exit code 2); run it again after the fix. Closing the window ends the test
+and writes the report.
 
 ## On firmware
 
@@ -179,9 +182,9 @@ Measured on the development Mac with the shipped G2 2.5.0.14 and R1 2.5.0.0005 f
 ## Verification
 
 - `cargo test -p even-emulator-gpui --features driver`: host, device-host, token and model unit
-  tests, and UI integration tests for the device window and each inspection window. The tests
-  that start devices need Renode and the firmware cache. The window tests run with
-  `realtime: false`, unpaced.
+  tests, and UI integration tests for the device window, each inspection window and an
+  attended test. The tests that start devices need Renode and the firmware cache. The window
+  tests run with `realtime: false`, unpaced.
 - `apps/emulator/scripts/gpui-capture.sh` drives the workbench with the gpui-kit driver and
   saves a screenshot of the device window and each inspection window.
 - On firmware, run the app with `GPUI_KIT_DRIVER=socket:<path>` (debug build with
