@@ -944,9 +944,12 @@ impl R1ExecutorAdapter {
                 .skip(events_before)
                 .filter_map(|event| event.data["message"].as_str())
                 .collect();
-            new_logs
-                .iter()
-                .any(|message| message.contains("IQS7211E_Init"))
+            // The firmware logs the open before it raises its enable flag, and a frame
+            // injected between the two is dropped.
+            status["touch"]["enabled"].as_u64() == Some(1)
+                && new_logs
+                    .iter()
+                    .any(|message| message.contains("IQS7211E_Init"))
                 && new_logs
                     .iter()
                     .any(|message| message.contains("service_touch_open"))
