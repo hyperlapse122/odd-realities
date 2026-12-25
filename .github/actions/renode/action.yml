@@ -24,12 +24,12 @@ runs:
         "$RUNNER_TEMP/renode/renode" --version
         echo "RENODE=$RUNNER_TEMP/renode/renode" >> "$GITHUB_ENV"
     # Firmware belongs to Even Realities. It stays in the runner temp directory: never add it
-    # to a cache or an artifact.
+    # to a cache or an artifact. Tests that name no version boot the newest one here, so G2 2.5.1.12
+    # stays out.
     - shell: bash
       run: |
         export EVEN_FIRMWARE_CACHE="$RUNNER_TEMP/firmware"
         python3 knowledge/tools/update/fetch_firmware.py ensure --device all
         python3 knowledge/tools/update/fetch_firmware.py ensure --device r1 --version 2.5.1.0007
-        python3 knowledge/tools/update/fetch_firmware.py ensure --device g2 --version 2.5.1.12
         echo "EVEN_FIRMWARE_CACHE=$EVEN_FIRMWARE_CACHE" >> "$GITHUB_ENV"
         echo "EVEN_REQUIRE_RENODE=1" >> "$GITHUB_ENV"

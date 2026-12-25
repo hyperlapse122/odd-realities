@@ -46,6 +46,12 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/nextest.tar.gz" "$NEXTEST_URL"
           echo "$NEXTEST_SHA256  $RUNNER_TEMP/nextest.tar.gz" | sha256sum --check -
           tar -xzf "$RUNNER_TEMP/nextest.tar.gz" -C "$HOME/.cargo/bin"
+      - name: Build
+        env:
+          TEST_ARGS: ${{ matrix.args }}
+        run: |
+          read -ra args <<< "$TEST_ARGS"
+          cargo nextest run --no-run --locked --profile ci "${args[@]}"
       # Tests marked `ignore` stay out: each reason names what it needs, such as the external
       # 362-message schema, firmware the downloader does not pin, or a long transfer.
       - name: Test
