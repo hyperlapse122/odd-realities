@@ -5,11 +5,12 @@
 use even_emulator_bridge::{Bind, Bridge, BridgeConfig, Clock};
 use even_emulator_core::backend::BootStage;
 use even_emulator_core::config::EmulatorConfig;
+pub use even_emulator_core::input::{DeviceInput, RingGesture, TouchGesture};
 use even_emulator_core::session::{EmulatorSession, MAX_ADVANCE_MS, ScenarioRun};
 use futures::SinkExt;
 use futures::channel::{mpsc, oneshot};
 use futures::future::{FutureExt, Shared, select};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::collections::VecDeque;
 use std::sync::mpsc as std_mpsc;
 use std::sync::{Arc, Mutex};
@@ -60,135 +61,6 @@ pub enum BridgeMode {
         token: String,
         port: Option<u16>,
     },
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TouchGesture {
-    Click,
-    Double,
-    Triple,
-    Long,
-    ScrollUp,
-    ScrollDown,
-}
-
-impl TouchGesture {
-    /// The gesture name `inject g2 gesture` takes.
-    fn wire_name(self) -> &'static str {
-        match self {
-            Self::Click => "click",
-            Self::Double => "double_click",
-            Self::Triple => "triple_click",
-            Self::Long => "long_press",
-            Self::ScrollUp => "scroll_up",
-            Self::ScrollDown => "scroll_down",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Click => "Click",
-            Self::Double => "Double",
-            Self::Triple => "Triple",
-            Self::Long => "Long press",
-            Self::ScrollUp => "Scroll up",
-            Self::ScrollDown => "Scroll down",
-        }
-    }
-
-    /// Gesture for a run of `count` quick clicks.
-    pub fn from_click_count(count: usize) -> Self {
-        match count {
-            0 | 1 => Self::Click,
-            2 => Self::Double,
-            _ => Self::Triple,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RingGesture {
-    Tap,
-    Double,
-    Triple,
-    Long,
-    SwipeUp,
-    SwipeDown,
-}
-
-impl RingGesture {
-    pub const ALL: [RingGesture; 6] = [
-        Self::Tap,
-        Self::Double,
-        Self::Triple,
-        Self::Long,
-        Self::SwipeUp,
-        Self::SwipeDown,
-    ];
-
-    /// The gesture name `inject r1 touch` takes.
-    fn wire_name(self) -> &'static str {
-        match self {
-            Self::Tap => "tap",
-            Self::Double => "double",
-            Self::Triple => "triple",
-            Self::Long => "long",
-            Self::SwipeUp => "swipe_up",
-            Self::SwipeDown => "swipe_down",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Tap => "Tap",
-            Self::Double => "Double",
-            Self::Triple => "Triple",
-            Self::Long => "Long press",
-            Self::SwipeUp => "Swipe up",
-            Self::SwipeDown => "Swipe down",
-        }
-    }
-
-    pub fn from_click_count(count: usize) -> Self {
-        match count {
-            0 | 1 => Self::Tap,
-            2 => Self::Double,
-            _ => Self::Triple,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DeviceInput {
-    Touchpad(TouchGesture),
-    Ring(RingGesture),
-    RingWorn(bool),
-    HeyEven,
-}
-
-impl DeviceInput {
-    fn injection(self) -> (&'static str, &'static str, Value) {
-        match self {
-            Self::Touchpad(gesture) => ("g2", "gesture", json!({"gesture": gesture.wire_name()})),
-            Self::Ring(gesture) => ("r1", "touch", json!({"gesture": gesture.wire_name()})),
-            Self::RingWorn(worn) => ("r1", "wear", json!({"worn": worn})),
-            Self::HeyEven => (
-                "g2",
-                "hey_even",
-                json!({"trigger_source": 1, "display_layer": 1}),
-            ),
-        }
-    }
-
-    pub fn label(self) -> String {
-        match self {
-            Self::Touchpad(gesture) => format!("Touchpad {}", gesture.label().to_lowercase()),
-            Self::Ring(gesture) => format!("Ring {}", gesture.label().to_lowercase()),
-            Self::RingWorn(true) => "Ring worn".into(),
-            Self::RingWorn(false) => "Ring taken off".into(),
-            Self::HeyEven => "Hey Even".into(),
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1180,6 +1052,7 @@ fn ms(duration: Duration) -> f64 {
 mod tests {
     use super::*;
     use crate::common;
+    use serde_json::json;
 
     #[test]
     fn unrelated_late_frames_do_not_measure_input_latency() {
