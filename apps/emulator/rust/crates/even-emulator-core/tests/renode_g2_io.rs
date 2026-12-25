@@ -46,6 +46,7 @@ fn wait_uart_contains(session: &mut EmulatorSession, label: &str, needle: &str) 
     });
 }
 
+#[track_caller]
 fn wait_touch_reports(session: &mut EmulatorSession, label: &str, before: usize) {
     common::wait_until(session, label, 1500, 25, |s| {
         file_text(s, "g2/touch_capture.log")

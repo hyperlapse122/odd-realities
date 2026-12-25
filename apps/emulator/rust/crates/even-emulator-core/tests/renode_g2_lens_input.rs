@@ -28,6 +28,7 @@ fn inject_gesture(adapter: &mut G2ExecutorAdapter, name: &str) {
         .unwrap_or_else(|e| panic!("inject {name}: {e}"));
 }
 
+#[track_caller]
 fn wait_for_lit_frame(adapter: &mut G2ExecutorAdapter, label: &str) {
     common::wait_until(adapter, label, 2000, 50, |a| {
         let snap = a.snapshot();
@@ -36,6 +37,7 @@ fn wait_for_lit_frame(adapter: &mut G2ExecutorAdapter, label: &str) {
     });
 }
 
+#[track_caller]
 fn wait_for_frame_change(adapter: &mut G2ExecutorAdapter, before: &[u8], label: &str) {
     common::wait_until(adapter, label, 2000, 50, |a| {
         a.frame_4bpp().map(|fb| fb != before).unwrap_or(false)

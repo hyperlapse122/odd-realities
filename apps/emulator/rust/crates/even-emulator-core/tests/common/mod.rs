@@ -208,9 +208,9 @@ pub fn wait_until<T: WaitSession>(
         if waited >= timeout_ms {
             panic!("timed out after {waited}ms of virtual time waiting for {label}");
         }
-        session
-            .advance_ms(step_ms)
-            .unwrap_or_else(|err| panic!("advance while waiting for {label}: {err}"));
+        if let Err(err) = session.advance_ms(step_ms) {
+            panic!("advance while waiting for {label}: {err}");
+        }
         waited += step_ms;
     }
 }
