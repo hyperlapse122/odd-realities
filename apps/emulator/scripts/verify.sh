@@ -23,6 +23,11 @@ R1_DAT="$FIRMWARE_CACHE/r1/$R1_VERSION/application.dat"
 # ODD_EMULATOR_WIRE_SCHEMA selects the expanded external schema and so also requires the Rust
 # tests that need it. Without it the bundled schema is loaded and cargo reports them as ignored.
 if [ -n "${ODD_EMULATOR_WIRE_SCHEMA+set}" ]; then
+  # The Rust tests do not run from the repository root, so a relative path would not resolve.
+  case "$ODD_EMULATOR_WIRE_SCHEMA" in
+    /* | "") ;;
+    *) export ODD_EMULATOR_WIRE_SCHEMA="$PWD/$ODD_EMULATOR_WIRE_SCHEMA" ;;
+  esac
   SCHEMA_MESSAGES=362
   SCHEMA_FEATURES="--features full-schema-tests"
 else
@@ -50,6 +55,11 @@ if [ "$require_renode" = "1" ]; then
   python3 knowledge/tools/update/fetch_firmware.py ensure --device all --cache-dir "$FIRMWARE_CACHE"
   # `all` is each device's default release. The R1 DFU and health tests also read this one.
   python3 knowledge/tools/update/fetch_firmware.py ensure --device r1 --version 2.5.1.0007 --cache-dir "$FIRMWARE_CACHE"
+  if [ ! -f "$FIRMWARE_CACHE/g2/2.4.1.4/bundle.bin" ]; then
+    echo "The G2 OTA tests need $FIRMWARE_CACHE/g2/2.4.1.4/bundle.bin." >&2
+    echo "See 'Booting the previous release' in apps/emulator/docs/renode-g2.md." >&2
+    exit 1
+  fi
   export EVEN_REQUIRE_RENODE=1
   echo "Renode + verified firmware cache present: requiring Renode tests"
 else

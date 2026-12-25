@@ -42,9 +42,8 @@ ODD_EMULATOR_WIRE_SCHEMA="$RESEARCH_DIR/wire.json" pnpm --filter @odd-realities/
 
 The full regression assertions require that external schema. Firmware-backed tests
 also require the relevant external images and Renode. Tests marked as requiring the
-full schema are skipped unless requested. Rust tests need the `full-schema-tests`
-feature, and Vitest and Bun tests need the environment variable.
-`apps/emulator/scripts/verify.sh` turns both on when `ODD_EMULATOR_WIRE_SCHEMA` is set.
+full schema are ignored unless the `full-schema-tests` Rust feature is on, and
+`apps/emulator/scripts/verify.sh` turns it on when `ODD_EMULATOR_WIRE_SCHEMA` is set.
 Run the independent subset checks without the external schema using
 `cargo test --locked -p even-emulator-core --test independent_schema`. Schema
 loading happens once per process. Never commit or redistribute externally derived
