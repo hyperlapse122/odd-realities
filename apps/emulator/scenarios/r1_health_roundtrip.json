@@ -20,6 +20,7 @@
     {"id": "worn", "op": "expect", "state": "r1.wear", "equals": true},
     {"id": "steps-recorded", "op": "expect", "state": "r1.steps", "equals": 5120},
     {"id": "sleep-time", "op": "advance", "ms": 1800000},
+    {"id": "measured", "op": "expect", "event": {"device": "r1", "channel": "log", "kind": "r1logs"}, "contains": "[HR][DONE1] t=1201 "},
     {"id": "sleep-end", "op": "inject", "device": "r1", "kind": "sleep_end", "payload": {}},
     {"id": "settle", "op": "advance", "ms": 5000},
     {"id": "still-connected", "op": "expect", "state": "r1.connected", "equals": true}
