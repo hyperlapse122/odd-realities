@@ -19,7 +19,7 @@
     "verify": "bash scripts/verify.sh",
     "build:gpui": "bash scripts/with-linux-deps.sh cargo build -p even-emulator-gpui",
     "gatt-bridge": "node scripts/gatt-bridge.mjs",
-    "test:rust:parallel": "bash scripts/with-linux-deps.sh mise x cargo:cargo-nextest@0.9.150 -- cargo-nextest nextest run --workspace"
+    "test:rust:parallel": "bash scripts/with-linux-deps.sh mise exec -- cargo nextest run --workspace"
   },
   "dependencies": {
     "@hyperlapse122/odd-realities-protocol": "workspace:*",

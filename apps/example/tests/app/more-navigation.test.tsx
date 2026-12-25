@@ -115,3 +115,18 @@ it('mounts only the active task and keeps other forms off the page', async () =>
   expect(JSON.stringify(renderer.toJSON())).not.toContain('settings-advanced');
   await act(async () => renderer.unmount());
 });
+
+it('exposes the open state of expandable rows', async () => {
+  const { TaskSection } = await import('../../src/screens/ui');
+  let renderer!: ReactTestRenderer;
+  await act(async () => {
+    renderer = create(<TaskSection title="Head gestures" testID="gestures">Options</TaskSection>);
+  });
+  const toggle = () => renderer.root.find((node) =>
+    typeof node.type === 'string' && node.props.testID === 'gestures-toggle');
+  expect(toggle().props.accessibilityState).toEqual({ expanded: false });
+  await act(async () => toggle().props.onPress());
+  expect(toggle().props.accessibilityState).toEqual({ expanded: true });
+  expect(JSON.stringify(renderer.toJSON())).toContain('Options');
+  await act(async () => renderer.unmount());
+});

@@ -743,3 +743,22 @@ describe('emulator socket recovery', () => {
     expect(transport.connections).toHaveLength(1);
   });
 });
+
+it.each(['onNotification', 'subscribe', 'requestMtu'] as const)(
+  'releases the link when %s throws during setup and allows a retry',
+  async (method) => {
+    const transport = createTransport();
+    const session = createSession(transport);
+    const failure = vi.spyOn(FakeConnection.prototype, method).mockImplementationOnce(() => {
+      throw new Error('setup failed');
+    });
+    cleanups.push(() => { failure.mockRestore(); });
+    await session.connectToDevice('g2_l', deviceFor('g2_l'));
+    expect(transport.connections[0]?.disconnectCalls).toBe(1);
+    expect(session.getSnapshot().g2.left).toMatchObject({
+      phase: 'error', connected: false, generation: null, error: 'setup failed',
+    });
+    await session.connectToDevice('g2_l', deviceFor('g2_l'));
+    expect(session.getSnapshot().g2.left.ready).toBe(true);
+  },
+);

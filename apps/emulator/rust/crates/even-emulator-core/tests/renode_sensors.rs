@@ -336,7 +336,10 @@ fn docked_glasses_charge_and_the_phone_hears_it() {
 
 /// Only the left lens streams its microphone, so `auto` must not reach the right one.
 #[test]
-#[cfg_attr(not(feature = "full-schema-tests"), ignore = "requires externally supplied full wire schema")]
+#[cfg_attr(
+    not(feature = "full-schema-tests"),
+    ignore = "requires externally supplied full wire schema"
+)]
 fn auto_mic_audio_leaves_through_the_left_lens() {
     let Some(mut g2) = Glasses::boot("mic", true) else {
         return;
@@ -434,17 +437,6 @@ impl Ring {
         }
         assert!(ready(), "{label} took more than {seconds} s of ring time");
     }
-
-    fn logged(&self, needle: &str) -> bool {
-        self.0
-            .events_since(0, Some("r1"), 20_000)
-            .iter()
-            .any(|event| {
-                event["data"]["line"]
-                    .as_str()
-                    .is_some_and(|line| line.contains(needle))
-            })
-    }
 }
 
 #[test]
@@ -466,17 +458,13 @@ fn ring_reports_the_charger_and_charges_up() {
         return;
     };
     ring.inject("charging", json!({"charging": true}));
-    ring.wait_for("the charger state", 60, || {
-        ring.logged("charge report settled: 2")
-    });
+    ring.wait_for("the charger state", 60, || ring.status().1);
     assert_eq!(ring.status(), (84, true));
     // On the charger the firmware counts the level up by time.
     ring.wait_for("the level to rise", 600, || ring.status().0 > 84);
 
     ring.inject("charging", json!({"charging": false}));
-    ring.wait_for("the charger to leave", 60, || {
-        ring.logged("charge report settled: 1")
-    });
+    ring.wait_for("the charger to leave", 60, || !ring.status().1);
     assert!(!ring.status().1);
     ring.0.stop();
 }

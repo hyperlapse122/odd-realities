@@ -20,6 +20,11 @@ import {
   type EmulatorBridgeFixture,
 } from '../../../example/scripts/emulator-bridge-fixture.mjs';
 import { FirmwareProvisioner } from '../../../example/src/features/health/firmware/cache.ts';
+import {
+  DEFAULT_FIRMWARE_PINS,
+  PREVIOUS_R1_FIRMWARE_PINS,
+  PinnedFirmwareVerifier,
+} from '../../../example/src/features/health/firmware/verify.ts';
 import { R1_APPLICATION, R1_INIT_PACKET } from './renode.ts';
 
 // The app's real G2OtaTransfer and R1DfuTransfer, over the app's raw-GATT
@@ -60,7 +65,12 @@ interface Rig {
 }
 
 async function openRig(env: Record<string, string> = {}): Promise<Rig> {
-  const bridge = await startEmulatorBridgeFixture({ seed: 7, env, startupTimeoutMs: 1_800_000 });
+  const bridge = await startEmulatorBridgeFixture({
+    seed: 7,
+    env,
+    startupTimeoutMs: 1_800_000,
+    evidenceEndpointsOnly: true,
+  });
   cleanups.push(() => bridge.stop());
   const transport = new EmulatorGattTransport({
     url: bridge.url,
@@ -166,10 +176,13 @@ function r1Transfer(
 ): R1DfuTransfer {
   return new R1DfuTransfer({
     transport: port,
-    provisioner: new FirmwareProvisioner({ cache: {
-      async readG2Bundle() { return { status: 'miss' }; },
-      async readR1Package() { return { status: 'hit', value: image }; },
-    } }),
+    provisioner: new FirmwareProvisioner({
+      verifier: new PinnedFirmwareVerifier({ ...DEFAULT_FIRMWARE_PINS, r1: PREVIOUS_R1_FIRMWARE_PINS }),
+      cache: {
+        async readG2Bundle() { return { status: 'miss' }; },
+        async readR1Package() { return { status: 'hit', value: image }; },
+      },
+    }),
     timing: R1_TIMING,
     onLog: (event) => logs.push(event),
   });
@@ -265,9 +278,11 @@ describe('G2 OTA over the raw GATT bridge', () => {
   });
 });
 
+const R1_DFU_ENV = { EVEN_R1_APP: R1_APPLICATION, EVEN_R1_DAT: R1_INIT_PACKET };
+
 describe('R1 DFU over the raw GATT bridge', () => {
   it('enters the bootloader through buttonless, reconnects to it, and installs the image', async () => {
-    const rig = await openRig();
+    const rig = await openRig(R1_DFU_ENV);
     const image = await officialR1();
     const logs: R1DfuLogEvent[] = [];
     const transfer = r1Transfer(rig.transport, image, logs);
@@ -286,7 +301,7 @@ describe('R1 DFU over the raw GATT bridge', () => {
   });
 
   it('finds a ring that is already in its bootloader without the buttonless service', async () => {
-    const rig = await openRig();
+    const rig = await openRig(R1_DFU_ENV);
     const ring = device(rig, 'r1');
     const probe = await rig.transport.connectFirmware(ring, 'r1_dfu_buttonless', new AbortController().signal);
     if (!probe.ok) throw new Error(probe.error.message);
@@ -312,7 +327,7 @@ describe('R1 DFU over the raw GATT bridge', () => {
   });
 
   it('retries a data object whose PRN CRC exposes a corrupted packet', async () => {
-    const rig = await openRig();
+    const rig = await openRig(R1_DFU_ENV);
     const image = await officialR1();
     const logs: R1DfuLogEvent[] = [];
     // Packet 40 is inside the first data object (the init object takes the first few).
@@ -329,7 +344,7 @@ describe('R1 DFU over the raw GATT bridge', () => {
   });
 
   it('fails with a CRC mismatch when the packet keeps arriving corrupted and commits nothing', async () => {
-    const rig = await openRig();
+    const rig = await openRig(R1_DFU_ENV);
     const image = await officialR1();
     const logs: R1DfuLogEvent[] = [];
     const transfer = r1Transfer(
