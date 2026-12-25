@@ -3,6 +3,7 @@
 
 use super::run::{Outcome, StepResult};
 use super::scenario::{Source, bless};
+use super::signal::Signal;
 use crate::config::EmulatorConfig;
 use crate::firmware::sha256_hex;
 use crate::g2::ota::parse_bundle_typed;
@@ -11,8 +12,6 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-
-const SIGINT: i32 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -34,7 +33,7 @@ impl Mode {
 pub enum Stop {
     CouldNotRun(String),
     TimedOut(Duration),
-    Interrupted(i32),
+    Interrupted(Signal),
     /// The person closed the window.
     Closed,
     /// A bless run passed, but its lens references could not be written.
@@ -46,7 +45,7 @@ pub enum Verdict {
     Passed,
     Failed,
     Incomplete,
-    Interrupted(i32),
+    Interrupted(Signal),
     CouldNotRun,
 }
 
@@ -57,7 +56,7 @@ impl Verdict {
             Verdict::Failed => 1,
             Verdict::CouldNotRun => 2,
             Verdict::Incomplete => 3,
-            Verdict::Interrupted(signal) => 128 + signal,
+            Verdict::Interrupted(signal) => 128 + signal.number(),
         }
     }
 
@@ -308,12 +307,7 @@ impl Report {
                 return Some(format!("no result within {} s", limit.as_secs()));
             }
             Some(Stop::Interrupted(signal)) => {
-                let name = if *signal == SIGINT {
-                    "SIGINT"
-                } else {
-                    "SIGTERM"
-                };
-                return Some(format!("interrupted by {name}"));
+                return Some(format!("interrupted by {}", signal.name()));
             }
             Some(Stop::Closed) if self.verdict() != Verdict::Passed => {
                 return Some("the window was closed before the run finished".into());
@@ -485,9 +479,21 @@ mod tests {
                 1,
             ),
             (&[NotRun], Some(Stop::CouldNotRun("x".into())), 2),
-            (&[Passed, NotRun], Some(Stop::Interrupted(2)), 130),
-            (&[Passed, NotRun], Some(Stop::Interrupted(15)), 143),
-            (&[failed, NotRun], Some(Stop::Interrupted(2)), 1),
+            (
+                &[Passed, NotRun],
+                Some(Stop::Interrupted(Signal::Interrupt)),
+                130,
+            ),
+            (
+                &[Passed, NotRun],
+                Some(Stop::Interrupted(Signal::Terminate)),
+                143,
+            ),
+            (
+                &[failed, NotRun],
+                Some(Stop::Interrupted(Signal::Interrupt)),
+                1,
+            ),
             (&[Passed, Passed], Some(Stop::Closed), 0),
         ];
         for (outcomes, stop, code) in cases {

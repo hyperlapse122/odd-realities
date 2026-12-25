@@ -48,7 +48,7 @@ pub fn launch(
         slice_ms: DEFAULT_SLICE_MS,
         realtime: false,
     };
-    cx.update(|cx| even_emulator_gpui::run(config, cx));
+    cx.update(|cx| even_emulator_gpui::run(config, None, cx));
     cx.run_until_parked();
     let host = cx
         .update(|cx| windows::host(cx))

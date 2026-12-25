@@ -170,7 +170,7 @@ fn a_bless_run_records_and_says_so() {
     let folder = Folder::new();
     let devices = devices();
     let (evidence, mut run) = open(&folder, look(), true);
-    super::super::run::run_unattended(&mut run, &devices, |run| {
+    crate::harness::run_unattended(&mut run, &devices, |run| {
         evidence.record(run, &devices);
     });
     assert_eq!(evidence.finish(None), Verdict::Passed);
@@ -206,7 +206,7 @@ fn a_failed_bless_run_leaves_the_scenario_alone() {
         .unwrap()
         .push(json!({"id": "bad", "op": "expect", "state": "g2.auth", "equals": "never"}));
     let (evidence, mut run) = open(&folder, steps, true);
-    super::super::run::run_unattended(&mut run, &devices, |run| {
+    crate::harness::run_unattended(&mut run, &devices, |run| {
         evidence.record(run, &devices);
     });
     assert_eq!(evidence.finish(None), Verdict::Failed);

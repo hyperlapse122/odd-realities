@@ -2,15 +2,14 @@
 
 use clap::Args;
 use even_emulator_core::config::EmulatorConfig;
-use even_emulator_core::harness::report::aggregate;
-use even_emulator_core::harness::run::run_unattended;
-use even_emulator_core::harness::watchdog::{Watchdog, exit_now, forward_signal};
-use even_emulator_core::harness::{Evidence, Job, Mode, Run, Source, Stop, Verdict, say};
+use even_emulator_core::harness::{
+    Evidence, Job, Mode, Run, Signals, Source, Started, Stop, Verdict, aggregate, exit_now,
+    run_unattended, say,
+};
 use even_emulator_core::session::{EmulatorSession, SCENARIO_FILES};
 use std::ffi::OsString;
 use std::io::Write as _;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
@@ -37,32 +36,27 @@ pub struct TestArgs {
     bless: bool,
 }
 
-/// SIGINT and SIGTERM, as the number of the signal that arrived.
-fn watch_signals() -> std::io::Result<Arc<AtomicUsize>> {
-    let signal = Arc::new(AtomicUsize::new(0));
-    for number in [signal_hook::consts::SIGINT, signal_hook::consts::SIGTERM] {
-        signal_hook::flag::register_usize(number, signal.clone(), number as usize)?;
-    }
-    Ok(signal)
-}
-
 pub fn run(config: EmulatorConfig, args: &TestArgs) -> i32 {
-    let signal = match watch_signals() {
-        Ok(signal) => signal,
-        Err(err) => {
-            say(format!("cannot watch for signals: {err}"));
-            return COULD_NOT_RUN;
-        }
-    };
     match &args.scenario {
-        Some(scenario) => run_one(config, args, scenario, signal),
-        None => run_all(config, args, &signal),
+        Some(scenario) => run_one(config, args, scenario),
+        None => {
+            // The children read the settings from their own command line.
+            drop(config);
+            run_all(args)
+        }
     }
 }
 
 /// Validates every scenario, then runs each in a child process, so one that stalls or times
 /// out does not take the rest with it.
-fn run_all(config: EmulatorConfig, args: &TestArgs, signal: &AtomicUsize) -> i32 {
+fn run_all(args: &TestArgs) -> i32 {
+    let signals = match Signals::watch() {
+        Ok(signals) => signals,
+        Err(err) => {
+            say(format!("cannot watch signals: {err}"));
+            return COULD_NOT_RUN;
+        }
+    };
     for (name, _) in SCENARIO_FILES {
         let source = Source::Bundled((*name).to_string());
         if let Err(err) = source.load() {
@@ -70,7 +64,6 @@ fn run_all(config: EmulatorConfig, args: &TestArgs, signal: &AtomicUsize) -> i32
             return COULD_NOT_RUN;
         }
     }
-    drop(config);
     // The child gets this command line with `--all` and `--out` replaced.
     let mut shared: Vec<OsString> = Vec::new();
     let mut words = std::env::args_os().skip(1);
@@ -104,10 +97,11 @@ fn run_all(config: EmulatorConfig, args: &TestArgs, signal: &AtomicUsize) -> i32
                 if let Some(status) = child.try_wait()? {
                     return Ok(status);
                 }
-                let number = signal.load(Ordering::SeqCst);
-                if number != 0 && !forwarded {
+                if let Some(signal) = signals.arrived()
+                    && !forwarded
+                {
                     forwarded = true;
-                    forward_signal(child.id(), number as i32);
+                    signal.send(&child);
                 }
                 std::thread::sleep(Duration::from_millis(50));
             }
@@ -121,9 +115,8 @@ fn run_all(config: EmulatorConfig, args: &TestArgs, signal: &AtomicUsize) -> i32
         };
         codes.push(code);
         names.push(*name);
-        let number = signal.load(Ordering::SeqCst);
-        if number != 0 {
-            codes.push(128 + number as i32);
+        if let Some(signal) = signals.arrived() {
+            codes.push(Verdict::Interrupted(signal).exit_code());
             break;
         }
     }
@@ -154,12 +147,7 @@ fn report_and_exit(
     exit_now(verdict.exit_code())
 }
 
-fn run_one(
-    config: EmulatorConfig,
-    args: &TestArgs,
-    argument: &str,
-    signal: Arc<AtomicUsize>,
-) -> i32 {
+fn run_one(config: EmulatorConfig, args: &TestArgs, argument: &str) -> i32 {
     let source = Source::resolve(argument);
     let job = match Job::load(source, config, args.timeout, args.out.clone()) {
         Ok(job) => job,
@@ -168,33 +156,30 @@ fn run_one(
             return COULD_NOT_RUN;
         }
     };
-    let (evidence, mut run) = match job.open(Mode::Unattended, args.bless) {
-        Ok(opened) => opened,
-        Err(err) => {
-            say(format!("cannot write {}: {err}", job.folder.display()));
-            return COULD_NOT_RUN;
-        }
+    let started = job.start(Mode::Unattended, args.bless, |verdict| {
+        exit_now(verdict.exit_code())
+    });
+    let Started {
+        evidence,
+        mut run,
+        watchdog,
+    } = match started {
+        Ok(started) => started,
+        Err(verdict) => return verdict.exit_code(),
     };
-    let watchdog = {
-        let evidence = evidence.clone();
-        Watchdog::start(job.timeout, signal.clone(), move |stop| {
-            report_and_exit(&evidence, Some(stop), None)
-        })
+    let did_not_start = |err| {
+        Some(Stop::CouldNotRun(format!(
+            "the devices did not start: {err}"
+        )))
     };
-    let could_not_run =
-        |why: String| report_and_exit(&evidence, Some(Stop::CouldNotRun(why)), None);
-    if let Some(why) = job.blocker() {
-        could_not_run(why);
-    }
     let session = match EmulatorSession::new(job.config.clone()) {
         Ok(session) => Arc::new(session),
-        Err(err) => could_not_run(format!("the devices did not start: {err}")),
+        Err(err) => report_and_exit(&evidence, did_not_start(err), None),
     };
     evidence.attach(session.logs());
     if let Err(err) = session.start() {
         // The logs of the failed boot go away with the session.
-        let why = format!("the devices did not start: {err}");
-        report_and_exit(&evidence, Some(Stop::CouldNotRun(why)), Some(session));
+        report_and_exit(&evidence, did_not_start(err), Some(session));
     }
     session.set_scenario_base(evidence.folder());
 
@@ -209,9 +194,5 @@ fn run_one(
     };
     progress(&run);
     run_unattended(&mut run, session.as_ref(), progress);
-    watchdog.disarm();
-
-    let number = signal.load(Ordering::SeqCst);
-    let stop = (number != 0).then_some(Stop::Interrupted(number as i32));
-    report_and_exit(&evidence, stop, Some(session.clone()))
+    report_and_exit(&evidence, watchdog.disarm(), Some(session.clone()))
 }

@@ -1,10 +1,13 @@
 //! `even-emu-gpui`: boots the emulated G2 and R1 and opens the device window.
 
-use even_emulator_core::harness::Job;
-use even_emulator_core::harness::scenario::Source;
+use even_emulator_core::harness::{Job, Source, Verdict, exit_now};
 use even_emulator_gpui::attend::Setup;
 use even_emulator_gpui::cli::{self, Args};
 use even_emulator_gpui::host::{BridgeMode, DEFAULT_SLICE_MS, HostConfig};
+use std::sync::Arc;
+
+/// Bad arguments and a scenario that does not load.
+const COULD_NOT_RUN: i32 = Verdict::CouldNotRun.exit_code();
 
 fn main() {
     let args = match Args::parse() {
@@ -15,7 +18,7 @@ fn main() {
         }
         Err(message) => {
             eprintln!("even-emu-gpui: {message}");
-            std::process::exit(2);
+            std::process::exit(COULD_NOT_RUN);
         }
     };
     let config = cli::resolve_config(&args).and_then(|emulator| {
@@ -33,7 +36,7 @@ fn main() {
         Ok(config) => config,
         Err(message) => {
             eprintln!("even-emu-gpui: {message}");
-            std::process::exit(2);
+            std::process::exit(COULD_NOT_RUN);
         }
     };
     let attended = args.attend.as_deref().map(|scenario| {
@@ -45,17 +48,15 @@ fn main() {
             args.out.clone(),
         );
         match job {
-            Ok(job) => Setup::new(job).unwrap_or_else(|code| std::process::exit(code)),
+            Ok(job) => Setup::new(job, Arc::new(|verdict| exit_now(verdict.exit_code())))
+                .unwrap_or_else(|verdict| std::process::exit(verdict.exit_code())),
             Err(err) => {
                 eprintln!("even-emu-gpui: {scenario}: {err}");
-                std::process::exit(2);
+                std::process::exit(COULD_NOT_RUN);
             }
         }
     });
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
-        .run(move |cx| match attended {
-            Some(setup) => even_emulator_gpui::run_attended(config, setup, cx),
-            None => even_emulator_gpui::run(config, cx),
-        });
+        .run(move |cx| even_emulator_gpui::run(config, attended, cx));
 }

@@ -2,8 +2,7 @@
 //! and a check that does not hold.
 
 use even_emulator_core::config::EmulatorConfig;
-use even_emulator_core::harness::run::run_unattended;
-use even_emulator_core::harness::{Job, Mode, Outcome, Source, Verdict};
+use even_emulator_core::harness::{Job, Mode, Outcome, Source, Verdict, run_unattended};
 use even_emulator_core::session::EmulatorSession;
 use serde_json::json;
 

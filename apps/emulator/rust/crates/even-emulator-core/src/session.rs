@@ -3,7 +3,7 @@
 use crate::backend::{Backend, BackendCapabilities, BootProgress, DeviceLogs, create_backend};
 use crate::config::EmulatorConfig;
 use crate::errors::{EmulatorError, Result};
-use crate::harness::{Scenario, command::Command};
+use crate::harness::{Command, Scenario};
 use crate::proto::{decode_message, encode_message, schema};
 use crate::state::{DeviceEvent, EventLog};
 use crate::util::{b64_or_hex, bytes_to_hex, json_bool, json_i64, json_str, json_u64};

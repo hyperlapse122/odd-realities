@@ -9,9 +9,10 @@ pub mod logs;
 mod mac_mic;
 pub mod scenarios;
 
-use crate::attend::{self, Setup};
+use crate::attend::Setup;
 use crate::device_host::DeviceHost;
 use crate::host::HostConfig;
+use even_emulator_core::harness::Stop;
 use gpui_kit::{
     Action, AnyWindowHandle, App, AppContext as _, Bounds, Entity, Global, KeyBinding, Menu,
     MenuItem, Pixels, Render, SharedString, TitlebarOptions, WindowBounds, WindowOptions, actions,
@@ -186,11 +187,8 @@ fn window_options(title: impl Into<SharedString>, size: gpui_kit::Size<Pixels>) 
 
 /// Starts the device host and opens the device window. Closing that window quits the app.
 pub fn launch(config: HostConfig, attended: Option<Setup>, cx: &mut App) {
-    let host = cx.new(|cx| DeviceHost::new(config, cx));
-    if let Some(setup) = &attended {
-        host.update(cx, |host, cx| host.attend(setup.evidence(), cx));
-    }
-    let evidence = attended.as_ref().map(Setup::evidence);
+    let owner = attended.as_ref().map(Setup::owner);
+    let host = cx.new(|cx| DeviceHost::new(config, owner.clone(), cx));
     cx.set_global(Workbench {
         host: host.clone(),
         open: HashMap::new(),
@@ -210,8 +208,8 @@ pub fn launch(config: HostConfig, attended: Option<Setup>, cx: &mut App) {
     );
     cx.spawn(async move |cx| {
         let Ok((handle, _)) = task.await else {
-            if let Some(evidence) = evidence {
-                attend::abandon(&evidence, "the device window did not open");
+            if let Some(owner) = owner {
+                owner.end(Stop::CouldNotRun("the device window did not open".into()));
             }
             cx.update(|cx| cx.quit());
             return;

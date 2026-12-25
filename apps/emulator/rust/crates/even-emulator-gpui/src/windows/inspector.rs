@@ -363,7 +363,6 @@ impl InspectorView {
             },
         );
         let host = self.host.read(cx);
-        let refusal = host.refusal();
         let sent = host.change(move |session| {
             let started = Instant::now();
             session
@@ -376,12 +375,12 @@ impl InspectorView {
             this.update(cx, |this, cx| {
                 this.busy.remove(control);
                 let (text, failed) = match sent {
-                    Some(Ok(took)) => (
+                    Ok(Ok(took)) => (
                         format!("{summary}: applied in {} ms", took.as_millis()),
                         false,
                     ),
-                    Some(Err(err)) => (format!("{summary}: {err}"), true),
-                    None => (format!("{summary}: {refusal}"), true),
+                    Ok(Err(err)) => (format!("{summary}: {err}"), true),
+                    Err(refused) => (format!("{summary}: {refused}"), true),
                 };
                 this.activity.insert(
                     device,
@@ -406,7 +405,6 @@ impl InspectorView {
         };
         self.busy.insert(control);
         let host = self.host.read(cx);
-        let refusal = host.refusal();
         let reset = host.change(move |session| {
             session
                 .reset(Some(device.key()))
@@ -418,9 +416,9 @@ impl InspectorView {
             this.update(cx, |this, cx| {
                 this.busy.remove(control);
                 let (text, failed) = match reset {
-                    Some(Ok(())) => ("Reset".to_string(), false),
-                    Some(Err(err)) => (format!("Reset failed: {err}"), true),
-                    None => (format!("Reset failed: {refusal}"), true),
+                    Ok(Ok(())) => ("Reset".to_string(), false),
+                    Ok(Err(err)) => (format!("Reset failed: {err}"), true),
+                    Err(refused) => (format!("Reset failed: {refused}"), true),
                 };
                 this.activity.insert(
                     device,

@@ -1843,6 +1843,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "signal-hook",
  "thiserror 2.0.21",
 ]
 
@@ -1856,7 +1857,6 @@ dependencies = [
  "gpui-kit",
  "image",
  "serde_json",
- "signal-hook",
 ]
 
 [[package]]

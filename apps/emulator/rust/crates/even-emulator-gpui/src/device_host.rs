@@ -1,16 +1,18 @@
 //! GPUI side of the host thread: the state every window renders, and the commands they send.
 
+use crate::attend::Owner;
 use crate::host::{
     BridgeStatus, ClockStats, DeviceInput, DeviceReadings, HostConfig, HostEvent, HostHandle,
     InputReport, LensFrame, Lifecycle, ScenarioOutcome,
 };
 use crate::wake::{self, WakeOutcome};
 use even_emulator_core::backend::BootStage;
-use even_emulator_core::harness::Evidence;
 use even_emulator_core::harness::Stop;
-use even_emulator_core::harness::watchdog::exit_now;
 use even_emulator_core::session::{EmulatorSession, ScenarioRun};
-use futures::{StreamExt, channel::mpsc};
+use futures::{
+    StreamExt,
+    channel::{mpsc, oneshot},
+};
 use gpui_kit::{AppContext as _, Context, Entity, Subscription, Task};
 use serde_json::Value;
 use std::collections::VecDeque;
@@ -22,6 +24,24 @@ const DRAIN_INTERVAL: Duration = Duration::from_millis(16);
 const DRAIN_BATCH: usize = 8;
 const EVENT_CAPACITY: usize = 20_000;
 const QUIT_WAIT: Duration = Duration::from_secs(3);
+
+/// Why the devices were not asked, or did not answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refused {
+    /// Only the attended test may change the devices.
+    Attended,
+    /// There is no session, or the host stopped first.
+    NotRunning,
+}
+
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Attended => "an attended test is in progress",
+            Self::NotRunning => "the devices are not running",
+        })
+    }
+}
 
 pub struct DeviceHost {
     handle: HostHandle,
@@ -40,26 +60,30 @@ pub struct DeviceHost {
     /// The glasses' answer to the last Hey Even; kept until the next one.
     wake: Option<WakeOutcome>,
     feed: Entity<EventFeed>,
-    /// The result folder of the attended test run that owns the devices, if one does.
-    attended: Option<Evidence>,
+    /// The attended test that owns the devices, if one does.
+    owner: Option<Owner>,
     _drain: Task<()>,
     _quit: Subscription,
 }
 
 impl DeviceHost {
-    pub fn new(config: HostConfig, cx: &mut Context<Self>) -> Self {
+    /// With an `owner` the clock stands still and everything else that would change the devices
+    /// is refused.
+    pub fn new(config: HostConfig, owner: Option<Owner>, cx: &mut Context<Self>) -> Self {
         let (handle, events) = HostHandle::spawn(config.clone());
+        // The host takes this before its first slice, so no device time passes outside the run.
+        let paused = owner.is_some() && handle.set_running(false);
         let feed = cx.new(|_| EventFeed::default());
         let quit = cx.on_app_quit(|this, _| {
             // Ahead of the shutdown, which removes the logs the report keeps.
             let verdict = this
-                .attended
+                .owner
                 .as_ref()
-                .map(|evidence| evidence.conclude(Some(Stop::Closed)));
+                .map(|owner| owner.evidence.conclude(Some(Stop::Closed)));
             this.handle.shutdown(QUIT_WAIT);
             // A GPUI app exits with 0 on its own.
-            if let Some(verdict) = verdict {
-                exit_now(verdict.exit_code());
+            if let (Some(owner), Some(verdict)) = (&this.owner, verdict) {
+                (owner.exit)(verdict);
             }
             async {}
         });
@@ -72,7 +96,7 @@ impl DeviceHost {
                 running: true,
                 ..ClockStats::default()
             },
-            requested_running: None,
+            requested_running: paused.then_some(false),
             readings: DeviceReadings::default(),
             bridge: BridgeStatus::Off,
             lens: None,
@@ -80,25 +104,14 @@ impl DeviceHost {
             last_input: None,
             wake: None,
             feed,
-            attended: None,
+            owner,
             _drain: Self::drain_events(events, cx),
             _quit: quit,
         }
     }
 
-    /// Hands the devices to an attended run: the clock stops, and everything that would
-    /// disturb the run is refused from here on. Call it right after `new`: the host takes
-    /// the pause before its first slice, so no device time passes outside the run.
-    pub fn attend(&mut self, evidence: Evidence, cx: &mut Context<Self>) {
-        self.attended = Some(evidence);
-        if self.handle.set_running(false) {
-            self.requested_running = Some(false);
-        }
-        cx.notify();
-    }
-
     pub fn attended(&self) -> bool {
-        self.attended.is_some()
+        self.owner.is_some()
     }
 
     fn drain_events(mut events: mpsc::Receiver<HostEvent>, cx: &mut Context<Self>) -> Task<()> {
@@ -159,8 +172,8 @@ impl DeviceHost {
                     changed = true;
                 }
                 HostEvent::Logs(logs) => {
-                    if let Some(evidence) = &self.attended {
-                        evidence.attach(logs);
+                    if let Some(owner) = &self.owner {
+                        owner.evidence.attach(logs);
                     }
                 }
                 HostEvent::Stage(stage) => {
@@ -325,38 +338,34 @@ impl DeviceHost {
         async move { reply.await.ok() }
     }
 
-    /// `call` for work that changes the devices. Resolves to `None` without running `f` while
-    /// an attended run owns them.
-    pub fn change<R, F>(&self, f: F) -> impl Future<Output = Option<R>> + use<R, F>
+    /// `call` for a window that changes the devices. An attended test refuses it, and `f` does
+    /// not run.
+    pub fn change<R, F>(&self, f: F) -> impl Future<Output = Result<R, Refused>> + use<R, F>
     where
         R: Send + 'static,
         F: FnOnce(&EmulatorSession) -> R + Send + 'static,
     {
-        let reply = (!self.attended()).then(|| self.handle.call(f));
-        async move { reply?.await.ok() }
+        self.unless_attended(|handle| handle.call(f))
     }
 
-    /// Why `change` or a scenario was refused, for the line that reports it.
-    pub fn refusal(&self) -> &'static str {
-        if self.attended() {
-            "an attended run is in progress"
-        } else {
-            "the devices are not running"
-        }
-    }
-
-    /// See `HostHandle::run_scenario`. `None` when the host stopped before the run finished.
+    /// See `HostHandle::run_scenario`.
     pub fn run_scenario(
         &self,
         run: ScenarioRun,
-    ) -> impl Future<Output = Option<ScenarioOutcome>> + use<> {
-        let reply = (!self.attended()).then(|| self.handle.run_scenario(run));
-        async move {
-            match reply {
-                Some(reply) => reply.await.ok(),
-                None => Some(Err("An attended run is in progress.".into())),
-            }
-        }
+    ) -> impl Future<Output = Result<ScenarioOutcome, Refused>> + use<> {
+        self.unless_attended(|handle| handle.run_scenario(run))
+    }
+
+    fn unless_attended<R, A>(&self, ask: A) -> impl Future<Output = Result<R, Refused>> + use<R, A>
+    where
+        A: FnOnce(&HostHandle) -> oneshot::Receiver<R>,
+    {
+        let reply = if self.attended() {
+            Err(Refused::Attended)
+        } else {
+            Ok(ask(&self.handle))
+        };
+        async move { reply?.await.map_err(|_| Refused::NotRunning) }
     }
 }
 
@@ -468,7 +477,7 @@ mod tests {
             slice_ms: DEFAULT_SLICE_MS,
             realtime: true,
         };
-        let host = cx.new(|cx| DeviceHost::new(config, cx));
+        let host = cx.new(|cx| DeviceHost::new(config, None, cx));
         let display_on = |cx: &mut TestAppContext| host.read_with(cx, |host, _| host.display_on());
         assert!(display_on(cx), "on until the firmware says otherwise");
 
@@ -501,7 +510,7 @@ mod tests {
             slice_ms: DEFAULT_SLICE_MS,
             realtime: true,
         };
-        let host = cx.new(|cx| DeviceHost::new(config, cx));
+        let host = cx.new(|cx| DeviceHost::new(config, None, cx));
         let outcome =
             |cx: &mut TestAppContext| host.read_with(cx, |host, _| host.wake_outcome().cloned());
         let refusal = json!({"seq": 1, "time_ms": 0, "device": "g2", "channel": "uart",

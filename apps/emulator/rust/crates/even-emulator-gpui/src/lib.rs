@@ -14,17 +14,8 @@ pub mod wake;
 pub mod windows;
 
 /// Installs the key bindings, menus and app-level commands, then starts the devices and opens
-/// the device window.
-pub fn run(config: host::HostConfig, cx: &mut gpui_kit::App) {
-    start(config, None, cx);
-}
-
-/// `run`, with one test scenario that a person drives in the device window.
-pub fn run_attended(config: host::HostConfig, setup: attend::Setup, cx: &mut gpui_kit::App) {
-    start(config, Some(setup), cx);
-}
-
-fn start(config: host::HostConfig, attended: Option<attend::Setup>, cx: &mut gpui_kit::App) {
+/// the device window. With `attended`, a person drives that test scenario in the window.
+pub fn run(config: host::HostConfig, attended: Option<attend::Setup>, cx: &mut gpui_kit::App) {
     gpui_kit::init(cx);
     windows::bind_keys(cx);
     windows::set_menus(cx);

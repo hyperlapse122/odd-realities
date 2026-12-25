@@ -1,10 +1,14 @@
-//! What both modes do around a run: check that it can start and open its result folder.
+//! What both modes do before a run: check that it can start, open its result folder and
+//! watch the time limit and the signals.
 
 use super::command::Device;
 use super::evidence::Evidence;
-use super::report::{Firmware, Mode, Report, SavedFiles, repro};
+use super::report::{Firmware, Mode, Report, SavedFiles, Stop, Verdict, repro};
 use super::run::Run;
+use super::say;
 use super::scenario::{Scenario, ScenarioError, Source};
+use super::signal::Signals;
+use super::watchdog::Watchdog;
 use crate::config::EmulatorConfig;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -19,6 +23,13 @@ pub struct Job {
     pub config: EmulatorConfig,
     pub timeout: Duration,
     pub folder: PathBuf,
+}
+
+/// A run that may begin. Its report exists and says it has not finished.
+pub struct Started {
+    pub evidence: Evidence,
+    pub run: Run,
+    pub watchdog: Watchdog,
 }
 
 impl Job {
@@ -36,6 +47,37 @@ impl Job {
             source,
             scenario,
             config,
+        })
+    }
+
+    /// Opens the result folder and starts watching. `exit` ends the process with a verdict
+    /// from the watchdog's thread, when the main thread may be stuck in a device call. The
+    /// error is the verdict of a run that cannot start; its reason has been printed.
+    pub fn start(
+        &self,
+        mode: Mode,
+        bless: bool,
+        exit: impl FnOnce(Verdict) + Send + 'static,
+    ) -> Result<Started, Verdict> {
+        let signals = Signals::watch();
+        let (evidence, run) = self.open(mode, bless).map_err(|err| {
+            say(format!("cannot write {}: {err}", self.folder.display()));
+            Verdict::CouldNotRun
+        })?;
+        let could_not_run = |why: String| evidence.conclude(Some(Stop::CouldNotRun(why)));
+        let signals =
+            signals.map_err(|err| could_not_run(format!("cannot watch signals: {err}")))?;
+        if let Some(why) = self.blocker() {
+            return Err(could_not_run(why));
+        }
+        let watched = evidence.clone();
+        let watchdog = Watchdog::start(self.timeout, signals, move |stop| {
+            exit(watched.conclude(Some(stop)))
+        });
+        Ok(Started {
+            evidence,
+            run,
+            watchdog,
         })
     }
 

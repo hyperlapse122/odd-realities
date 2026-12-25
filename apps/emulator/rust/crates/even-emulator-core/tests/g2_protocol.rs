@@ -1928,7 +1928,7 @@ fn floating_fields_use_the_width_the_firmware_decodes() {
 #[test]
 fn a_test_report_names_the_firmware_version_that_runs() {
     use even_emulator_core::config::EmulatorConfig;
-    use even_emulator_core::harness::report::Firmware;
+    use even_emulator_core::harness::Firmware;
 
     let dir = even_emulator_core::util::create_private_temp_dir("even-firmware-of").unwrap();
     let file = |name: &str, bytes: &[u8]| {

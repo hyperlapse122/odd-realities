@@ -2,7 +2,7 @@
 //! the time limit and the signals are watched from outside it.
 
 use super::report::Stop;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use super::signal::Signals;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -22,32 +22,37 @@ impl Budget {
 }
 
 #[derive(Clone)]
-pub struct Watchdog(Arc<Mutex<Budget>>);
+pub struct Watchdog {
+    budget: Arc<Mutex<Budget>>,
+    signals: Signals,
+}
 
 impl Watchdog {
     /// Watches until `stop` has been called once: with `TimedOut` after `limit` of unpaused
-    /// time, or with `Interrupted` once `signal` holds a signal number.
+    /// time, or with `Interrupted` once a signal has arrived.
     pub fn start(
         limit: Duration,
-        signal: Arc<AtomicUsize>,
+        signals: Signals,
         stop: impl FnOnce(Stop) + Send + 'static,
     ) -> Self {
-        let watchdog = Self(Arc::new(Mutex::new(Budget {
-            used: Duration::ZERO,
-            since: Some(Instant::now()),
-            timed: true,
-        })));
-        let budget = watchdog.clone();
+        let watchdog = Self {
+            budget: Arc::new(Mutex::new(Budget {
+                used: Duration::ZERO,
+                since: Some(Instant::now()),
+                timed: true,
+            })),
+            signals,
+        };
+        let watched = watchdog.clone();
         std::thread::Builder::new()
             .name("harness-watchdog".into())
             .spawn(move || {
                 loop {
-                    let number = signal.load(Ordering::SeqCst);
-                    if number != 0 {
-                        return stop(Stop::Interrupted(number as i32));
+                    if let Some(signal) = watched.signals.arrived() {
+                        return stop(Stop::Interrupted(signal));
                     }
                     let expired = {
-                        let budget = budget.lock();
+                        let budget = watched.lock();
                         budget.timed && budget.used() >= limit
                     };
                     if expired {
@@ -61,7 +66,7 @@ impl Watchdog {
     }
 
     fn lock(&self) -> MutexGuard<'_, Budget> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.budget.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Stops counting, while a person is being waited for.
@@ -76,25 +81,12 @@ impl Watchdog {
         budget.since.get_or_insert_with(Instant::now);
     }
 
-    /// The run has its result: no more time limit. Signals are still watched.
-    pub fn disarm(&self) {
+    /// The run has reached its end: no more time limit. Signals are still watched; one that
+    /// has already arrived is how the run ended.
+    pub fn disarm(&self) -> Option<Stop> {
         self.lock().timed = false;
+        self.signals.arrived().map(Stop::Interrupted)
     }
-}
-
-/// Passes a signal this process got on to a child it started.
-pub fn forward_signal(pid: u32, signal: i32) {
-    #[cfg(unix)]
-    {
-        unsafe extern "C" {
-            fn kill(pid: i32, signal: i32) -> i32;
-        }
-        if let Ok(pid) = i32::try_from(pid) {
-            unsafe { kill(pid, signal) };
-        }
-    }
-    #[cfg(not(unix))]
-    let _ = (pid, signal);
 }
 
 /// Ends the process from any thread. It runs no destructors, which could block on the same
@@ -117,23 +109,24 @@ pub fn exit_now(code: i32) -> ! {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::harness::signal::Signal;
     use std::sync::mpsc;
 
     const HANG: Duration = Duration::from_secs(60);
 
-    fn watch(limit: Duration) -> (Watchdog, Arc<AtomicUsize>, mpsc::Receiver<Stop>) {
-        let signal = Arc::new(AtomicUsize::new(0));
+    fn watch(limit: Duration) -> (Watchdog, Signals, mpsc::Receiver<Stop>) {
+        let signals = Signals::default();
         let (send, stopped) = mpsc::channel();
-        let watchdog = Watchdog::start(limit, signal.clone(), move |stop| {
+        let watchdog = Watchdog::start(limit, signals.clone(), move |stop| {
             let _ = send.send(stop);
         });
-        (watchdog, signal, stopped)
+        (watchdog, signals, stopped)
     }
 
     #[test]
     fn stops_after_the_limit_counting_only_unpaused_time() {
         let limit = Duration::from_millis(300);
-        let (watchdog, _signal, stopped) = watch(limit);
+        let (watchdog, _signals, stopped) = watch(limit);
         watchdog.pause();
         assert_eq!(
             stopped.recv_timeout(limit * 2),
@@ -146,14 +139,16 @@ mod tests {
 
     #[test]
     fn a_signal_stops_it_even_when_disarmed_and_paused() {
-        let (watchdog, signal, stopped) = watch(Duration::from_millis(100));
-        watchdog.disarm();
+        let (watchdog, signals, stopped) = watch(Duration::from_millis(100));
+        assert_eq!(watchdog.disarm(), None);
         watchdog.pause();
         assert_eq!(
             stopped.recv_timeout(Duration::from_millis(300)),
             Err(mpsc::RecvTimeoutError::Timeout),
         );
-        signal.store(15, Ordering::SeqCst);
-        assert_eq!(stopped.recv_timeout(HANG), Ok(Stop::Interrupted(15)));
+        signals.raise(Signal::Terminate);
+        let interrupted = Stop::Interrupted(Signal::Terminate);
+        assert_eq!(stopped.recv_timeout(HANG), Ok(interrupted.clone()));
+        assert_eq!(watchdog.disarm(), Some(interrupted));
     }
 }

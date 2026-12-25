@@ -4,9 +4,9 @@
 
 use crate::device_host::DeviceHost;
 use crate::host::{DeviceInput, Lifecycle, RingGesture, TouchGesture};
-use even_emulator_core::harness::run::Rejected;
-use even_emulator_core::harness::watchdog::{Watchdog, exit_now};
-use even_emulator_core::harness::{Answer, Evidence, Job, Mode, Run, Stop, Turn, Verdict};
+use even_emulator_core::harness::{
+    Answer, Evidence, Job, Mode, Run, Started, Stop, Turn, Verdict, Watchdog,
+};
 use even_emulator_core::session::EmulatorSession;
 use gpui_kit::component::{
     ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _,
@@ -24,87 +24,70 @@ use gpui_kit::{
 };
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
 
-const SIGINT: i32 = 2;
-const SIGTERM: i32 = 15;
+/// Ends the process with the run's verdict. Any thread may call it.
+pub type Exit = Arc<dyn Fn(Verdict) + Send + Sync>;
+
+/// The attended test that owns the devices, for whoever may have to end it.
+#[derive(Clone)]
+pub struct Owner {
+    pub(crate) evidence: Evidence,
+    pub(crate) exit: Exit,
+}
+
+impl Owner {
+    pub(crate) fn end(&self, stop: Stop) {
+        (self.exit)(self.evidence.conclude(Some(stop)));
+    }
+}
 
 /// An attended run that is ready to start: its result folder is open and the time limit and
 /// signals are watched.
 pub struct Setup {
     job: Job,
-    evidence: Evidence,
     run: Run,
     watchdog: Watchdog,
+    owner: Owner,
 }
 
 impl Setup {
-    /// Fails with the exit code once the reason is printed.
-    pub fn new(job: Job) -> Result<Self, i32> {
-        let could_not_run = Verdict::CouldNotRun.exit_code();
-        let (evidence, run) = job.open(Mode::Attended, false).map_err(|err| {
-            eprintln!("cannot write {}: {err}", job.folder.display());
-            could_not_run
-        })?;
-        let signal = Arc::new(AtomicUsize::new(0));
-        for number in [SIGINT, SIGTERM] {
-            signal_hook::flag::register_usize(number, signal.clone(), number as usize).map_err(
-                |err| {
-                    eprintln!("cannot watch signals: {err}");
-                    could_not_run
-                },
-            )?;
-        }
-        if let Some(why) = job.blocker() {
-            return Err(evidence.conclude(Some(Stop::CouldNotRun(why))).exit_code());
-        }
-        let watched = evidence.clone();
-        let watchdog = Watchdog::start(job.timeout, signal, move |stop| {
-            // The device host may be stuck, so nothing waits for it. Renode ends with this
-            // process.
-            exit_now(watched.conclude(Some(stop)).exit_code())
-        });
-        Ok(Self {
-            job,
+    /// The error is the verdict of a run that cannot start; its reason has been printed.
+    pub fn new(job: Job, exit: Exit) -> Result<Self, Verdict> {
+        let from_watchdog = exit.clone();
+        let Started {
             evidence,
             run,
             watchdog,
+        } = job.start(Mode::Attended, false, move |verdict| from_watchdog(verdict))?;
+        Ok(Self {
+            job,
+            run,
+            watchdog,
+            owner: Owner { evidence, exit },
         })
     }
 
-    pub fn evidence(&self) -> Evidence {
-        self.evidence.clone()
+    pub fn owner(&self) -> Owner {
+        self.owner.clone()
     }
 }
 
-/// Ends a run that cannot be shown to anyone.
-pub(crate) fn abandon(evidence: &Evidence, why: &str) {
-    exit_now(
-        evidence
-            .conclude(Some(Stop::CouldNotRun(why.into())))
-            .exit_code(),
-    )
+enum State {
+    /// The devices are starting.
+    Booting(Run),
+    /// The device thread has the run. `step` is the one it had reached, `None` before the first.
+    Working {
+        step: Option<usize>,
+    },
+    /// The run waits for the person.
+    Asking(Run),
+    Done(Ending),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Phase {
-    /// The devices are booting or running a step.
-    Working,
-    Input {
-        input: DeviceInput,
-        ask: SharedString,
-    },
-    Look {
-        ask: SharedString,
-    },
-    Done(Outcome),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Outcome {
+struct Ending {
     verdict: Verdict,
     counts: SharedString,
-    reason: Option<SharedString>,
+    reason: SharedString,
 }
 
 pub struct Attendance {
@@ -113,14 +96,9 @@ pub struct Attendance {
     watchdog: Watchdog,
     scenario: SharedString,
     folder: PathBuf,
-    /// `None` while the device thread has it.
-    run: Option<Run>,
-    phase: Phase,
-    /// The step the card names, which is also the last one the evidence was captured at.
-    step: Option<usize>,
     total: usize,
+    state: State,
     note: Option<SharedString>,
-    started: bool,
     _observe: Subscription,
 }
 
@@ -129,32 +107,26 @@ impl Attendance {
         let observe = cx.observe(&host, |this, _, cx| this.follow(cx));
         Self {
             host,
-            evidence: setup.evidence,
+            folder: setup.owner.evidence.folder(),
+            evidence: setup.owner.evidence,
             watchdog: setup.watchdog,
             scenario: setup.job.source.id().into(),
-            folder: std::path::absolute(&setup.job.folder).unwrap_or(setup.job.folder),
             total: setup.run.step_count(),
-            run: Some(setup.run),
-            phase: Phase::Working,
-            step: None,
+            state: State::Booting(setup.run),
             note: None,
-            started: false,
             _observe: observe,
         }
     }
 
     /// Starts the run once the devices are up, and ends it if they are lost.
     fn follow(&mut self, cx: &mut Context<Self>) {
-        if matches!(self.phase, Phase::Done(_)) {
-            return;
-        }
-        match self.host.read(cx).lifecycle() {
-            Lifecycle::Ready(_) if !self.started => {
-                self.started = true;
+        match (self.host.read(cx).lifecycle(), &self.state) {
+            (_, State::Done(_)) => {}
+            (Lifecycle::Ready(_), State::Booting(_)) => {
                 let folder = self.folder.clone();
                 self.on_devices(cx, move |_, session| session.set_scenario_base(folder));
             }
-            Lifecycle::Failed(message) => {
+            (Lifecycle::Failed(message), _) => {
                 let why = message.clone();
                 self.finish(Some(Stop::CouldNotRun(why)), cx);
             }
@@ -162,39 +134,31 @@ impl Attendance {
         }
     }
 
-    /// Takes the next step, or waits for the person.
-    fn drive(&mut self, cx: &mut Context<Self>) {
-        let Some(run) = &self.run else {
-            return;
-        };
-        let phase = match run.turn() {
-            Turn::Work => return self.on_devices(cx, |run, session| run.work(session)),
-            Turn::Done => return self.finish(None, cx),
-            Turn::NeedsInput { input, ask } => Phase::Input {
-                input,
-                ask: ask.to_string().into(),
-            },
-            Turn::NeedsLook { ask } => Phase::Look {
-                ask: ask.to_string().into(),
-            },
-        };
-        // The time limit covers the automatic steps only.
-        self.watchdog.pause();
-        self.phase = phase;
-        cx.notify();
+    /// The step the card names.
+    fn step(&self) -> Option<usize> {
+        match &self.state {
+            State::Asking(run) => run.current(),
+            State::Working { step } => *step,
+            State::Booting(_) | State::Done(_) => None,
+        }
     }
 
-    /// Runs `act` on the device thread, records what it did, then goes on.
+    /// Runs `act` on the device thread, records what it did, then goes on. Does nothing while
+    /// the device thread has the run.
     fn on_devices(
         &mut self,
         cx: &mut Context<Self>,
         act: impl FnOnce(&mut Run, &EmulatorSession) + Send + 'static,
     ) {
-        let Some(mut run) = self.run.take() else {
-            return;
+        let working = State::Working { step: self.step() };
+        let mut run = match std::mem::replace(&mut self.state, working) {
+            State::Booting(run) | State::Asking(run) => run,
+            other => {
+                self.state = other;
+                return;
+            }
         };
         self.watchdog.resume();
-        self.phase = Phase::Working;
         cx.notify();
         let evidence = self.evidence.clone();
         let reply = self.host.read(cx).call(move |session| {
@@ -204,25 +168,38 @@ impl Attendance {
         });
         cx.spawn(async move |this, cx| {
             let reply = reply.await;
-            this.update(cx, |this, cx| match reply {
-                Some(run) => {
-                    this.step = run.current();
-                    this.run = Some(run);
-                    this.drive(cx);
-                }
-                None => this.finish(
-                    Some(Stop::CouldNotRun("the device thread dropped a step".into())),
-                    cx,
-                ),
-            })
-            .ok();
+            this.update(cx, |this, cx| this.replied(reply, cx)).ok();
         })
         .detach();
     }
 
+    /// The device thread gave the run back, or dropped it.
+    fn replied(&mut self, run: Option<Run>, cx: &mut Context<Self>) {
+        if !matches!(self.state, State::Working { .. }) {
+            return;
+        }
+        let Some(run) = run else {
+            let why = "the device thread dropped a step".into();
+            return self.finish(Some(Stop::CouldNotRun(why)), cx);
+        };
+        let turn_is_work = match run.turn() {
+            Turn::Done => return self.finish(None, cx),
+            Turn::Work => true,
+            Turn::NeedsInput { .. } | Turn::NeedsLook { .. } => false,
+        };
+        self.state = State::Asking(run);
+        if turn_is_work {
+            self.on_devices(cx, |run, session| run.work(session));
+        } else {
+            // The time limit covers the automatic steps only.
+            self.watchdog.pause();
+            cx.notify();
+        }
+    }
+
     fn finish(&mut self, stop: Option<Stop>, cx: &mut Context<Self>) {
-        let verdict = self.evidence.conclude(stop);
-        self.watchdog.disarm();
+        let interrupted = self.watchdog.disarm();
+        let verdict = self.evidence.conclude(stop.or(interrupted));
         let report = self.evidence.report();
         let counts = report
             .tally()
@@ -230,10 +207,13 @@ impl Attendance {
             .map(|(label, count)| format!("{count} {}", label.replace('_', " ")))
             .collect::<Vec<_>>()
             .join(" · ");
-        self.phase = Phase::Done(Outcome {
+        self.state = State::Done(Ending {
             verdict,
             counts: counts.into(),
-            reason: report.reason().map(Into::into),
+            reason: match verdict {
+                Verdict::Passed => "Every step passed.".into(),
+                _ => report.reason().unwrap_or_default().into(),
+            },
         });
         self.note = None;
         cx.notify();
@@ -242,46 +222,39 @@ impl Attendance {
     /// Gives the current step the person's answer. An answer it did not ask for reaches no
     /// device, and the card says so.
     pub fn answer(&mut self, answer: Answer, cx: &mut Context<Self>) -> bool {
-        if matches!(self.phase, Phase::Done(_)) {
-            self.note = Some("Not sent. The run has ended.".into());
-            cx.notify();
+        self.note = match &self.state {
+            State::Asking(run) => match run.accepts(answer) {
+                Ok(()) => None,
+                Err(_) => Some(refusal(answer, run.turn()).into()),
+            },
+            State::Booting(_) | State::Working { .. } => {
+                Some("Not sent. The devices are still working.".into())
+            }
+            State::Done(_) => Some("Not sent. The test has ended.".into()),
+        };
+        cx.notify();
+        if self.note.is_some() {
             return false;
         }
-        let checked = match &self.run {
-            Some(run) => run.accepts(answer),
-            None => {
-                self.note = Some("Not sent. The devices are still working.".into());
-                cx.notify();
-                return false;
-            }
-        };
-        match checked {
-            Ok(()) => {
-                self.note = None;
-                self.on_devices(cx, move |run, session| {
-                    // `accepts` allowed this answer for this step just before.
-                    let _ = run.answer(answer, session);
-                });
-                true
-            }
-            Err(rejected) => {
-                self.note = Some(refusal(answer, rejected).into());
-                cx.notify();
-                false
-            }
-        }
+        self.on_devices(cx, move |run, session| {
+            // `accepts` allowed this answer for this step just before.
+            let _ = run.answer(answer, session);
+        });
+        true
     }
 
     /// The state in words. A result adds an icon in its color; the words stay in the
     /// foreground color, which reads in both themes.
-    fn state(&self, cx: &App) -> AnyElement {
+    fn badge(&self, cx: &App) -> AnyElement {
         let theme = cx.theme();
-        let (words, icon, color) = match &self.phase {
-            Phase::Working => return Tag::secondary().small().child("Working").into_any_element(),
-            Phase::Input { .. } | Phase::Look { .. } => {
+        let (words, icon, color) = match &self.state {
+            State::Booting(_) | State::Working { .. } => {
+                return Tag::secondary().small().child("Working").into_any_element();
+            }
+            State::Asking(_) => {
                 return Tag::primary().small().child("Your turn").into_any_element();
             }
-            Phase::Done(outcome) => match outcome.verdict {
+            State::Done(ending) => match ending.verdict {
                 Verdict::Passed => ("Passed", IconName::CircleCheck, theme.success),
                 Verdict::Failed => ("Failed", IconName::CircleX, theme.danger),
                 Verdict::Incomplete => ("Incomplete", IconName::TriangleAlert, theme.warning),
@@ -300,17 +273,17 @@ impl Attendance {
     }
 }
 
-fn refusal(answer: Answer, rejected: Rejected) -> String {
-    match (answer, rejected) {
-        (Answer::Input(got), Rejected::OtherInput { asked }) => format!(
-            "{} was not sent. This step asks for {}.",
-            got.label(),
-            asked.label().to_lowercase()
-        ),
-        (Answer::Input(got), Rejected::NotAsked) => {
-            format!("{} was not sent. This step asks for no input.", got.label())
+/// What became of an answer the step does not take, and what it does take.
+fn refusal(answer: Answer, turn: Turn) -> String {
+    let takes = match turn {
+        Turn::NeedsInput { input, .. } => {
+            format!("This step takes {} or Skip.", input.label().to_lowercase())
         }
-        _ => "This step does not take that answer.".into(),
+        _ => "This step takes Matches, Differs or Skip.".into(),
+    };
+    match answer {
+        Answer::Input(got) => format!("{} was not sent. {takes}", got.label()),
+        _ => takes,
     }
 }
 
@@ -336,34 +309,31 @@ impl Render for Attendance {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
-        let position: SharedString = match (&self.phase, self.step) {
-            (Phase::Done(_), _) => format!("{} · {} steps", self.scenario, self.total).into(),
+        let position: SharedString = match (&self.state, self.step()) {
+            (State::Done(_), _) => format!("{} · {} steps", self.scenario, self.total).into(),
             (_, Some(step)) => {
                 format!("{} · step {} of {}", self.scenario, step + 1, self.total).into()
             }
             (_, None) => format!("{} · starting", self.scenario).into(),
         };
-        let (headline, detail): (SharedString, SharedString) = match &self.phase {
-            Phase::Working if self.step.is_none() => (
-                "Starting the devices".into(),
-                "Wait until the card asks for something.".into(),
-            ),
-            Phase::Working => (
-                "Running".into(),
-                "Wait until the card asks for something.".into(),
-            ),
-            Phase::Input { input, ask } => (
-                ask.clone(),
-                format!("{} S skips the step.", how_to(*input)).into(),
-            ),
-            Phase::Look { ask } => (ask.clone(), "Y matches, N differs, S skips.".into()),
-            Phase::Done(outcome) => (
-                outcome.counts.clone(),
-                outcome
-                    .reason
-                    .clone()
-                    .unwrap_or_else(|| "Every step passed.".into()),
-            ),
+        let wait = "Wait until the card asks for something.";
+        let (headline, detail): (SharedString, SharedString) = match &self.state {
+            State::Booting(_) | State::Working { step: None } => {
+                ("Starting the devices".into(), wait.into())
+            }
+            State::Working { .. } => ("Running".into(), wait.into()),
+            State::Asking(run) => match run.turn() {
+                Turn::NeedsInput { input, ask } => (
+                    ask.to_owned().into(),
+                    format!("{} S skips the step.", how_to(input)).into(),
+                ),
+                Turn::NeedsLook { ask } => (
+                    ask.to_owned().into(),
+                    "Y matches, N differs, S skips.".into(),
+                ),
+                Turn::Work | Turn::Done => ("Running".into(), wait.into()),
+            },
+            State::Done(ending) => (ending.counts.clone(), ending.reason.clone()),
         };
         let skip = || {
             Button::new("attend-skip")
@@ -393,7 +363,7 @@ impl Render for Attendance {
                     .justify_between()
                     .items_center()
                     .child(Label::new("Attended test").text_sm().font_semibold())
-                    .child(div().id("attend-state").child(self.state(cx))),
+                    .child(div().id("attend-state").child(self.badge(cx))),
             )
             .child(Label::new(position).text_xs().text_color(muted))
             .child(
@@ -428,10 +398,12 @@ impl Render for Attendance {
                     }),
             )
             .child(h_flex().h(rems(2.)).gap_2().items_center().map(|row| {
-                match &self.phase {
-                    Phase::Working => row,
-                    Phase::Input { .. } => row.child(skip()),
-                    Phase::Look { .. } => row
+                let looking = matches!(&self.state, State::Asking(run)
+                    if matches!(run.turn(), Turn::NeedsLook { .. }));
+                match &self.state {
+                    State::Booting(_) | State::Working { .. } => row,
+                    State::Asking(_) if !looking => row.child(skip()),
+                    State::Asking(_) => row
                         .child(
                             Button::new("attend-matches")
                                 .small()
@@ -451,7 +423,7 @@ impl Render for Attendance {
                                 })),
                         )
                         .child(skip()),
-                    Phase::Done(_) => row
+                    State::Done(_) => row
                         .child(
                             div()
                                 .flex_1()
@@ -467,5 +439,57 @@ impl Render for Attendance {
                         ),
                 }
             }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::host::{BridgeMode, DEFAULT_SLICE_MS, HostConfig};
+    use even_emulator_core::config::EmulatorConfig;
+    use even_emulator_core::harness::{Signals, Source};
+    use gpui_kit::{AppContext as _, TestAppContext};
+    use std::time::Duration;
+
+    #[gpui_kit::test]
+    fn a_reply_after_the_end_does_not_revive_the_run(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let folder =
+            even_emulator_core::util::create_private_temp_dir("even-attendance-test").unwrap();
+        let emulator = EmulatorConfig::default();
+        let source = Source::Bundled("g2_boot_touch".into());
+        let job = Job::load(source, emulator.clone(), None, Some(folder.clone())).unwrap();
+        let (evidence, run) = job.open(Mode::Attended, false).unwrap();
+        let (_, late) = job.open(Mode::Attended, false).unwrap();
+        let setup = Setup {
+            watchdog: Watchdog::start(Duration::MAX, Signals::default(), |_| {}),
+            owner: Owner {
+                evidence,
+                exit: Arc::new(|_| {}),
+            },
+            job,
+            run,
+        };
+        // Without firmware the host thread fails at once; the test drives the run by hand.
+        let config = HostConfig {
+            emulator,
+            bridge: BridgeMode::Off,
+            slice_ms: DEFAULT_SLICE_MS,
+            realtime: true,
+        };
+        let owner = setup.owner();
+        let host = cx.new(|cx| DeviceHost::new(config, Some(owner), cx));
+        let attendance = cx.new(|cx| Attendance::new(host, setup, cx));
+        attendance.update(cx, |this, cx| {
+            this.on_devices(cx, |run, session| run.work(session));
+            this.finish(Some(Stop::CouldNotRun("the devices died".into())), cx);
+            this.replied(Some(late), cx);
+            let State::Done(ending) = &this.state else {
+                panic!("the late reply restarted the run");
+            };
+            assert_eq!(ending.verdict, Verdict::CouldNotRun);
+            assert!(!this.answer(Answer::Skip, cx));
+        });
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }

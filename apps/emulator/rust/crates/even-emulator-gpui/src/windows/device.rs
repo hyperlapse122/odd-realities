@@ -649,8 +649,8 @@ impl DeviceView {
                         }))
                     });
                     match send {
-                        Ok(Some(reply)) => reply.await.unwrap_or_else(|| {
-                            Err("Device host could not queue mic audio.".into())
+                        Ok(Some(reply)) => reply.await.unwrap_or_else(|refused| {
+                            Err(format!("Mic audio was not sent: {refused}."))
                         }),
                         _ => Err("Mic audio requires running dual G2 firmware.".into()),
                     }

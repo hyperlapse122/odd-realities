@@ -10,7 +10,7 @@ mod history_view;
 mod schema;
 mod send_view;
 
-use crate::device_host::DeviceHost;
+use crate::device_host::{DeviceHost, Refused};
 use crate::host::Lifecycle;
 use crate::model;
 use composer::{G2MessageForm, R1FrameForm};
@@ -262,11 +262,6 @@ impl ConsoleView {
         let id = self.history.begin(request);
         let host = self.host.read(cx);
         let clock_ms = host.clock().time_ms;
-        let refused = host.attended().then(|| CallOutcome {
-            since_seq: 0,
-            time_ms: None,
-            result: Err(format!("Not sent: {}.", host.refusal())),
-        });
         let outcome = host.change(move |session| {
             let since_seq = session.last_event_seq();
             let result = session
@@ -284,7 +279,15 @@ impl ConsoleView {
             }
         });
         cx.spawn(async move |this, cx| {
-            let outcome = outcome.await.or(refused);
+            let outcome = match outcome.await {
+                Ok(outcome) => Some(outcome),
+                Err(Refused::NotRunning) => None,
+                Err(refused) => Some(CallOutcome {
+                    since_seq: 0,
+                    time_ms: None,
+                    result: Err(format!("Not sent: {refused}.")),
+                }),
+            };
             this.update(cx, |this, cx| {
                 this.history.finish(id, outcome, clock_ms);
                 let feed = this.host.read(cx).feed().clone();
