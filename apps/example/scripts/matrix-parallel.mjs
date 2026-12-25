@@ -12,19 +12,20 @@
  * Release app, and the rest reuse it.
  *
  * Output goes under `$MATRIX_OUT` (default `artifacts/matrix-parallel/<run id>`): one directory per
- * device, a log per device, and `summary.json` / `summary.tsv` for the whole run. Exits nonzero when
- * any action fails or any matrix process dies.
+ * device with its `report.json`, a log per device, and `summary.json` for the whole run. The exit
+ * code is the worst of the runs', as `matrix-report.mjs` ranks them.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { loadavg } from 'node:os';
+import { constants, loadavg } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signalGroup, spawnGroup } from './child-group.mjs';
 import { provisionAll, teardown } from './devices.mjs';
+import { aggregate } from './matrix-report.mjs';
 import { newRunId, outDirName } from './run-context.mjs';
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const NOT_FAILED = new Set(['pass', 'unavailable_on_platform', 'unsupported_by_emulator', 'known_bug']);
+const RUN_EXIT_CODES = new Set([0, 1, 2, 3, 128 + constants.signals.SIGINT, 128 + constants.signals.SIGTERM]);
 
 function log(message) {
   process.stdout.write(`[matrix-parallel] ${message}\n`);
@@ -86,35 +87,45 @@ function runJob(job, root, runId) {
   return { child, done };
 }
 
-function readRows(outDir) {
+function readReport(path) {
   try {
-    return JSON.parse(readFileSync(join(outDir, 'results.json'), 'utf8'));
+    return JSON.parse(readFileSync(path, 'utf8'));
   } catch {
     return null;
   }
 }
 
+/** One device's line of the summary. A run that crashed, or that left no finished report, failed. */
+export function deviceResult(code, report) {
+  const finished = report !== null && report.verdict !== 'unfinished';
+  const exitCode = RUN_EXIT_CODES.has(code) && (code !== 0 || report?.verdict === 'passed') ? code : 1;
+  const counts = {};
+  for (const step of report?.steps ?? []) counts[step.outcome] = (counts[step.outcome] ?? 0) + 1;
+  return {
+    exitCode,
+    verdict: finished ? report.verdict : null,
+    reason: report?.reason ?? null,
+    actions: report?.steps.length ?? 0,
+    counts,
+    notPassed: (report?.steps ?? []).filter((step) => step.outcome !== 'passed').map((step) => step.id),
+  };
+}
+
 function summarize(results, root, wallSeconds, loadStart, loadEnd) {
   const devices = results.map((result) => {
-    const rows = readRows(result.outDir);
-    const counts = {};
-    for (const row of rows ?? []) counts[row.result] = (counts[row.result] ?? 0) + 1;
+    const report = join(result.outDir, 'report.json');
     return {
       platform: result.platform,
       device: result.device.id,
       name: result.device.name,
-      exitCode: result.code,
       seconds: result.seconds,
-      actions: rows?.length ?? 0,
-      counts,
-      failed: (rows ?? []).filter((row) => !NOT_FAILED.has(row.result)).map((row) => row.action),
-      outDir: result.outDir,
+      ...deviceResult(result.code, readReport(report)),
+      report,
     };
   });
-  const summary = { wallSeconds, loadAverage: { start: loadStart, end: loadEnd }, devices };
+  const exitCode = aggregate(devices.map((entry) => entry.exitCode));
+  const summary = { exitCode, wallSeconds, loadAverage: { start: loadStart, end: loadEnd }, devices };
   writeFileSync(join(root, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`);
-  const tsv = ['name\tplatform\tdevice\texit\tseconds\tactions\tcounts', ...devices.map((entry) => [entry.name, entry.platform, entry.device, entry.exitCode, entry.seconds, entry.actions, JSON.stringify(entry.counts)].join('\t'))];
-  writeFileSync(join(root, 'summary.tsv'), `${tsv.join('\n')}\n`);
   return summary;
 }
 
@@ -131,14 +142,14 @@ async function main() {
   const devices = [];
   let running = [];
   let shutdown = null;
-  const cleanup = async () => {
-    for (const { child } of running) signalGroup(child, 'SIGTERM');
+  const cleanup = async (signal = 'SIGTERM') => {
+    for (const { child } of running) signalGroup(child, signal);
     await Promise.all(running.map((job) => job.done));
     if (!options.keepDevices) await Promise.all(devices.map((device) => teardown(device).catch((error) => log(`could not delete ${device.name}: ${error.message}`))));
   };
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.on(signal, () => {
-      shutdown ??= cleanup().finally(() => process.exit(130));
+      shutdown ??= cleanup(signal).finally(() => process.exit(128 + constants.signals[signal]));
     });
   }
 
@@ -157,16 +168,16 @@ async function main() {
   const wallSeconds = Math.round((Date.now() - started) / 1000);
   const summary = summarize(results, root, wallSeconds, loadStart, loadavg());
   for (const entry of summary.devices) {
-    log(`${entry.name} (${entry.platform} ${entry.device}): ${JSON.stringify(entry.counts)} of ${entry.actions} actions in ${entry.seconds} s, exit ${entry.exitCode}`);
-    if (entry.failed.length > 0) log(`  failed: ${entry.failed.join(', ')}`);
+    log(`${entry.name} (${entry.platform} ${entry.device}): ${entry.verdict ?? 'no report'} ${JSON.stringify(entry.counts)} of ${entry.actions} actions in ${entry.seconds} s, exit ${entry.exitCode}`);
+    if (entry.notPassed.length > 0) log(`  not passed: ${entry.notPassed.join(', ')}`);
   }
-  log(`wall ${wallSeconds} s, load average ${summary.loadAverage.start.map((value) => value.toFixed(1)).join('/')} -> ${summary.loadAverage.end.map((value) => value.toFixed(1)).join('/')}; summary ${join(root, 'summary.tsv')}`);
-  if (summary.devices.some((entry) => entry.exitCode !== 0 || entry.failed.length > 0 || entry.actions === 0)) process.exit(1);
+  log(`wall ${wallSeconds} s, load average ${summary.loadAverage.start.map((value) => value.toFixed(1)).join('/')} -> ${summary.loadAverage.end.map((value) => value.toFixed(1)).join('/')}; summary ${join(root, 'summary.json')}`);
+  process.exit(summary.exitCode);
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((error) => {
     process.stderr.write(`[matrix-parallel] FAIL: ${error instanceof Error ? error.message : String(error)}\n`);
-    process.exit(1);
+    process.exit(2);
   });
 }

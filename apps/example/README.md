@@ -141,7 +141,7 @@ The action matrix runs every parity action (`parity/actions.json`) on the Releas
 - For phone-local actions, `quiet`: no write and no bridge command other than the listed heartbeat streams.
 - What the app shows. A UI proof is never enough on its own for a pass; a phone-local action passes on `quiet` plus what it shows. A UI check reads the current text, so text left by an earlier action can satisfy it; the raw expectation is what ties a pass to the tap.
 
-An action that cannot work on the emulator or on a platform is marked `unsupported_by_emulator` or `unavailable_on_platform`, with a reason, and the entry asserts the app shows that reason. `knownBug` marks an app gap: the entry keeps the correct expectation, must still fail, and is reported as a failure once it starts passing. `tests/matrix/action-matrix.test.ts` fails when the table drifts from the parity list or breaks these rules.
+An action that cannot work on the emulator or on a platform is marked `unsupported_by_emulator` or `unavailable_on_platform`, with a reason, and the entry asserts the app shows that reason. Such an entry is `passed` when the app shows the reason. `tests/matrix/action-matrix.test.ts` fails when the table drifts from the parity list or breaks these rules.
 
 The firmware entries run last. The Release app downloads the pinned bundles and runs real R1 Secure DFU and G2 EVENOTA against the emulated devices, which takes minutes, so each entry proves the data phase is running (DFU packet writes, OTA frames on the left lens, the emulator transfer state) and `clear-ota-state` then cancels both. A started DFU leaves the emulated ring in its bootloader, so no ring action can follow it.
 
@@ -179,7 +179,21 @@ Android and iOS action runs build and launch the GPUI workbench. The app connect
 
 The matrix runs the original firmware. It needs Renode installed and both the G2 bundle and R1 application in the firmware cache. Fetch the pinned images with `python3 knowledge/tools/update/fetch_firmware.py ensure --device all`. The emulator reads `EVEN_FIRMWARE_CACHE` or defaults to `~/.cache/odd-realities/firmware`. Missing Renode or firmware fails startup. The existing assertions report differences in firmware behavior as failures. `--only` uses a JavaScript regular expression to select matching rows and runs their prerequisite UI steps before the action evidence marker. Filtering stops with an error if the expression does not finish within two seconds.
 
-The first run builds the Release app with the bridge URL and a fresh token embedded. `--reuse-build` keeps that build while the sources it was built from (the app outside `tests/`, `packages/protocol` and `pnpm-lock.yaml`, uncommitted edits included) are unchanged, and rebuilds once they change. `--plant-failure` expects brightness 38 where the app sends 37, and must exit nonzero with that action failed. Results go to `$MATRIX_OUT/<platform>/` on the default device (`<platform>-planted/` for a planted run; default `artifacts/action-matrix/`), and to `$MATRIX_OUT/<platform>-<device>/` on any other device, such as `android-emulator-5556/` or `ios-1a2b3c4d/`, so runs on two devices never share a directory: `results.json` and `results.tsv` (action, platform, result, evidence pointer such as `g2_r/5401#812 g2 sid=0x09 cmd=1`), plus `events.json`, `bridge-commands.json` and `snapshot.json`. Each evidence pointer's `#seq` is an emulator event sequence number in `events.json`.
+The first run builds the Release app with the bridge URL and a fresh token embedded. `--reuse-build` keeps that build while the sources it was built from (the app outside `tests/`, `packages/protocol` and `pnpm-lock.yaml`, uncommitted edits included) are unchanged, and rebuilds once they change. `--plant-failure` expects brightness 38 where the app sends 37, and exits 1 with that action failed; an undetected plant fails it too, and the filter must select the action.
+
+### Results
+
+Results go to `$MATRIX_OUT/<platform>/` on the default device (`<platform>-planted/` for a planted run; default `artifacts/action-matrix/`), and to `$MATRIX_OUT/<platform>-<device>/` on any other device, such as `android-emulator-5556/` or `ios-1a2b3c4d/`, so runs on two devices never share a directory. `report.json` has the fields of the [emulator test harness](../emulator/README.md#scenario-tests)' report: one step per selected entry (`passed`, `failed` or `not_run`), the verdict and exit code computed from them, the version and SHA-256 of the firmware that booted, and a `repro` command. What only the matrix knows is under `matrix`: the platform, and per entry the plan and its reason, the phase that failed, and evidence pointers such as `g2_r/5401#812 g2 sid=0x09 cmd=1`. Each pointer's `#seq` is an emulator event sequence number in `events.json`, next to `bridge-commands.json` and `snapshot.json`.
+
+The report is written as `unfinished` before anything starts and again after every entry, so a killed run leaves what it knew. Once a driver is gone, the entry it was on fails and the rest stay `not_run`.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | every selected entry passed |
+| 1 | an entry failed |
+| 2 | could not run: bad arguments, a held device lock, missing Renode, firmware or device, a failed build, or a driver that never connected |
+| 3 | incomplete: an entry has no result and none failed |
+| 130, 143 | interrupted by SIGINT, SIGTERM; a second signal exits at once, and the report may stay `unfinished` |
 
 ### Android faults and soak runs
 
@@ -190,7 +204,7 @@ node apps/example/scripts/action-matrix.mjs android --reuse-build --drop-every 1
 
 The fault relay counts bridge-to-phone GATT notifications from the start of each run. It drops every Nth notification, delays the remaining notifications by the requested milliseconds, and cuts the WebSocket once at the requested notification count. The phone can reconnect through the same relay. `--battery` starts the emulated G2 lenses at the given percentage. Matrix expectations still apply under faults, so an unmet expectation produces a failing result.
 
-Each soak iteration starts a fresh app install and emulator and writes into its own numbered directory under `$MATRIX_OUT/soak-<id>/`. Subsequent iterations reuse the build and continue after failed actions. The command exits nonzero if any iteration fails. Fault evidence goes to `faults.jsonl`. Android failure bundles include a screenshot, recent logcat, the last UI dump when available, emulator packet events, and emulator status and state. Run-level evidence remains in the iteration directory.
+Each soak iteration starts a fresh app install and emulator and writes into its own numbered directory under `$MATRIX_OUT/soak-<id>/`. Subsequent iterations reuse the build and continue after failed actions; an iteration that could not run ends the soak. The command exits with the worst iteration's code: an interrupt, then 1, 2, 3 and 0. Fault evidence goes to `faults.jsonl`. Android failure bundles include a screenshot, recent logcat, the last UI dump when available, emulator packet events, and emulator status and state. Run-level evidence remains in the iteration directory.
 
 ### Parallel runs
 
@@ -203,7 +217,7 @@ pnpm --filter @odd-realities/example devices create android               # one 
 pnpm --filter @odd-realities/example devices delete android odd-par-<id>-android1
 ```
 
-`matrix:parallel` creates the devices (`scripts/devices.mjs`; templates are copied from `IOS_SIM_TEMPLATE_UDID` and `ANDROID_AVD_TEMPLATE`, defaulting to the harness's simulator and the first AVD), runs one `action-matrix.mjs` per device, deletes the devices, and writes `summary.json` and `summary.tsv` under `$MATRIX_OUT` (default `artifacts/matrix-parallel/<run id>/`); the Release builds stay in `artifacts/action-matrix/build-<platform>` (`MATRIX_BUILD_DIR`), so each run reuses them. The matrix cannot be split across devices, because its entries rely on the links that earlier entries connect, so `--android 2` runs it twice, which shows whether a result depends on the device. It exits nonzero when an action fails or a run dies. Only `odd-par-*` devices are ever created or deleted by `devices.mjs`.
+`matrix:parallel` creates the devices (`scripts/devices.mjs`; templates are copied from `IOS_SIM_TEMPLATE_UDID` and `ANDROID_AVD_TEMPLATE`, defaulting to the harness's simulator and the first AVD), runs one `action-matrix.mjs` per device, deletes the devices, and writes `summary.json` under `$MATRIX_OUT` (default `artifacts/matrix-parallel/<run id>/`); the Release builds stay in `artifacts/action-matrix/build-<platform>` (`MATRIX_BUILD_DIR`), so each run reuses them. The matrix cannot be split across devices, because its entries rely on the links that earlier entries connect, so `--android 2` runs it twice, which shows whether a result depends on the device. It exits with the worst run's code, and 1 for a run that dies without a finished report. Only `odd-par-*` devices are ever created or deleted by `devices.mjs`.
 
 What a run owns, so two runs do not meet:
 

@@ -14,6 +14,8 @@ export function spawnGroup(command, args, options = {}) {
   if (command === 'node' || command === process.execPath) executable = process.execPath;
   else if (command === 'bash') executable = existsSync('/bin/bash') ? '/bin/bash' : '/run/current-system/sw/bin/bash';
   else if (command === 'sh') executable = '/bin/sh';
+  // The driver tools come from the user's PATH.
+  else if (command === 'pnpm' || command === 'python3' || command === 'xcodebuild') executable = command;
   else throw new Error('unsupported matrix executable');
   const child = spawn(executable, args, { ...options, shell: false, detached: true });
   child.once('close', () => closedChildren.add(child));

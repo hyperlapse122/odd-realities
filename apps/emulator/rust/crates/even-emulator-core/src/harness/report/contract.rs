@@ -59,11 +59,15 @@ fn shared(report: &Report, finished: bool) -> Value {
 #[test]
 fn the_report_matches_the_shared_example() {
     let mut expected = contract()["report"].take();
-    let steps = expected["steps"].as_array().unwrap().iter().map(|step| StepResult {
-        id: text(&step["id"]),
-        op: text(&step["op"]),
-        outcome: outcome(&text(&step["outcome"]), &step["detail"]),
-    });
+    let steps = expected["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|step| StepResult {
+            id: text(&step["id"]),
+            op: text(&step["op"]),
+            outcome: outcome(&text(&step["outcome"]), &step["detail"]),
+        });
     let mut report = report(steps.collect(), None);
     let image = |image: &Value| {
         Some(Image {
