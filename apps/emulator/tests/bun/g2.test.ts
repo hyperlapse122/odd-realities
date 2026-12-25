@@ -5,7 +5,7 @@ import { G2_ONLY } from '../vitest/renode.ts';
 /** Booting the firmware takes far longer than Bun's 5 s default. */
 const FIRMWARE_TIMEOUT_MS = 600_000;
 
-(process.env.ODD_EMULATOR_WIRE_SCHEMA ? test : test.skip)('G2 auth and EvenHub page work under Bun test', () => {
+test('G2 auth and EvenHub page work under Bun test', () => {
   const emulator = openEmulator({ ...G2_ONLY, seed: 3 });
   try {
     const auth = emulator.g2.auth(1);

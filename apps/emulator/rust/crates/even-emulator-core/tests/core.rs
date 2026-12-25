@@ -183,11 +183,12 @@ fn firmware_cache_supplies_newest_version_only_when_nothing_is_named() {
 }
 
 #[test]
-#[cfg_attr(not(feature = "full-schema-tests"), ignore = "requires externally supplied full wire schema")]
-fn doctor_report_sees_embedded_schema_and_scenarios() {
+fn doctor_report_sees_loaded_schema_and_scenarios() {
+    let external = cfg!(feature = "full-schema-tests")
+        || std::env::var_os("ODD_EMULATOR_WIRE_SCHEMA").is_some();
     let report = doctor_report(&EmulatorConfig::default());
     assert_eq!(report["schema"]["ok"], true);
-    assert_eq!(report["schema"]["messages"], 362);
+    assert_eq!(report["schema"]["messages"], if external { 362 } else { 16 });
     assert_eq!(report["scenarios"].as_array().unwrap().len(), 6);
 }
 

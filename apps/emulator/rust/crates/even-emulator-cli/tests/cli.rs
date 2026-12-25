@@ -37,12 +37,12 @@ fn run(args: &[&str]) -> std::process::Output {
 }
 
 #[test]
-#[cfg(not(feature = "full-schema-tests"))]
 fn doctor_reports_independent_schema_and_scenarios() {
-    if std::env::var_os("ODD_EMULATOR_WIRE_SCHEMA").is_some() {
-        return;
-    }
-    let out = run(&["doctor"]);
+    let out = Command::new(bin())
+        .arg("doctor")
+        .env_remove("ODD_EMULATOR_WIRE_SCHEMA")
+        .output()
+        .expect("run even-emu");
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let data: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(data["schema"]["ok"], true);

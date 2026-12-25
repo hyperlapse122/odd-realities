@@ -20,6 +20,15 @@ case "$R1_VERSION" in
 esac
 R1_APP="$FIRMWARE_CACHE/r1/$R1_VERSION/application.bin"
 R1_DAT="$FIRMWARE_CACHE/r1/$R1_VERSION/application.dat"
+# ODD_EMULATOR_WIRE_SCHEMA selects the expanded external schema and so also requires the Rust
+# tests that need it. Without it the bundled schema is loaded and cargo reports them as ignored.
+if [ -n "${ODD_EMULATOR_WIRE_SCHEMA+set}" ]; then
+  SCHEMA_MESSAGES=362
+  SCHEMA_FEATURES="--features full-schema-tests"
+else
+  SCHEMA_MESSAGES=16
+  SCHEMA_FEATURES=""
+fi
 
 echo "== rust workspace tests =="
 # Required Renode verification ensures the external cache before running tests. Without
@@ -44,12 +53,12 @@ if [ "$require_renode" = "1" ]; then
 else
   echo "Renode unavailable: firmware tests and device smoke steps will skip"
 fi
-bash apps/emulator/scripts/with-linux-deps.sh cargo test --workspace -- --test-threads=1
+bash apps/emulator/scripts/with-linux-deps.sh cargo test --workspace $SCHEMA_FEATURES -- --test-threads=1
 unset EVEN_REQUIRE_RENODE
 
 echo "== cli doctor / scenarios =="
 "$EMU" doctor >/tmp/even-doctor.json
-node -e "const d=require('/tmp/even-doctor.json'); if(!d.schema.ok||d.schema.messages!==362||d.scenarios.length!==6) process.exit(1); console.log('schema messages:', d.schema.messages, 'scenarios:', d.scenarios.length);"
+node -e "const d=require('/tmp/even-doctor.json'); console.log('schema ok:', d.schema.ok, 'messages:', d.schema.messages, '(expected $SCHEMA_MESSAGES)', 'scenarios:', d.scenarios.length); if(!d.schema.ok||d.schema.messages!==$SCHEMA_MESSAGES||d.scenarios.length!==6) process.exit(1);"
 "$EMU" scenarios >/tmp/even-scenarios.json
 
 if [ "$require_renode" = "1" ]; then
