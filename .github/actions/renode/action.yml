@@ -30,5 +30,6 @@ runs:
         export EVEN_FIRMWARE_CACHE="$RUNNER_TEMP/firmware"
         python3 knowledge/tools/update/fetch_firmware.py ensure --device all
         python3 knowledge/tools/update/fetch_firmware.py ensure --device r1 --version 2.5.1.0007
+        python3 knowledge/tools/update/fetch_firmware.py ensure --device g2 --version 2.5.1.12
         echo "EVEN_FIRMWARE_CACHE=$EVEN_FIRMWARE_CACHE" >> "$GITHUB_ENV"
         echo "EVEN_REQUIRE_RENODE=1" >> "$GITHUB_ENV"
