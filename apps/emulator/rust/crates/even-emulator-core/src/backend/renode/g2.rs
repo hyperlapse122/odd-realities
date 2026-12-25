@@ -3455,6 +3455,61 @@ impl G2ExecutorAdapter {
     }
 }
 
+/// The payload keys `G2ExecutorAdapter::inject` reads for `kind`, or `None` for a kind it does
+/// not take. `inject` ignores other keys, so a test scenario checks its payloads against this.
+pub(super) fn payload_keys(kind: &str) -> Option<&'static [&'static str]> {
+    Some(match kind {
+        "pin" | "gpio" => &["pin", "high"],
+        "gpio_bank" | "bank" => &["bank", "bits"],
+        "touch" | "touch_pin" => &[
+            "pin", "high", "action", "gesture", "hex", "mask", "prox", "diff_x", "diffx", "speed",
+        ],
+        "gesture" | "touch_gesture" => &[
+            "action", "gesture", "hex", "mask", "prox", "diff_x", "diffx", "speed",
+        ],
+        "swipe" => &[
+            "direction", "action", "hex", "mask", "prox", "diff_x", "diffx", "speed",
+        ],
+        "tap" | "click" | "double" | "double_tap" | "double_click" | "long" | "long_press"
+        | "hold" | "click_then_long" | "tap_then_long" | "swipe_left" | "swipe_right"
+        | "slide_left" | "slide_right" | "swipe_up" | "swipe_down" | "scroll_up"
+        | "scroll_down" | "press" | "touch_down" | "release" | "touch_up" | "triple"
+        | "triple_click" | "deca_click" | "touch_error" => {
+            &["hex", "mask", "prox", "diff_x", "diffx", "speed"]
+        }
+        "input" | "sinput" | "input_event" => {
+            &["device", "dev", "event", "event_id", "value", "display"]
+        }
+        "imu_reg" | "als_reg" | "i2c_reg" => &["iom", "addr", "device", "reg", "value"],
+        "als" | "light" | "ambient_light" => &["lux", "light", "value"],
+        "imu" | "imu_report" => &["pitch"],
+        "head_up" | "headup" | "head_up_event" | "head_down" | "headdown" | "head_down_event" => {
+            &["angle"]
+        }
+        "battery" | "battery_update" => &["soc", "left", "right", "charging"],
+        "charging" | "charge" => &["charging", "value"],
+        "mic_gain" => &["gain"],
+        "mic" | "mic_pcm" | "mic_frame" | "audio_frame" => &[
+            "lens", "data", "pcm", "payload", "bytes", "hex", "base64", "b64", "frames", "frame",
+            "format", "frame_format", "encoding", "pcm_format", "path", "route", "peripheral",
+            "clear",
+        ],
+        "codec_uart" | "codec_rx" | "uart3" => &["hex", "text"],
+        "hey_even" | "hi_even" | "wake" | "wake_word" | "evenai_wake" => &["keyword"],
+        "case_lid" | "case" => &["event", "lid_status"],
+        "case_insert" => &[
+            "soc", "charging", "lid_status", "positive_contact", "return_contact", "lens",
+        ],
+        "case_status_poll" => &["soc", "charging", "lid_status"],
+        "case_remove" | "ota_reboot" | "phone_disconnected" | "ota_storage_capture" => &["lens"],
+        "uart" => &["index", "hex", "text"],
+        "shell" => &["line", "command", "lens"],
+        "display_dump" => &[],
+        "advance" => &["ms"],
+        _ => return None,
+    })
+}
+
 impl Drop for G2ExecutorAdapter {
     fn drop(&mut self) {
         self.stop();

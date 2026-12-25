@@ -3,7 +3,7 @@
 use crate::backend::{Backend, BackendCapabilities, BootProgress, DeviceLogs, create_backend};
 use crate::config::EmulatorConfig;
 use crate::errors::{EmulatorError, Result};
-use crate::harness::Scenario;
+use crate::harness::{Scenario, command::Command};
 use crate::proto::{decode_message, encode_message, schema};
 use crate::state::{DeviceEvent, EventLog};
 use crate::util::{b64_or_hex, bytes_to_hex, json_bool, json_i64, json_str, json_u64};
@@ -601,10 +601,10 @@ impl EmulatorSession {
         })))
     }
 
-    /// Runs one `scenario_run` op other than `advance`, for the test harness.
-    pub(crate) fn scenario_command(&self, step: &Value) -> Result<()> {
-        let op = step.get("op").and_then(Value::as_str).unwrap_or("");
-        self.scenario_op(0, op, step).map(drop)
+    /// Runs one command other than `Advance`, for the test harness.
+    pub(crate) fn scenario_command(&self, command: &Command) -> Result<()> {
+        self.scenario_op(0, command.op(), &command.to_json())
+            .map(drop)
     }
 
     /// One scenario step other than `advance`.
@@ -1193,12 +1193,22 @@ impl ScenarioRun {
             Some(file) if scenario.get("steps").is_none() => {
                 Self::from_file(file.as_str().unwrap_or(""))
             }
-            _ => Ok(match Scenario::parse(&scenario.to_string()) {
-                Ok(test) => Self::new(&test.commands()),
-                Err(_) => Self::new(scenario),
-            }),
+            _ => match Scenario::parse(&scenario.to_string()) {
+                Ok(test) => Ok(Self::new(&test.commands())),
+                // Only a test scenario names its steps.
+                Err(err) if has_step_ids(scenario) => {
+                    Err(EmulatorError::protocol(err.to_string()))
+                }
+                Err(_) => Ok(Self::new(scenario)),
+            },
         }
     }
+}
+
+fn has_step_ids(scenario: &Value) -> bool {
+    scenario["steps"]
+        .as_array()
+        .is_some_and(|steps| steps.iter().any(|step| step.get("id").is_some()))
 }
 
 fn advance_step_ms(step: &Value) -> i64 {

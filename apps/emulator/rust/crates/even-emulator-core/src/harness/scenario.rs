@@ -1,17 +1,20 @@
 //! A scenario file parsed into validated values. `Scenario::parse` is the only way in, so a
 //! `Scenario` always has steps, unique step ids and at least one check.
 
+use super::command::{Command, Device};
 use crate::input::DeviceInput;
-use crate::session::{MAX_ADVANCE_MS, MAX_SCREENSHOT_SCALE, SCENARIO_FILES};
+use crate::session::SCENARIO_FILES;
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeSeed, Error as _, MapAccess, SeqAccess, Visitor};
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(300);
+const DEFAULT_TIMEOUT: Duration = Duration::from_secs(300);
+/// What the attended card shows without pushing its buttons away.
+const MAX_ASK_CHARS: usize = 160;
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum ScenarioError {
@@ -31,29 +34,22 @@ pub enum ScenarioError {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Scenario {
-    pub name: String,
-    pub description: String,
-    pub timeout: Duration,
-    pub steps: Vec<Step>,
+    pub(crate) name: String,
+    pub(crate) description: String,
+    pub(crate) timeout: Duration,
+    pub(crate) steps: Vec<Step>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Step {
-    pub id: String,
-    pub action: Action,
+pub(crate) struct Step {
+    pub(crate) id: String,
+    pub(crate) action: Action,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum Action {
-    /// A command the harness sends, as the `scenario_run` op it is. `clock` holds the device
-    /// time of an `advance`, which the runner splits into units.
-    Do {
-        op: String,
-        json: Value,
-    },
-    Advance {
-        ms: i64,
-    },
+pub(crate) enum Action {
+    /// A command the harness sends.
+    Do(Command),
     /// A physical input. Unattended runs inject it; attended runs wait for the person.
     Operate {
         input: DeviceInput,
@@ -71,18 +67,22 @@ pub enum Action {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum Check {
+pub(crate) enum Check {
     /// A dot path into the session snapshot.
     State { path: String, equals: Value },
-    /// An event that contains every given field, logged since the latest command or input.
-    Event(Map<String, Value>),
+    /// An event logged since the latest command or input that has every field in `fields` and,
+    /// with `text`, a string anywhere in it that contains that text. Firmware log lines carry
+    /// a time stamp, so they never match as a whole.
+    Event {
+        fields: Map<String, Value>,
+        text: Option<String>,
+    },
 }
 
 impl Action {
-    pub fn op(&self) -> &str {
+    pub(crate) fn op(&self) -> &'static str {
         match self {
-            Action::Do { op, .. } => op,
-            Action::Advance { .. } => "advance",
+            Action::Do(command) => command.op(),
             Action::Operate { .. } => "operate",
             Action::Expect { .. } => "expect",
             Action::Look { .. } => "look",
@@ -100,256 +100,170 @@ struct RawScenario {
     steps: Vec<Map<String, Value>>,
 }
 
-#[derive(Deserialize, Clone, Copy)]
-#[serde(rename_all = "lowercase")]
-enum Target {
-    G2,
-    R1,
-    All,
-}
-
-#[derive(Deserialize, Clone, Copy)]
-#[serde(rename_all = "lowercase")]
-enum Device {
-    G2,
-    R1,
-}
-
+/// The steps the harness adds to the commands.
 #[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Variant {
-    Firmware,
-    App,
-}
-
-/// A command word or number, as `send` accepts both.
-#[derive(Deserialize)]
-#[serde(untagged)]
-#[expect(dead_code, reason = "only the shape is checked")]
-enum Word {
-    Number(u16),
-    Name(String),
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ResetFields {
-    #[serde(rename = "device")]
-    _device: Option<Target>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct AdvanceFields {
-    ms: u32,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct InjectFields {
-    #[serde(rename = "device")]
-    _device: Device,
-    kind: String,
-    #[serde(rename = "payload")]
-    _payload: Option<Map<String, Value>>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct G2SendFields {
-    #[serde(rename = "sid")]
-    _sid: Word,
-    #[serde(rename = "payload")]
-    _payload: Option<String>,
-    #[serde(rename = "flags")]
-    _flags: Option<u8>,
-    #[serde(rename = "sync_id")]
-    _sync_id: Option<u8>,
-    #[serde(rename = "mtu")]
-    _mtu: Option<u16>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct G2MessageFields {
-    message: String,
-    #[serde(rename = "sid")]
-    _sid: Option<Word>,
-    #[serde(rename = "fields")]
-    _fields: Option<Map<String, Value>>,
-    #[serde(rename = "flags")]
-    _flags: Option<u8>,
-    #[serde(rename = "sync_id")]
-    _sync_id: Option<u8>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct R1SendFields {
-    #[serde(rename = "module")]
-    _module: Word,
-    #[serde(rename = "cmd")]
-    _cmd: Word,
-    #[serde(rename = "sub")]
-    _sub: Word,
-    #[serde(rename = "payload")]
-    _payload: Option<String>,
-    #[serde(rename = "status")]
-    _status: Option<u8>,
-    #[serde(rename = "serial")]
-    _serial: Option<u16>,
-    #[serde(rename = "variant")]
-    _variant: Option<Variant>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ScreenshotFields {
-    #[serde(rename = "device")]
-    _device: Option<Device>,
-    path: String,
-    scale: Option<usize>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct OperateFields {
-    input: DeviceInput,
-    ask: String,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ExpectFields {
-    state: Option<String>,
-    // `Some(Value::Null)` when the file says `"equals": null`.
-    #[serde(default, deserialize_with = "present")]
-    equals: Option<Value>,
-    event: Option<Map<String, Value>>,
-    #[serde(default)]
-    within_ms: u32,
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+enum RawCheck {
+    Operate {
+        input: DeviceInput,
+        ask: String,
+    },
+    Expect {
+        state: Option<String>,
+        // `Some(Value::Null)` when the file says `"equals": null`.
+        #[serde(default, deserialize_with = "present")]
+        equals: Option<Value>,
+        event: Option<Map<String, Value>>,
+        contains: Option<String>,
+        #[serde(default)]
+        within_ms: u32,
+    },
+    Look {
+        ask: String,
+        lens: BTreeMap<String, String>,
+    },
 }
 
 fn present<'de, D: serde::Deserializer<'de>>(value: D) -> Result<Option<Value>, D::Error> {
     Value::deserialize(value).map(Some)
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct LookFields {
-    ask: String,
-    lens: BTreeMap<String, String>,
+fn checked_ask(ask: String) -> Result<String, String> {
+    if ask.trim().is_empty() {
+        return Err("\"ask\" must not be empty".into());
+    }
+    if ask.chars().count() > MAX_ASK_CHARS {
+        return Err(format!("\"ask\" exceeds {MAX_ASK_CHARS} characters"));
+    }
+    Ok(ask)
 }
 
-fn fields<T: DeserializeOwned>(map: &Map<String, Value>) -> Result<T, String> {
-    serde_json::from_value(Value::Object(map.clone())).map_err(|e| e.to_string())
+fn action(step: Map<String, Value>) -> Result<Action, String> {
+    let Some(op) = step.get("op").and_then(Value::as_str) else {
+        return Err("\"op\" must be a string".into());
+    };
+    let is_check = matches!(op, "operate" | "expect" | "look");
+    let step = Value::Object(step);
+    if !is_check {
+        let command: Command = serde_json::from_value(step).map_err(|e| e.to_string())?;
+        command.validate()?;
+        return Ok(Action::Do(command));
+    }
+    Ok(
+        match serde_json::from_value(step).map_err(|e| e.to_string())? {
+            RawCheck::Operate { input, ask } => Action::Operate {
+                input,
+                ask: checked_ask(ask)?,
+            },
+            RawCheck::Expect {
+                state,
+                equals,
+                event,
+                contains,
+                within_ms,
+            } => Action::Expect {
+                check: match (state, equals, event, contains) {
+                    (Some(path), Some(equals), None, None) if !path.trim().is_empty() => {
+                        Check::State { path, equals }
+                    }
+                    (None, None, Some(fields), text)
+                        if !fields.is_empty() && text.as_deref() != Some("") =>
+                    {
+                        Check::Event { fields, text }
+                    }
+                    _ => {
+                        return Err("give \"state\" with \"equals\", or a non-empty \"event\" \
+                                    and optionally the text it \"contains\""
+                            .into());
+                    }
+                },
+                within_ms: i64::from(within_ms),
+            },
+            RawCheck::Look { ask, lens } => {
+                for (version, hash) in &lens {
+                    let hex = hash.len() == 64
+                        && hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+                    if !hex {
+                        return Err(format!("lens {version:?} is not a lowercase SHA-256"));
+                    }
+                }
+                Action::Look {
+                    ask: checked_ask(ask)?,
+                    lens,
+                }
+            }
+        },
+    )
 }
 
-fn action(mut map: Map<String, Value>) -> Result<Action, String> {
-    let op = match map.remove("op") {
-        Some(Value::String(op)) => op,
-        _ => return Err("\"op\" must be a string".into()),
-    };
-    let checked = |map: &Map<String, Value>| {
-        let mut json = map.clone();
-        json.insert("op".into(), Value::String(op.clone()));
-        Action::Do {
-            op: op.clone(),
-            json: Value::Object(json),
-        }
-    };
-    let text = |name: &str, value: &str| {
-        (!value.trim().is_empty())
-            .then_some(())
-            .ok_or_else(|| format!("{name:?} must not be empty"))
-    };
-    Ok(match op.as_str() {
-        "reset" => {
-            fields::<ResetFields>(&map)?;
-            checked(&map)
-        }
-        "advance" => {
-            let advance: AdvanceFields = fields(&map)?;
-            let ms = i64::from(advance.ms);
-            if ms > MAX_ADVANCE_MS {
-                return Err(format!("\"ms\" exceeds {MAX_ADVANCE_MS}"));
+/// Reads any JSON and fails on an object that names a key twice, which `serde_json` would
+/// settle by keeping the last one.
+struct UniqueKeys;
+
+impl<'de> DeserializeSeed<'de> for UniqueKeys {
+    type Value = ();
+
+    fn deserialize<D: serde::Deserializer<'de>>(self, value: D) -> Result<(), D::Error> {
+        value.deserialize_any(self)
+    }
+}
+
+impl<'de> Visitor<'de> for UniqueKeys {
+    type Value = ();
+
+    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("JSON")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
+        let mut keys = BTreeSet::new();
+        while let Some(key) = map.next_key::<String>()? {
+            if keys.contains(&key) {
+                return Err(A::Error::custom(format!("duplicate key {key:?}")));
             }
-            Action::Advance { ms }
+            map.next_value_seed(UniqueKeys)?;
+            keys.insert(key);
         }
-        "inject" => {
-            let inject: InjectFields = fields(&map)?;
-            text("kind", &inject.kind)?;
-            checked(&map)
-        }
-        "g2_send" => {
-            fields::<G2SendFields>(&map)?;
-            checked(&map)
-        }
-        "g2_message" => {
-            let message: G2MessageFields = fields(&map)?;
-            text("message", &message.message)?;
-            checked(&map)
-        }
-        "r1_send" => {
-            fields::<R1SendFields>(&map)?;
-            checked(&map)
-        }
-        "screenshot" => {
-            let shot: ScreenshotFields = fields(&map)?;
-            text("path", &shot.path)?;
-            if let Some(scale) = shot.scale
-                && !(1..=MAX_SCREENSHOT_SCALE).contains(&scale)
-            {
-                return Err(format!("\"scale\" must be 1..={MAX_SCREENSHOT_SCALE}"));
-            }
-            checked(&map)
-        }
-        "operate" => {
-            let operate: OperateFields = fields(&map)?;
-            text("ask", &operate.ask)?;
-            Action::Operate {
-                input: operate.input,
-                ask: operate.ask,
-            }
-        }
-        "expect" => {
-            let expect: ExpectFields = fields(&map)?;
-            let check = match (expect.state, expect.equals, expect.event) {
-                (Some(path), Some(equals), None) => {
-                    text("state", &path)?;
-                    Check::State { path, equals }
-                }
-                (None, None, Some(event)) if !event.is_empty() => Check::Event(event),
-                _ => return Err("give \"state\" with \"equals\", or a non-empty \"event\"".into()),
-            };
-            Action::Expect {
-                check,
-                within_ms: i64::from(expect.within_ms),
-            }
-        }
-        "look" => {
-            let look: LookFields = fields(&map)?;
-            text("ask", &look.ask)?;
-            for (version, hash) in &look.lens {
-                let hex = hash.len() == 64
-                    && hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
-                if !hex {
-                    return Err(format!("lens {version:?} is not a lowercase SHA-256"));
-                }
-            }
-            Action::Look {
-                ask: look.ask,
-                lens: look.lens,
-            }
-        }
-        other => return Err(format!("unknown op {other:?}")),
-    })
+        Ok(())
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut items: A) -> Result<(), A::Error> {
+        while items.next_element_seed(UniqueKeys)?.is_some() {}
+        Ok(())
+    }
+
+    fn visit_unit<E>(self) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_bool<E>(self, _: bool) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_i64<E>(self, _: i64) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_u64<E>(self, _: u64) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_f64<E>(self, _: f64) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_str<E>(self, _: &str) -> Result<(), E> {
+        Ok(())
+    }
 }
 
 impl Scenario {
     pub fn parse(json: &str) -> Result<Self, ScenarioError> {
-        let raw: RawScenario =
-            serde_json::from_str(json).map_err(|e| ScenarioError::Json(e.to_string()))?;
+        let invalid = |e: serde_json::Error| ScenarioError::Json(e.to_string());
+        UniqueKeys
+            .deserialize(&mut serde_json::Deserializer::from_str(json))
+            .map_err(invalid)?;
+        let raw: RawScenario = serde_json::from_str(json).map_err(invalid)?;
         if raw.steps.is_empty() {
             return Err(ScenarioError::NoSteps);
         }
@@ -399,41 +313,28 @@ impl Scenario {
             .steps
             .iter()
             .filter_map(|step| match &step.action {
-                Action::Do { json, .. } => Some(json.clone()),
-                Action::Advance { ms } => Some(json!({"op": "advance", "ms": ms})),
-                Action::Operate { input, .. } => {
-                    let (device, kind, payload) = input.injection();
-                    Some(
-                        json!({"op": "inject", "device": device, "kind": kind, "payload": payload}),
-                    )
-                }
+                Action::Do(command) => Some(command.to_json()),
+                Action::Operate { input, .. } => Some(Command::from(*input).to_json()),
                 Action::Expect { .. } | Action::Look { .. } => None,
             })
             .collect();
         json!({"name": self.name, "description": self.description, "steps": steps})
     }
 
-    /// Whether any step drives or reads `device` ("g2" or "r1").
-    pub fn uses(&self, device: &str) -> bool {
+    /// Whether any step drives or reads `device`.
+    pub(crate) fn uses(&self, device: Device) -> bool {
+        let name = device.name();
         self.steps.iter().any(|step| match &step.action {
-            Action::Do { op, json } => match op.as_str() {
-                "g2_send" | "g2_message" => device == "g2",
-                "r1_send" => device == "r1",
-                _ => json.get("device").and_then(Value::as_str) == Some(device),
+            Action::Do(command) => command.device() == Some(device),
+            Action::Operate { input, .. } => Command::from(*input).device() == Some(device),
+            Action::Expect { check, .. } => match check {
+                Check::State { path, .. } => path.split('.').next() == Some(name),
+                Check::Event { fields, .. } => fields.get("device") == Some(&json!(name)),
             },
-            Action::Operate { input, .. } => input.injection().0 == device,
-            Action::Expect {
-                check: Check::State { path, .. },
-                ..
-            } => path.split('.').next() == Some(device),
-            Action::Expect {
-                check: Check::Event(event),
-                ..
-            } => event.get("device").and_then(Value::as_str) == Some(device),
-            Action::Look { .. } => device == "g2",
-            Action::Advance { .. } => false,
+            Action::Look { .. } => device == Device::G2,
         })
     }
+
 }
 
 /// Where a scenario came from: what to run again, and what `--bless` rewrites.
@@ -472,12 +373,21 @@ impl Source {
                 .find(|(bundled, _)| bundled == name)
                 .map(|(_, text)| (*text).to_string())
                 .ok_or_else(|| ScenarioError::Unreadable(format!("no scenario named {name:?}"))),
-            Source::File(path) => std::fs::read_to_string(path).map_err(|e| {
-                ScenarioError::Unreadable(format!(
-                    "cannot read scenario {} (not a bundled name either): {e}",
-                    path.display()
-                ))
-            }),
+            Source::File(path) => {
+                let unreadable = |why: String| {
+                    ScenarioError::Unreadable(format!(
+                        "cannot read scenario {} (not a bundled name either): {why}",
+                        path.display()
+                    ))
+                };
+                // Reading a pipe or a terminal would wait before the time limit is watched.
+                match std::fs::metadata(path) {
+                    Ok(meta) if meta.is_file() => {}
+                    Ok(_) => return Err(unreadable("not a regular file".into())),
+                    Err(e) => return Err(unreadable(e.to_string())),
+                }
+                std::fs::read_to_string(path).map_err(|e| unreadable(e.to_string()))
+            }
         }
     }
 
@@ -574,7 +484,7 @@ mod tests {
         for step in [
             json!({"id": "a", "op": "advance", "ms": 1, "mz": 2}),
             json!({"id": "a", "op": "reset", "devise": "g2"}),
-            json!({"id": "a", "op": "inject", "device": "g2", "kind": "x", "extra": 1}),
+            json!({"id": "a", "op": "inject", "device": "g2", "kind": "gesture", "extra": 1}),
             json!({"id": "a", "op": "expect", "state": "g2.auth", "equal": true}),
             json!({"id": "a", "op": "look", "ask": "?", "lens": {}, "png": "x"}),
             json!({"id": "a", "op": "operate", "input": {"touchpad": "click"}, "ask": "?", "n": 1}),
@@ -589,12 +499,16 @@ mod tests {
     fn rejects_values_out_of_range() {
         for step in [
             json!({"id": "a", "op": "advance", "ms": -1}),
-            json!({"id": "a", "op": "advance", "ms": MAX_ADVANCE_MS + 1}),
+            json!({"id": "a", "op": "advance", "ms": crate::session::MAX_ADVANCE_MS + 1}),
             json!({"id": "a", "op": "reset", "device": "phone"}),
             json!({"id": "a", "op": "r1_send", "module": "system", "cmd": 0, "sub": 0, "status": 256}),
             json!({"id": "a", "op": "operate", "input": {"touchpad": "tap"}, "ask": "?"}),
             json!({"id": "a", "op": "expect", "state": "g2.auth"}),
             json!({"id": "a", "op": "expect", "event": {}}),
+            json!({"id": "a", "op": "expect", "event": {"device": "g2"}, "contains": ""}),
+            json!({"id": "a", "op": "expect", "state": "g2.auth", "equals": 1, "contains": "x"}),
+            json!({"id": "a", "op": "operate", "input": {"touchpad": "click"},
+                   "ask": "x".repeat(MAX_ASK_CHARS + 1)}),
             json!({"id": "a", "op": "look", "ask": "?", "lens": {"2.5.0.14": "abc"}}),
             json!({"id": "a", "op": "sleep", "ms": 1}),
             json!({"id": "a"}),
@@ -603,6 +517,45 @@ mod tests {
         }
         let missing_id = step_error(json!({"op": "advance", "ms": 1}));
         assert!(missing_id.contains("\"id\""), "{missing_id}");
+    }
+
+    #[test]
+    fn rejects_an_input_the_device_would_ignore_in_part() {
+        for (device, kind, payload, names) in [
+            (
+                "g2",
+                "gesture",
+                json!({"gestrue": "double_click"}),
+                "gestrue",
+            ),
+            ("r1", "set_hr", json!({"valeu": 78}), "valeu"),
+            ("g2", "display_dump", json!({"now": true}), "takes none"),
+            ("g2", "gestrue", json!({}), "gestrue"),
+        ] {
+            let err = step_error(json!({"id": "a", "op": "inject", "device": device,
+                                        "kind": kind, "payload": payload}));
+            assert!(err.starts_with("step a: ") && err.contains(names), "{err}");
+        }
+    }
+
+    #[test]
+    fn rejects_a_key_given_twice_at_any_depth() {
+        for step in [
+            r#"{"id": "a", "op": "advance", "ms": 1, "ms": 2}"#,
+            r#"{"id": "a", "op": "inject", "device": "r1", "kind": "wear",
+                "payload": {"worn": true, "worn": false}}"#,
+        ] {
+            let text = format!(r#"{{"name": "t", "steps": [{step}, {}]}}"#, check());
+            let err = Scenario::parse(&text).unwrap_err().to_string();
+            assert!(err.contains("duplicate key"), "{err}");
+        }
+    }
+
+    #[test]
+    fn only_a_regular_file_is_read() {
+        let folder = std::env::temp_dir();
+        let err = Source::File(folder).load().unwrap_err().to_string();
+        assert!(err.contains("not a regular file"), "{err}");
     }
 
     #[test]
@@ -641,8 +594,8 @@ mod tests {
                 {"op": "advance", "ms": 5},
             ])
         );
-        assert!(parsed.uses("g2"));
-        assert!(!parsed.uses("r1"));
+        assert!(parsed.uses(Device::G2));
+        assert!(!parsed.uses(Device::R1));
     }
 
     #[test]

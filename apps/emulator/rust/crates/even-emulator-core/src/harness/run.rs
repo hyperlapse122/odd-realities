@@ -2,6 +2,7 @@
 //! host clock: a driver asks `turn` what is next, calls `work` for the automatic part and
 //! `answer` for the rest. Both modes drive this one machine with the same device time.
 
+use super::command::Command;
 use super::scenario::{Action, Check, Scenario, Step};
 use crate::firmware::sha256_hex;
 use crate::input::DeviceInput;
@@ -11,16 +12,15 @@ use std::collections::BTreeMap;
 
 /// Device time one `work` call runs at most. Both modes use it, so the firmware sees the
 /// same sequence of advances and draws the same frames.
-pub const UNIT_MS: i64 = 1_000;
+const UNIT_MS: i64 = 1_000;
 /// How often a waiting check looks again.
 const POLL_MS: i64 = 50;
-const RING_READY_MS: i64 = 5_000;
 const EVENT_PAGE: usize = 1_000;
 
 /// What the runner needs from the devices.
 pub trait Devices {
-    /// Runs one `scenario_run` op other than `advance`.
-    fn command(&self, step: &Value) -> Result<(), String>;
+    /// Runs one command other than `Advance`, which goes through `advance` in units.
+    fn command(&self, command: &Command) -> Result<(), String>;
     fn advance(&self, ms: i64) -> Result<(), String>;
     fn snapshot(&self) -> Value;
     /// Events after sequence number `since`, oldest first, at most `limit`.
@@ -43,8 +43,8 @@ pub struct Lens {
 }
 
 impl Devices for EmulatorSession {
-    fn command(&self, step: &Value) -> Result<(), String> {
-        self.scenario_command(step).map_err(|e| e.to_string())
+    fn command(&self, command: &Command) -> Result<(), String> {
+        self.scenario_command(command).map_err(|e| e.to_string())
     }
 
     fn advance(&self, ms: i64) -> Result<(), String> {
@@ -161,8 +161,6 @@ pub struct Run {
     cause_skipped: bool,
     /// Device time the current step has used.
     waited: i64,
-    ring_opening: bool,
-    ring_ready: bool,
 }
 
 impl Run {
@@ -177,8 +175,6 @@ impl Run {
             mark: 0,
             cause_skipped: false,
             waited: 0,
-            ring_opening: false,
-            ring_ready: false,
         }
     }
 
@@ -225,9 +221,7 @@ impl Run {
             return Turn::Done;
         }
         match &self.steps[self.next].action {
-            Action::Operate { input, ask } if !needs_ring(*input) || self.ring_ready => {
-                Turn::NeedsInput { input: *input, ask }
-            }
+            Action::Operate { input, ask } => Turn::NeedsInput { input: *input, ask },
             Action::Look { ask, .. } => Turn::NeedsLook { ask },
             _ => Turn::Work,
         }
@@ -244,8 +238,6 @@ impl Run {
         };
         self.next += 1;
         self.waited = 0;
-        self.ring_opening = false;
-        self.ring_ready = false;
     }
 
     fn settle(&mut self, result: Result<(), String>, devices: &dyn Devices) {
@@ -265,14 +257,8 @@ impl Run {
             return;
         }
         match self.steps[self.next].action.clone() {
-            Action::Do { op, json } => {
-                if op != "screenshot" {
-                    self.new_cause(devices);
-                }
-                let result = devices.command(&json);
-                self.settle(result, devices);
-            }
-            Action::Advance { ms } => {
+            Action::Do(Command::Advance { ms }) => {
+                let ms = i64::from(ms);
                 let chunk = (ms - self.waited).min(UNIT_MS);
                 match devices.advance(chunk) {
                     Ok(()) => {
@@ -284,10 +270,12 @@ impl Run {
                     Err(e) => self.finish(Outcome::Failed(e), devices),
                 }
             }
-            Action::Operate { .. } => {
-                if let Err(e) = self.open_ring(devices) {
-                    self.finish(Outcome::Failed(e), devices);
+            Action::Do(command) => {
+                if !matches!(command, Command::Screenshot { .. }) {
+                    self.new_cause(devices);
                 }
+                let result = devices.command(&command);
+                self.settle(result, devices);
             }
             Action::Expect { check, within_ms } => {
                 if self.cause_skipped {
@@ -308,30 +296,8 @@ impl Run {
                     }
                 }
             }
-            Action::Look { .. } => {}
+            Action::Operate { .. } | Action::Look { .. } => {}
         }
-    }
-
-    /// The firmware drops ring touches until its touch service is open, which it never does
-    /// on its own. Opens it, then waits for the firmware's enable flag.
-    fn open_ring(&mut self, devices: &dyn Devices) -> Result<(), String> {
-        let enabled = devices.snapshot()["r1"]["executor"]["shim"]["touch"]["enabled"] == 1;
-        if enabled {
-            self.ring_ready = true;
-        } else if !self.ring_opening {
-            self.ring_opening = true;
-            devices.command(
-                &json!({"op": "inject", "device": "r1", "kind": "touch_init", "payload": {"enable": 1}}),
-            )?;
-        } else if self.waited < RING_READY_MS {
-            devices.advance(POLL_MS)?;
-            self.waited += POLL_MS;
-        } else {
-            return Err(format!(
-                "the ring's touch service did not open within {RING_READY_MS} ms of device time"
-            ));
-        }
-        Ok(())
     }
 
     /// Whether the current step takes `answer`, without touching the devices.
@@ -354,10 +320,7 @@ impl Run {
         match (self.turn(), answer) {
             (Turn::NeedsInput { .. }, Answer::Input(got)) => {
                 self.new_cause(devices);
-                let (device, kind, payload) = got.injection();
-                let result = devices.command(
-                    &json!({"op": "inject", "device": device, "kind": kind, "payload": payload}),
-                );
+                let result = devices.command(&got.into());
                 self.settle(result, devices);
             }
             (Turn::NeedsInput { .. }, Answer::Skip) => {
@@ -424,10 +387,6 @@ impl Run {
     }
 }
 
-fn needs_ring(input: DeviceInput) -> bool {
-    matches!(input, DeviceInput::Ring(_))
-}
-
 /// `Err` says what was there instead.
 fn evaluate(check: &Check, mark: u64, devices: &dyn Devices) -> Result<(), String> {
     match check {
@@ -447,30 +406,46 @@ fn evaluate(check: &Check, mark: u64, devices: &dyn Devices) -> Result<(), Strin
                 )),
             }
         }
-        Check::Event(wanted) => {
+        Check::Event { fields, text } => {
+            let wanted = Value::Object(fields.clone());
             let mut since = mark;
             loop {
                 let page = devices.events_since(since, EVENT_PAGE);
-                let wanted = Value::Object(wanted.clone());
-                if page.iter().any(|event| contains(event, &wanted)) {
+                if page.iter().any(|event| {
+                    holds(event, &wanted) && text.as_deref().is_none_or(|t| mentions(event, t))
+                }) {
                     return Ok(());
                 }
                 match page.last().and_then(|event| event["seq"].as_u64()) {
                     Some(last) if last > since => since = last,
-                    _ => return Err(format!("no event matching {wanted}")),
+                    _ => break,
                 }
             }
+            Err(match text {
+                Some(text) => format!("no event matching {wanted} that contains {text:?}"),
+                None => format!("no event matching {wanted}"),
+            })
         }
     }
 }
 
 /// Whether `value` holds everything in `wanted`; extra object keys are fine.
-fn contains(value: &Value, wanted: &Value) -> bool {
+fn holds(value: &Value, wanted: &Value) -> bool {
     match wanted {
         Value::Object(wanted) => wanted
             .iter()
-            .all(|(key, inner)| value.get(key).is_some_and(|v| contains(v, inner))),
+            .all(|(key, inner)| value.get(key).is_some_and(|v| holds(v, inner))),
         _ => value == wanted,
+    }
+}
+
+/// Whether any string in `value` contains `text`.
+fn mentions(value: &Value, text: &str) -> bool {
+    match value {
+        Value::String(string) => string.contains(text),
+        Value::Array(items) => items.iter().any(|item| mentions(item, text)),
+        Value::Object(map) => map.values().any(|item| mentions(item, text)),
+        _ => false,
     }
 }
 

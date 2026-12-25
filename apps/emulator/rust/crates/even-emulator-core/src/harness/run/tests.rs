@@ -6,14 +6,11 @@ use std::cell::RefCell;
 /// Devices that remember what they were told and answer from a scripted state.
 #[derive(Default)]
 struct Fake {
-    sent: RefCell<Vec<Value>>,
+    sent: RefCell<Vec<Command>>,
     advanced: RefCell<Vec<i64>>,
     events: RefCell<Vec<Value>>,
     /// Device time when `g2.auth` turns true.
     auth_at: i64,
-    /// The ring's touch service opens this long after `touch_init`.
-    ring_opens_after: i64,
-    ring_init_at: RefCell<Option<i64>>,
     lens: Vec<u8>,
     undrawn: bool,
     dead: std::cell::Cell<bool>,
@@ -35,21 +32,26 @@ impl Fake {
         self.sent
             .borrow()
             .iter()
-            .filter_map(|s| s["kind"].as_str().map(str::to_string))
+            .filter_map(|sent| match sent {
+                Command::Inject { kind, .. } => Some(kind.clone()),
+                _ => None,
+            })
             .collect()
     }
 }
 
 impl Devices for Fake {
-    fn command(&self, step: &Value) -> Result<(), String> {
-        self.sent.borrow_mut().push(step.clone());
-        match step["kind"].as_str() {
-            Some("gesture") => self.log(json!({"channel": "input", "kind": "touch_gesture"})),
-            Some("touch_init") => *self.ring_init_at.borrow_mut() = Some(self.now()),
-            Some("broken") => return Err("no such injection".into()),
-            _ => {}
+    fn command(&self, command: &Command) -> Result<(), String> {
+        self.sent.borrow_mut().push(command.clone());
+        match command {
+            Command::Inject { kind, .. } if kind == "gesture" => {
+                self.log(json!({"channel": "input", "kind": "touch_gesture",
+                                "data": {"line": "[1.2]SINGLE_CLICK(0) on"}}));
+                Ok(())
+            }
+            Command::Inject { kind, .. } if kind == "ota_reboot" => Err("no update".into()),
+            _ => Ok(()),
         }
-        Ok(())
     }
 
     fn advance(&self, ms: i64) -> Result<(), String> {
@@ -58,14 +60,7 @@ impl Devices for Fake {
     }
 
     fn snapshot(&self) -> Value {
-        let enabled = self
-            .ring_init_at
-            .borrow()
-            .is_some_and(|at| self.now() >= at + self.ring_opens_after);
-        json!({
-            "g2": {"auth": self.now() >= self.auth_at},
-            "r1": {"executor": {"shim": {"touch": {"enabled": i64::from(enabled)}}}},
-        })
+        json!({"g2": {"auth": self.now() >= self.auth_at}})
     }
 
     fn events_since(&self, since: u64, limit: usize) -> Vec<Value> {
@@ -195,7 +190,7 @@ fn an_event_check_sees_only_what_the_latest_input_caused() {
     let devices = Fake::default();
     devices.log(json!({"channel": "input", "kind": "touch_gesture"}));
     let mut run = run(
-        json!([{"id": "insert", "op": "inject", "device": "g2", "kind": "case_insert"},
+        json!([{"id": "insert", "op": "inject", "device": "g2", "kind": "case_remove"},
                clicked("stale")]),
         None,
     );
@@ -242,33 +237,17 @@ fn a_long_advance_runs_in_fixed_units() {
 }
 
 #[test]
-fn a_ring_input_is_asked_for_only_once_the_firmware_listens() {
-    let tap = json!([{"id": "ring", "op": "operate", "input": {"ring": "tap"}, "ask": "Tap."}]);
-    let tap = json!([tap[0], {"id": "c", "op": "expect", "state": "g2.auth", "equals": true}]);
-    let devices = Fake {
-        ring_opens_after: 200,
-        ..Fake::default()
+fn an_event_check_can_look_for_text_inside_a_log_line() {
+    let seen = |text: &str| {
+        let devices = Fake::default();
+        let mut check = clicked("seen");
+        check["contains"] = json!(text);
+        let mut run = run(json!([operate("tap"), check]), None);
+        run_unattended(&mut run, &devices, |_| {});
+        labels(&run)[1]
     };
-    let mut ready = run(tap.clone(), None);
-    assert_eq!(ready.turn(), Turn::Work);
-    assert_eq!(
-        ready.answer(Answer::Input(DeviceInput::Ring(RingGesture::Tap)), &devices),
-        Err(Rejected::NotAsked)
-    );
-    until_person(&mut ready, &devices);
-    assert!(matches!(ready.turn(), Turn::NeedsInput { .. }));
-    assert_eq!(devices.now(), 200);
-    assert_eq!(devices.sent_kinds(), ["touch_init"]);
-
-    let devices = Fake {
-        ring_opens_after: i64::MAX / 2,
-        ..Fake::default()
-    };
-    let mut never = run(tap, None);
-    until_person(&mut never, &devices);
-    assert_eq!(never.turn(), Turn::Done);
-    assert_eq!(labels(&never), ["failed", "not_run"]);
-    assert_eq!(devices.now(), RING_READY_MS);
+    assert_eq!(seen("SINGLE_CLICK(0)"), "passed");
+    assert_eq!(seen("DOUBLE_CLICK"), "failed");
 }
 
 #[test]
@@ -390,13 +369,13 @@ fn an_unattended_run_answers_for_itself_and_stops_at_a_failed_command() {
         json!([
             operate("tap"),
             clicked("seen"),
-            {"id": "bad", "op": "inject", "device": "g2", "kind": "broken"},
+            {"id": "bad", "op": "inject", "device": "g2", "kind": "ota_reboot"},
             {"id": "never", "op": "advance", "ms": 5},
         ]),
         None,
     );
     run_unattended(&mut run, &devices, |_| {});
     assert_eq!(labels(&run), ["passed", "passed", "failed", "not_run"]);
-    assert_eq!(devices.sent_kinds(), ["gesture", "broken"]);
+    assert_eq!(devices.sent_kinds(), ["gesture", "ota_reboot"]);
     assert!(devices.advanced.borrow().is_empty());
 }

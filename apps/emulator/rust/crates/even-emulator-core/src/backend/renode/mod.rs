@@ -346,6 +346,29 @@ impl RenodeBackend {
     }
 }
 
+/// Why `inject` would not take this input as written: a kind the device does not have, or a
+/// payload key it would ignore.
+pub(crate) fn check_injection(
+    device: &str,
+    kind: &str,
+    payload: &serde_json::Map<String, Value>,
+) -> std::result::Result<(), String> {
+    let name = kind.trim().to_ascii_lowercase().replace('-', "_");
+    let keys = match device {
+        "r1" => r1::payload_keys(&name),
+        _ => g2::payload_keys(&name),
+    }
+    .ok_or_else(|| format!("{device} has no input kind {kind:?}"))?;
+    match payload.keys().find(|key| !keys.contains(&key.as_str())) {
+        Some(key) if keys.is_empty() => Err(format!("unknown key {key:?}: {kind} takes none")),
+        Some(key) => Err(format!(
+            "unknown key {key:?}: {kind} takes {}",
+            keys.join(", ")
+        )),
+        None => Ok(()),
+    }
+}
+
 trait AdapterOps {
     fn write_wire_ops(&mut self, channel: &str, data: &[u8]) -> Result<()>;
     fn send_wire_ops(&mut self, channel: &str, data: &[u8]) -> Result<Vec<(String, Vec<u8>)>>;

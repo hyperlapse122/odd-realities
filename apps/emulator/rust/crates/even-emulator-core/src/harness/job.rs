@@ -1,5 +1,6 @@
 //! What both modes do around a run: check that it can start and open its result folder.
 
+use super::command::Device;
 use super::evidence::Evidence;
 use super::report::{Firmware, Mode, Report, repro};
 use super::run::Run;
@@ -46,10 +47,11 @@ impl Job {
         let files = self.config.resolve_firmware();
         let has_g2 = files.g2_bundle.is_some() || files.g2_main.is_some();
         for (device, present, flag) in [
-            ("g2", has_g2, "--g2-bundle"),
-            ("r1", files.r1_app.is_some(), "--r1-app"),
+            (Device::G2, has_g2, "--g2-bundle"),
+            (Device::R1, files.r1_app.is_some(), "--r1-app"),
         ] {
             if !present && self.scenario.uses(device) {
+                let device = device.name();
                 return Some(format!(
                     "the scenario uses {device}, but no {device} firmware was found ({flag})"
                 ));

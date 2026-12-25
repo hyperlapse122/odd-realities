@@ -1,6 +1,7 @@
 //! The emulator test harness: one scenario definition, one runner and one report format,
 //! shared by the unattended `even-emu test` and the attended `even-emu-gpui --attend`.
 
+pub mod command;
 pub mod evidence;
 pub mod job;
 pub mod report;
