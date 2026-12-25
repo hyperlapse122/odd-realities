@@ -75,6 +75,7 @@ impl Glasses {
         String::from_utf8_lossy(&std::fs::read(path).unwrap()).into_owned()
     }
 
+    #[track_caller]
     fn wait_for_log(&mut self, lens: &str, after: usize, timeout_ms: i64, needle: &str) {
         let dir = self.dir.clone();
         let path = match lens {
@@ -117,6 +118,7 @@ impl Glasses {
     }
 
     /// Waits for the settings report the firmware sends the phone when its battery changes.
+    #[track_caller]
     fn wait_for_phone_battery(&mut self, percent: u64, charging: bool) {
         let mut last = None;
         for _ in 0..40 {

@@ -192,6 +192,7 @@ impl WaitSession for R1ExecutorAdapter {
 }
 
 /// Advances virtual time in `step_ms` chunks until `ready` holds, failing on a virtual timeout.
+#[track_caller]
 pub fn wait_until<T: WaitSession>(
     session: &mut T,
     label: &str,
@@ -207,9 +208,9 @@ pub fn wait_until<T: WaitSession>(
         if waited >= timeout_ms {
             panic!("timed out after {waited}ms of virtual time waiting for {label}");
         }
-        session
-            .advance_ms(step_ms)
-            .unwrap_or_else(|err| panic!("advance while waiting for {label}: {err}"));
+        if let Err(err) = session.advance_ms(step_ms) {
+            panic!("advance while waiting for {label}: {err}");
+        }
         waited += step_ms;
     }
 }
@@ -273,6 +274,7 @@ pub fn shared(
 
 /// Advances until the G2 sends a frame on `sid` after event `since` whose decoded payload
 /// satisfies `matches`.
+#[track_caller]
 pub fn wait_for_g2_reply(
     session: &EmulatorSession,
     since: u64,
