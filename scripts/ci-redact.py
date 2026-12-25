@@ -1,50 +1,84 @@
 #!/usr/bin/env python3
 """Filter firmware test output before it reaches a public CI log or artifact.
 
-A failing test can print bytes it read from a firmware image, so long byte runs are
-replaced and every line is reduced to bounded printable text.
+A failing test can print the firmware's own log or bytes read from its image. Once the
+tests start, only lines the test runners write pass: results, error classes and source
+locations. Everything else is counted and withheld. Rerun the test locally to see it.
 """
 import re
 import sys
+from pathlib import Path
 
-MAX_LINE = 600
 ANSI = re.compile(r'\x1b\[[0-?]*[ -/]*[@-~]')
-BYTE_RUNS = re.compile(
-    # Hex, packed or separated: 0a1b2c..., "0a 1b 2c", "0a:1b:2c"
-    r'(?:(?:0x)?[0-9a-fA-F]{2}[ ,:]{0,2}){16,}'
-    # Decimal byte lists as Debug and JSON print them: 12, 0, 255, ...
-    r'|(?:\b\d{1,3},\s*){16,}(?:\d{1,3})?'
-    # Escaped byte strings: \x00\x01..., \u0000...
-    r'|(?:\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|u\{[0-9a-fA-F]+\}|[0-7nrt"\'\\])[^\\\s]{0,3}){8,}'
-    # Base64 and other unbroken encodings
-    r'|[A-Za-z0-9+/=]{64,}'
+TESTS_START = re.compile(r'\s*Nextest run ID |\s*RUN  v\d')
+RUNNER_LINES = re.compile(
+    # cargo nextest: "PASS [   1.234s] (1/9) crate::binary test", "Summary [ ...", "SLOW [> 60.000s] ..."
+    r'\s+[A-Z][\w -]* \[[> ]*[\d.]+s\] .*'
+    r'|\s+Starting \d+ tests? across .*'
+    r'|\s+Cancell?ing due to .*'
+    r'|error: test run failed'
+    # Vitest: results, failure headings, stack frames and totals
+    r'|\s*[✓×↓] tests/.*'
+    r'|\s*FAIL  tests/.*'
+    r'|\s*❯ (?:\S+ )?\(?[\w./@-]+:\d+:\d+\)?'
+    r'|\s*(?:Test Files|Tests|Errors|Duration)  .*'
 )
-# Pretty-printed arrays put one element on each line, and assertion diffs mark it with - or +.
-LONE_BYTE = re.compile(r'^\s*[-+]?\s*(?:0x[0-9a-fA-F]{1,2}|\d{1,3}),?\s*$')
-LONE_BYTES_SHOWN = 8
+PANIC = re.compile(r"\s*thread '.*' .*panicked at (\S+):\d+:\d+:")
+ERROR_CLASS = re.compile(r'\s*(\w*Error): ')
+STANDARD_MESSAGES = ('assertion `', 'called `Result::', 'called `Option::')
+LITERAL = re.compile(r'"([^"{\\\n]{8,})')
+MAX_LINE = 300
 
 
-def clean(line):
-    line = ''.join(c if c.isprintable() or c == '\t' else '?' for c in line)
-    line = BYTE_RUNS.sub('[bytes redacted]', line)
-    if len(line) > MAX_LINE:
-        line = line[:MAX_LINE] + ' [line truncated]'
-    return line
+def panic_message(line, source):
+    """Return the part of a panic message that its source file wrote, or None.
+
+    A message can be a bare `{log}`, so it must start with text from the source. What
+    follows the first colon is a formatted value.
+    """
+    message = line.strip()
+    try:
+        literals = LITERAL.findall(Path(source).read_text(encoding='utf-8'))
+    except OSError:
+        literals = []
+    if message.startswith((*STANDARD_MESSAGES, *literals)):
+        return '    ' + message.split(': ', 1)[0]
+    return None
 
 
 def redact(lines):
-    lone = 0
+    started = False
+    panic_source = None
+    withheld = 0
     for raw in lines:
         line = ANSI.sub('', raw.rstrip('\r\n'))
-        if LONE_BYTE.match(line):
-            lone += 1
-            if lone == LONE_BYTES_SHOWN + 1:
-                yield '[bytes redacted]'
-            if lone > LONE_BYTES_SHOWN:
-                continue
+        line = ''.join(c if c.isprintable() or c == '\t' else '?' for c in line)
+        if not started:
+            started = bool(TESTS_START.match(line))
+            shown = line
+        elif not line.strip():
+            continue
+        elif panic_source:
+            shown = panic_message(line, panic_source)
+            panic_source = None
+        elif panic := PANIC.fullmatch(line):
+            shown = line
+            panic_source = panic[1]
+        elif RUNNER_LINES.fullmatch(line):
+            shown = line
+        elif error := ERROR_CLASS.match(line):
+            shown = error[1]
         else:
-            lone = 0
-        yield clean(line)
+            shown = None
+        if shown is None:
+            withheld += 1
+            continue
+        if withheld:
+            yield f'    [{withheld} lines withheld]'
+            withheld = 0
+        yield shown[:MAX_LINE]
+    if withheld:
+        yield f'    [{withheld} lines withheld]'
 
 
 def main():
