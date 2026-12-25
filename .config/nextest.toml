@@ -18,3 +18,7 @@ test-group = 'renode'
 
 [profile.default]
 fail-fast = false
+
+# Hosted runners have four cores. End a hung test before the job timeout so its output is kept.
+[profile.ci]
+slow-timeout = { period = "120s", terminate-after = 10 }

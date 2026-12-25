@@ -1,0 +1,35 @@
+name: Install Renode and firmware
+description: Install the pinned Renode and fetch the official firmware into the runner temp directory
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/renode-download
+        key: renode-1.17.1-linux-portable
+    - shell: bash
+      env:
+        RENODE_URL: https://github.com/renode/renode/releases/download/v1.17.1/renode-1.17.1.linux-portable.tar.gz
+        # The digest GitHub publishes for this release asset.
+        RENODE_SHA256: ac94177678f0ad8f76f0a95bb1b8ad666b448d9a71545b1a06c80b3a847f8d9c
+      run: |
+        archive="$RUNNER_TEMP/renode-download/renode.tar.gz"
+        if [ ! -f "$archive" ]; then
+          mkdir -p "$(dirname "$archive")"
+          curl -fsSL --retry 3 -o "$archive" "$RENODE_URL"
+        fi
+        echo "$RENODE_SHA256  $archive" | sha256sum --check -
+        mkdir -p "$RUNNER_TEMP/renode"
+        tar -xzf "$archive" -C "$RUNNER_TEMP/renode" --strip-components=1
+        "$RUNNER_TEMP/renode/renode" --version
+        echo "RENODE=$RUNNER_TEMP/renode/renode" >> "$GITHUB_ENV"
+    # Firmware belongs to Even Realities. It stays in the runner temp directory: never add it
+    # to a cache or an artifact. Tests that name no version boot the newest one here, so G2 2.5.1.12
+    # stays out.
+    - shell: bash
+      run: |
+        export EVEN_FIRMWARE_CACHE="$RUNNER_TEMP/firmware"
+        python3 knowledge/tools/update/fetch_firmware.py ensure --device all
+        python3 knowledge/tools/update/fetch_firmware.py ensure --device r1 --version 2.5.1.0007
+        echo "EVEN_FIRMWARE_CACHE=$EVEN_FIRMWARE_CACHE" >> "$GITHUB_ENV"
+        echo "EVEN_REQUIRE_RENODE=1" >> "$GITHUB_ENV"
