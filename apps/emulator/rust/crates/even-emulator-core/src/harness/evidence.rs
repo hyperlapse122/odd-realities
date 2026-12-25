@@ -258,7 +258,9 @@ impl Evidence {
         if let Some(verdict) = inner.verdict {
             return verdict;
         }
+        // Before the first `record` the devices are still booting, and no step has begun.
         if let Some(Stop::TimedOut(limit)) = &stop
+            && inner.captured.is_some()
             && let Some(step) = inner.position.and_then(|i| inner.report.steps.get_mut(i))
         {
             step.outcome = Outcome::Failed(format!("timed out after {} s", limit.as_secs()));

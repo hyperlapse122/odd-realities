@@ -105,6 +105,24 @@ fn a_timeout_fails_the_step_it_cut_short_and_dates_the_files() {
 }
 
 #[test]
+fn a_timeout_during_the_boot_blames_no_step() {
+    let folder = Folder::new();
+    let (evidence, _run) = open(&folder, two_steps(), false);
+    assert_eq!(
+        evidence.finish(Some(Stop::TimedOut(LIMIT))),
+        Verdict::Failed
+    );
+    let report = folder.json("report.json");
+    assert_eq!(report["exit_code"], 1);
+    assert_eq!(report["reason"], "no result within 9 s");
+    assert_eq!(report["steps"][0]["outcome"], "not_run");
+    assert_eq!(
+        report["evidence"],
+        json!({"events": null, "snapshot": null, "lens": null})
+    );
+}
+
+#[test]
 fn the_first_finish_decides_and_nothing_is_saved_after_it() {
     let folder = Folder::new();
     let devices = devices();
