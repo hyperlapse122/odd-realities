@@ -2,7 +2,7 @@
 
 use super::command::Device;
 use super::evidence::Evidence;
-use super::report::{Firmware, Mode, Report, repro};
+use super::report::{Firmware, Mode, Report, SavedFiles, repro};
 use super::run::Run;
 use super::scenario::{Scenario, ScenarioError, Source};
 use crate::config::EmulatorConfig;
@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 /// Where results go when `--out` does not say.
-pub const OUTPUT_ROOT: &str = "target/even-test";
+const OUTPUT_ROOT: &str = "target/even-test";
 
 /// One scenario about to run.
 pub struct Job {
@@ -65,16 +65,18 @@ impl Job {
         let firmware = Firmware::of(&self.config);
         let run = Run::new(&self.scenario, firmware.lens_version(), bless);
         let report = Report {
-            scenario: self.source.id(),
+            source: self.source.clone(),
             name: self.scenario.name.clone(),
-            source: self.source.file().display().to_string(),
             mode,
+            bless,
             steps: run.results(),
             stop: None,
             firmware,
             repro: repro(mode, &self.source, &self.config, self.timeout),
             elapsed: Duration::ZERO,
+            saved: SavedFiles::default(),
         };
-        Ok((Evidence::create(&self.folder, report)?, run))
+        let evidence = Evidence::create(&self.folder, report, self.scenario.screenshots())?;
+        Ok((evidence, run))
     }
 }

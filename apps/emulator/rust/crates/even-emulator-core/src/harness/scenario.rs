@@ -335,6 +335,13 @@ impl Scenario {
         })
     }
 
+    /// The files its screenshot steps save, as the scenario names them.
+    pub(crate) fn screenshots(&self) -> impl Iterator<Item = &Path> {
+        self.steps.iter().filter_map(|step| match &step.action {
+            Action::Do(Command::Screenshot { path, .. }) => Some(Path::new(path)),
+            _ => None,
+        })
+    }
 }
 
 /// Where a scenario came from: what to run again, and what `--bless` rewrites.

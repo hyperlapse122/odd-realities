@@ -1922,3 +1922,43 @@ fn floating_fields_use_the_width_the_firmware_decodes() {
     let stock = encode_message(&json!({"marketCap": 1.0}), Some("Stock"), schema());
     assert_eq!(bytes_to_hex(&stock.unwrap()), "19000000000000f03f");
 }
+
+/// Lens references are keyed by this version, so a wrong one would compare or bless the wrong
+/// frame.
+#[test]
+fn a_test_report_names_the_firmware_version_that_runs() {
+    use even_emulator_core::config::EmulatorConfig;
+    use even_emulator_core::harness::report::Firmware;
+
+    let dir = even_emulator_core::util::create_private_temp_dir("even-firmware-of").unwrap();
+    let file = |name: &str, bytes: &[u8]| {
+        std::fs::write(dir.join(name), bytes).unwrap();
+        Some(dir.join(name))
+    };
+    let data = make_valid_bundle();
+    let main = ota::extract_component(&data, "main", None).unwrap();
+    let mut other = main.clone();
+    other[0x40] ^= 1;
+    let bundle = file("bundle.bin", &data);
+    let of = |g2_main| {
+        let config = EmulatorConfig {
+            g2_bundle: bundle.clone(),
+            g2_main,
+            ..Default::default()
+        };
+        Firmware::of(&config)
+    };
+
+    let running = of(None);
+    assert_eq!(running.lens_version().as_deref(), Some("2.2.3.4"));
+    assert_eq!(running.r1, None);
+    assert_eq!(
+        of(file("same.bin", &main)).lens_version().as_deref(),
+        Some("2.2.3.4"),
+        "the bundle's own main image"
+    );
+    let replaced = of(file("other.bin", &other));
+    assert_eq!(replaced.lens_version(), None, "a different main image");
+    assert_eq!(replaced.g2.unwrap().sha256, ota::sha256_hex(&other));
+    std::fs::remove_dir_all(&dir).unwrap();
+}

@@ -133,7 +133,7 @@ impl Attendance {
             watchdog: setup.watchdog,
             scenario: setup.job.source.id().into(),
             folder: std::path::absolute(&setup.job.folder).unwrap_or(setup.job.folder),
-            total: setup.run.len(),
+            total: setup.run.step_count(),
             run: Some(setup.run),
             phase: Phase::Working,
             step: None,
@@ -197,13 +197,9 @@ impl Attendance {
         self.phase = Phase::Working;
         cx.notify();
         let evidence = self.evidence.clone();
-        let captured = self.started.then_some(self.step).flatten();
         let reply = self.host.read(cx).call(move |session| {
             act(&mut run, session);
-            evidence.progress(&run);
-            if run.current() != captured || captured.is_none() {
-                evidence.capture(session);
-            }
+            evidence.record(&run, session);
             run
         });
         cx.spawn(async move |this, cx| {
@@ -228,20 +224,12 @@ impl Attendance {
         let verdict = self.evidence.conclude(stop);
         self.watchdog.disarm();
         let report = self.evidence.report();
-        let counts = [
-            ("passed", "passed"),
-            ("failed", "failed"),
-            ("skipped", "skipped"),
-            ("unconfirmed", "unconfirmed"),
-            ("not_run", "not run"),
-        ]
-        .iter()
-        .filter_map(|(label, shown)| match report.count(label) {
-            0 => None,
-            n => Some(format!("{n} {shown}")),
-        })
-        .collect::<Vec<_>>()
-        .join(" · ");
+        let counts = report
+            .tally()
+            .iter()
+            .map(|(label, count)| format!("{count} {}", label.replace('_', " ")))
+            .collect::<Vec<_>>()
+            .join(" · ");
         self.phase = Phase::Done(Outcome {
             verdict,
             counts: counts.into(),
@@ -260,7 +248,7 @@ impl Attendance {
             return false;
         }
         let checked = match &self.run {
-            Some(run) => run.check(answer),
+            Some(run) => run.accepts(answer),
             None => {
                 self.note = Some("Not sent. The devices are still working.".into());
                 cx.notify();
@@ -271,7 +259,7 @@ impl Attendance {
             Ok(()) => {
                 self.note = None;
                 self.on_devices(cx, move |run, session| {
-                    // `check` accepted this answer for this step just before.
+                    // `accepts` allowed this answer for this step just before.
                     let _ = run.answer(answer, session);
                 });
                 true

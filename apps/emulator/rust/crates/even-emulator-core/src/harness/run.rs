@@ -7,8 +7,7 @@ use super::scenario::{Action, Check, Scenario, Step};
 use crate::firmware::sha256_hex;
 use crate::input::DeviceInput;
 use crate::session::EmulatorSession;
-use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use serde_json::Value;
 
 /// Device time one `work` call runs at most. Both modes use it, so the firmware sees the
 /// same sequence of advances and draws the same frames.
@@ -26,9 +25,21 @@ pub trait Devices {
     /// Events after sequence number `since`, oldest first, at most `limit`.
     fn events_since(&self, since: u64, limit: usize) -> Vec<Value>;
     fn last_event_seq(&self) -> u64;
+    /// Every event after `since`, oldest first.
+    fn all_events_since(&self, mut since: u64) -> Vec<Value> {
+        let mut events = Vec::new();
+        loop {
+            let page = self.events_since(since, EVENT_PAGE);
+            let last = page.last().and_then(|event| event["seq"].as_u64());
+            events.extend(page);
+            match last {
+                Some(last) if last > since => since = last,
+                _ => return events,
+            }
+        }
+    }
     /// The G2 lens as it is now; an error when it cannot be read, never an earlier frame.
     fn lens(&self) -> Result<Lens, String>;
-    fn lens_png(&self) -> Result<Vec<u8>, String>;
     /// An error when a device has died. State the emulator keeps itself, events included,
     /// still reads as it was then.
     fn check_alive(&self) -> Result<(), String>;
@@ -71,10 +82,6 @@ impl Devices for EmulatorSession {
         })
     }
 
-    fn lens_png(&self) -> Result<Vec<u8>, String> {
-        self.screenshot_png("g2", 1).map_err(|e| e.to_string())
-    }
-
     fn check_alive(&self) -> Result<(), String> {
         EmulatorSession::check_alive(self).map_err(|e| e.to_string())
     }
@@ -83,6 +90,8 @@ impl Devices for EmulatorSession {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
     Passed,
+    /// The lens hash a bless run took as the new reference, compared with nothing.
+    Recorded(String),
     Failed(String),
     Skipped,
     /// Nothing to compare with, so neither passed nor failed.
@@ -93,7 +102,7 @@ pub enum Outcome {
 impl Outcome {
     pub fn label(&self) -> &'static str {
         match self {
-            Outcome::Passed => "passed",
+            Outcome::Passed | Outcome::Recorded(_) => "passed",
             Outcome::Failed(_) => "failed",
             Outcome::Skipped => "skipped",
             Outcome::Unconfirmed(_) => "unconfirmed",
@@ -101,11 +110,16 @@ impl Outcome {
         }
     }
 
-    pub fn detail(&self) -> Option<&str> {
+    pub fn detail(&self) -> Option<String> {
         match self {
-            Outcome::Failed(detail) | Outcome::Unconfirmed(detail) => Some(detail),
-            _ => None,
+            Outcome::Recorded(hash) => Some(format!("recorded {hash}; not compared")),
+            Outcome::Failed(detail) | Outcome::Unconfirmed(detail) => Some(detail.clone()),
+            Outcome::Passed | Outcome::Skipped | Outcome::NotRun => None,
         }
+    }
+
+    pub fn is_pass(&self) -> bool {
+        matches!(self, Outcome::Passed | Outcome::Recorded(_))
     }
 }
 
@@ -154,7 +168,6 @@ pub struct Run {
     next: usize,
     lens_version: Option<String>,
     bless: bool,
-    blessed: BTreeMap<String, String>,
     /// Event sequence when the latest command or input was sent.
     mark: u64,
     /// The latest input was skipped, so the checks on its effect are too.
@@ -171,7 +184,6 @@ impl Run {
             next: 0,
             lens_version,
             bless,
-            blessed: BTreeMap::new(),
             mark: 0,
             cause_skipped: false,
             waited: 0,
@@ -191,12 +203,8 @@ impl Run {
         (!self.done()).then_some(self.next)
     }
 
-    pub fn len(&self) -> usize {
+    pub fn step_count(&self) -> usize {
         self.steps.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.steps.is_empty()
     }
 
     pub fn results(&self) -> Vec<StepResult> {
@@ -209,11 +217,6 @@ impl Run {
                 outcome: outcome.clone(),
             })
             .collect()
-    }
-
-    /// Reference hashes `--bless` recorded, keyed by step id.
-    pub fn blessed(&self) -> &BTreeMap<String, String> {
-        &self.blessed
     }
 
     pub fn turn(&self) -> Turn<'_> {
@@ -231,7 +234,7 @@ impl Run {
     /// have read state from before it died.
     fn finish(&mut self, outcome: Outcome, devices: &dyn Devices) {
         self.outcomes[self.next] = match outcome {
-            Outcome::Passed | Outcome::Unconfirmed(_) => devices
+            Outcome::Passed | Outcome::Recorded(_) | Outcome::Unconfirmed(_) => devices
                 .check_alive()
                 .map_or_else(Outcome::Failed, |()| outcome),
             _ => outcome,
@@ -301,7 +304,7 @@ impl Run {
     }
 
     /// Whether the current step takes `answer`, without touching the devices.
-    pub fn check(&self, answer: Answer) -> Result<(), Rejected> {
+    pub fn accepts(&self, answer: Answer) -> Result<(), Rejected> {
         match (self.turn(), answer) {
             (Turn::NeedsInput { input: asked, .. }, Answer::Input(got)) if got != asked => {
                 Err(Rejected::OtherInput { asked })
@@ -316,7 +319,7 @@ impl Run {
     }
 
     pub fn answer(&mut self, answer: Answer, devices: &dyn Devices) -> Result<(), Rejected> {
-        self.check(answer)?;
+        self.accepts(answer)?;
         match (self.turn(), answer) {
             (Turn::NeedsInput { .. }, Answer::Input(got)) => {
                 self.new_cause(devices);
@@ -337,7 +340,7 @@ impl Run {
     }
 
     /// A person's "matches" never overrides the comparison, and "differs" never yields to it.
-    fn judge(&mut self, answer: Answer, devices: &dyn Devices) -> Outcome {
+    fn judge(&self, answer: Answer, devices: &dyn Devices) -> Outcome {
         let step = &self.steps[self.next];
         let Action::Look { lens, .. } = &step.action else {
             return Outcome::Failed("not a look step".into());
@@ -372,8 +375,7 @@ impl Run {
                     "the lens is blank, so there is no reference to record".into(),
                 );
             }
-            self.blessed.insert(step.id.clone(), actual);
-            return Outcome::Passed;
+            return Outcome::Recorded(actual);
         }
         match expected {
             Some(expected) if *expected == actual => Outcome::Passed,
@@ -408,18 +410,11 @@ fn evaluate(check: &Check, mark: u64, devices: &dyn Devices) -> Result<(), Strin
         }
         Check::Event { fields, text } => {
             let wanted = Value::Object(fields.clone());
-            let mut since = mark;
-            loop {
-                let page = devices.events_since(since, EVENT_PAGE);
-                if page.iter().any(|event| {
-                    holds(event, &wanted) && text.as_deref().is_none_or(|t| mentions(event, t))
-                }) {
-                    return Ok(());
-                }
-                match page.last().and_then(|event| event["seq"].as_u64()) {
-                    Some(last) if last > since => since = last,
-                    _ => break,
-                }
+            let found = devices.all_events_since(mark).iter().any(|event| {
+                holds(event, &wanted) && text.as_deref().is_none_or(|t| mentions(event, t))
+            });
+            if found {
+                return Ok(());
             }
             Err(match text {
                 Some(text) => format!("no event matching {wanted} that contains {text:?}"),
@@ -471,4 +466,4 @@ pub fn run_unattended(run: &mut Run, devices: &dyn Devices, mut progress: impl F
 }
 
 #[cfg(test)]
-pub(super) mod tests;
+mod tests;

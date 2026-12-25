@@ -4,17 +4,17 @@ use clap::Args;
 use even_emulator_core::config::EmulatorConfig;
 use even_emulator_core::harness::report::aggregate;
 use even_emulator_core::harness::run::run_unattended;
-use even_emulator_core::harness::scenario::{Source, bless};
 use even_emulator_core::harness::watchdog::{Watchdog, exit_now, forward_signal};
-use even_emulator_core::harness::{Evidence, Job, Mode, Run, Stop};
+use even_emulator_core::harness::{Evidence, Job, Mode, Run, Source, Stop, Verdict, say};
 use even_emulator_core::session::{EmulatorSession, SCENARIO_FILES};
 use std::ffi::OsString;
+use std::io::Write as _;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
-const COULD_NOT_RUN: i32 = 2;
+const COULD_NOT_RUN: i32 = Verdict::CouldNotRun.exit_code();
 /// How long stopping Renode may take once the result is written.
 const STOP_LIMIT: Duration = Duration::from_secs(10);
 
@@ -50,7 +50,7 @@ pub fn run(config: EmulatorConfig, args: &TestArgs) -> i32 {
     let signal = match watch_signals() {
         Ok(signal) => signal,
         Err(err) => {
-            eprintln!("cannot watch for signals: {err}");
+            say(format!("cannot watch for signals: {err}"));
             return COULD_NOT_RUN;
         }
     };
@@ -66,7 +66,7 @@ fn run_all(config: EmulatorConfig, args: &TestArgs, signal: &AtomicUsize) -> i32
     for (name, _) in SCENARIO_FILES {
         let source = Source::Bundled((*name).to_string());
         if let Err(err) = source.load() {
-            eprintln!("{name}: {err}");
+            say(format!("{name}: {err}"));
             return COULD_NOT_RUN;
         }
     }
@@ -85,7 +85,7 @@ fn run_all(config: EmulatorConfig, args: &TestArgs, signal: &AtomicUsize) -> i32
     let program = match std::env::current_exe() {
         Ok(program) => program,
         Err(err) => {
-            eprintln!("cannot find even-emu: {err}");
+            say(format!("cannot find even-emu: {err}"));
             return COULD_NOT_RUN;
         }
     };
@@ -115,7 +115,7 @@ fn run_all(config: EmulatorConfig, args: &TestArgs, signal: &AtomicUsize) -> i32
         let code = match status {
             Ok(status) => status.code().unwrap_or(COULD_NOT_RUN),
             Err(err) => {
-                eprintln!("{name}: cannot run: {err}");
+                say(format!("{name}: cannot run: {err}"));
                 COULD_NOT_RUN
             }
         };
@@ -127,10 +127,11 @@ fn run_all(config: EmulatorConfig, args: &TestArgs, signal: &AtomicUsize) -> i32
             break;
         }
     }
-    println!("\nexit codes:");
+    let mut summary = String::from("\nexit codes:\n");
     for (name, code) in names.iter().zip(&codes) {
-        println!("  {code:<3} {name}");
+        summary.push_str(&format!("  {code:<3} {name}\n"));
     }
+    let _ = std::io::stdout().write_all(summary.as_bytes());
     aggregate(&codes)
 }
 
@@ -163,14 +164,14 @@ fn run_one(
     let job = match Job::load(source, config, args.timeout, args.out.clone()) {
         Ok(job) => job,
         Err(err) => {
-            eprintln!("{argument}: {err}");
+            say(format!("{argument}: {err}"));
             return COULD_NOT_RUN;
         }
     };
     let (evidence, mut run) = match job.open(Mode::Unattended, args.bless) {
         Ok(opened) => opened,
         Err(err) => {
-            eprintln!("cannot write {}: {err}", job.folder.display());
+            say(format!("cannot write {}: {err}", job.folder.display()));
             return COULD_NOT_RUN;
         }
     };
@@ -196,18 +197,14 @@ fn run_one(
         report_and_exit(&evidence, Some(Stop::CouldNotRun(why)), Some(session));
     }
     session.set_scenario_base(evidence.folder());
-    evidence.capture(session.as_ref());
 
-    let mut shown = None;
-    let mut progress = |run: &Run| {
-        evidence.progress(run);
-        if run.current() != shown {
-            shown = run.current();
-            evidence.capture(session.as_ref());
-            if let Some(index) = shown {
-                let id = &run.results()[index].id;
-                eprintln!("{} {}/{} {id}", job.source.id(), index + 1, run.len());
-            }
+    let progress = |run: &Run| {
+        if evidence.record(run, session.as_ref())
+            && let Some(index) = run.current()
+        {
+            let id = &run.results()[index].id;
+            let total = run.step_count();
+            say(format!("{} {}/{total} {id}", job.source.id(), index + 1));
         }
     };
     progress(&run);
@@ -216,30 +213,5 @@ fn run_one(
 
     let number = signal.load(Ordering::SeqCst);
     let stop = (number != 0).then_some(Stop::Interrupted(number as i32));
-    if args.bless
-        && let Err(err) = record(&job, &evidence, &run, stop.clone())
-    {
-        eprintln!("--bless wrote nothing: {err}");
-    }
     report_and_exit(&evidence, stop, Some(session.clone()))
-}
-
-/// Writes the lens hashes into the scenario file, only for a run that passed.
-fn record(job: &Job, evidence: &Evidence, run: &Run, stop: Option<Stop>) -> Result<(), String> {
-    let report = evidence.report();
-    if evidence.finish(stop).exit_code() != 0 {
-        return Err("the run did not pass".into());
-    }
-    let Some(version) = report.firmware.lens_version() else {
-        return Err("the G2 firmware version is unknown".into());
-    };
-    if run.blessed().is_empty() {
-        return Err("the scenario has no look step".into());
-    }
-    let file = job.source.file();
-    let text = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
-    let text = bless(&text, &version, run.blessed()).map_err(|e| e.to_string())?;
-    std::fs::write(&file, text).map_err(|e| e.to_string())?;
-    eprintln!("blessed {version} in {}", file.display());
-    Ok(())
 }

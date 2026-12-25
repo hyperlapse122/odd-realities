@@ -1,100 +1,8 @@
 use super::*;
 use crate::harness::Scenario;
+use crate::harness::fake::Fake;
 use crate::input::{RingGesture, TouchGesture};
-use std::cell::RefCell;
-
-/// Devices that remember what they were told and answer from a scripted state.
-#[derive(Default)]
-struct Fake {
-    sent: RefCell<Vec<Command>>,
-    advanced: RefCell<Vec<i64>>,
-    events: RefCell<Vec<Value>>,
-    /// Device time when `g2.auth` turns true.
-    auth_at: i64,
-    lens: Vec<u8>,
-    undrawn: bool,
-    dead: std::cell::Cell<bool>,
-}
-
-impl Fake {
-    fn now(&self) -> i64 {
-        self.advanced.borrow().iter().sum()
-    }
-
-    fn log(&self, event: Value) {
-        let mut events = self.events.borrow_mut();
-        let mut event = event;
-        event["seq"] = json!(events.len() + 1);
-        events.push(event);
-    }
-
-    fn sent_kinds(&self) -> Vec<String> {
-        self.sent
-            .borrow()
-            .iter()
-            .filter_map(|sent| match sent {
-                Command::Inject { kind, .. } => Some(kind.clone()),
-                _ => None,
-            })
-            .collect()
-    }
-}
-
-impl Devices for Fake {
-    fn command(&self, command: &Command) -> Result<(), String> {
-        self.sent.borrow_mut().push(command.clone());
-        match command {
-            Command::Inject { kind, .. } if kind == "gesture" => {
-                self.log(json!({"channel": "input", "kind": "touch_gesture",
-                                "data": {"line": "[1.2]SINGLE_CLICK(0) on"}}));
-                Ok(())
-            }
-            Command::Inject { kind, .. } if kind == "ota_reboot" => Err("no update".into()),
-            _ => Ok(()),
-        }
-    }
-
-    fn advance(&self, ms: i64) -> Result<(), String> {
-        self.advanced.borrow_mut().push(ms);
-        Ok(())
-    }
-
-    fn snapshot(&self) -> Value {
-        json!({"g2": {"auth": self.now() >= self.auth_at}})
-    }
-
-    fn events_since(&self, since: u64, limit: usize) -> Vec<Value> {
-        let events = self.events.borrow();
-        events
-            .iter()
-            .filter(|e| e["seq"].as_u64() > Some(since))
-            .take(limit)
-            .cloned()
-            .collect()
-    }
-
-    fn last_event_seq(&self) -> u64 {
-        self.events.borrow().len() as u64
-    }
-
-    fn lens(&self) -> Result<Lens, String> {
-        Ok(Lens {
-            drawn: !self.undrawn,
-            pixels: self.lens.clone(),
-        })
-    }
-
-    fn check_alive(&self) -> Result<(), String> {
-        match self.dead.get() {
-            true => Err("no answer".into()),
-            false => Ok(()),
-        }
-    }
-
-    fn lens_png(&self) -> Result<Vec<u8>, String> {
-        Ok(Vec::new())
-    }
-}
+use serde_json::json;
 
 fn run(steps: Value, version: Option<&str>) -> Run {
     let text = json!({"name": "t", "steps": steps}).to_string();
@@ -180,7 +88,7 @@ fn a_waiting_check_advances_the_clock_until_it_holds_or_runs_out() {
     assert_eq!(outcomes, ["failed", "not_run"], "a failure ends the run");
     assert_eq!(time, 80, "never past the limit");
     assert_eq!(
-        results[0].outcome.detail(),
+        results[0].outcome.detail().as_deref(),
         Some("expected g2.auth = true, got false after 80 ms of device time")
     );
 }
@@ -254,7 +162,7 @@ fn an_event_check_can_look_for_text_inside_a_log_line() {
 fn a_look_passes_only_when_the_person_and_the_comparison_agree() {
     let pixels = vec![7u8; 16];
     let devices = Fake {
-        lens: pixels.clone(),
+        lens: pixels.clone().into(),
         ..Fake::default()
     };
     let same = json!({"2.0": sha256_hex(&pixels)});
@@ -286,7 +194,7 @@ fn no_check_passes_once_a_device_is_dead() {
         json!({"id": "auth", "op": "expect", "state": "g2.auth", "equals": true}),
     ] {
         let devices = Fake {
-            lens: pixels.clone(),
+            lens: pixels.clone().into(),
             ..Fake::default()
         };
         let mut run = run(
@@ -317,7 +225,7 @@ fn a_run_does_not_pass_when_a_device_dies_in_its_last_command() {
 fn a_look_before_the_firmware_draws_fails_blessed_or_not() {
     let pixels = vec![7u8; 16];
     let devices = Fake {
-        lens: pixels.clone(),
+        lens: pixels.clone().into(),
         undrawn: true,
         ..Fake::default()
     };
@@ -327,14 +235,13 @@ fn a_look_before_the_firmware_draws_fails_blessed_or_not() {
         let mut run = Run::new(&scenario, Some("2.0".into()), bless);
         run_unattended(&mut run, &devices, |_| {});
         assert_eq!(labels(&run), ["failed"], "bless: {bless}");
-        assert!(run.blessed().is_empty());
     }
 }
 
 #[test]
 fn bless_records_the_lens_hash_instead_of_comparing() {
     let devices = Fake {
-        lens: vec![1; 4],
+        lens: vec![1; 4].into(),
         ..Fake::default()
     };
     let scenario = Scenario::parse(
@@ -343,14 +250,16 @@ fn bless_records_the_lens_hash_instead_of_comparing() {
     .unwrap();
     let mut run = Run::new(&scenario, Some("2.0".into()), true);
     run_unattended(&mut run, &devices, |_| {});
-    assert_eq!(labels(&run), ["passed"]);
-    assert_eq!(run.blessed()["page"], sha256_hex(&[1; 4]));
+    assert_eq!(
+        run.results()[0].outcome,
+        Outcome::Recorded(sha256_hex(&[1; 4]))
+    );
 }
 
 #[test]
 fn bless_never_records_a_blank_lens() {
     let devices = Fake {
-        lens: vec![0; 4],
+        lens: vec![0; 4].into(),
         ..Fake::default()
     };
     let scenario =
@@ -359,7 +268,6 @@ fn bless_never_records_a_blank_lens() {
     let mut run = Run::new(&scenario, Some("2.0".into()), true);
     run_unattended(&mut run, &devices, |_| {});
     assert_eq!(labels(&run), ["failed"]);
-    assert!(run.blessed().is_empty());
 }
 
 #[test]

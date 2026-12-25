@@ -3,8 +3,7 @@
 
 use even_emulator_core::config::EmulatorConfig;
 use even_emulator_core::harness::run::run_unattended;
-use even_emulator_core::harness::scenario::Source;
-use even_emulator_core::harness::{Job, Mode, Outcome, Verdict};
+use even_emulator_core::harness::{Job, Mode, Outcome, Source, Verdict};
 use even_emulator_core::session::EmulatorSession;
 use serde_json::json;
 
@@ -42,8 +41,9 @@ fn a_ring_input_reaches_the_firmware_and_an_unmet_check_fails_the_run() {
     let session = EmulatorSession::new(job.config.clone()).unwrap();
     evidence.attach(session.logs());
     session.start().unwrap();
-    run_unattended(&mut run, &session, |run| evidence.progress(run));
-    evidence.capture(&session);
+    run_unattended(&mut run, &session, |run| {
+        evidence.record(run, &session);
+    });
     let verdict = evidence.finish(None);
     session.stop();
 
