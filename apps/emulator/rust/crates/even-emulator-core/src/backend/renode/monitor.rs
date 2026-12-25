@@ -160,7 +160,13 @@ impl MonitorClient {
                         return Ok(String::from_utf8_lossy(&clean[start..]).to_string());
                     }
                 }
-                Err(e) if e.kind() == ErrorKind::WouldBlock || e.kind() == ErrorKind::TimedOut => {
+                // `Interrupted` is not a failure: see `an_interrupted_read_keeps_waiting_for_the_prompt`.
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted
+                    ) =>
+                {
                     continue;
                 }
                 Err(e) => return Err(EmulatorError::other(format!("monitor read error: {e}"))),
@@ -264,6 +270,37 @@ mod tests {
         let server = std::thread::spawn(move || {
             let (mut socket, _) = listener.accept().unwrap();
             std::thread::sleep(Duration::from_millis(5200));
+            let _ = socket.write_all(b"(monitor) ");
+        });
+        let result = MonitorClient::connect(
+            "127.0.0.1",
+            port,
+            Duration::from_secs(1),
+            Duration::from_secs(10),
+            &mut || true,
+        );
+        server.join().unwrap();
+        result.unwrap();
+    }
+
+    /// Linux fails a read on a socket that has a timeout with `EINTR` after a stop and a
+    /// continue, with no signal handler involved.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn an_interrupted_read_keeps_waiting_for_the_prompt() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            std::thread::sleep(Duration::from_millis(200));
+            let pid = std::process::id();
+            let status = std::process::Command::new("/bin/sh")
+                .arg("-c")
+                .arg(format!("kill -STOP {pid}; sleep 0.1; kill -CONT {pid}"))
+                .status()
+                .unwrap();
+            assert!(status.success());
+            std::thread::sleep(Duration::from_millis(200));
             let _ = socket.write_all(b"(monitor) ");
         });
         let result = MonitorClient::connect(
