@@ -121,7 +121,7 @@ impl MonitorClient {
                     let _ = stream.set_read_timeout(Some(timeout));
                     let _ = stream.set_write_timeout(Some(timeout));
                     let mut client = Self { stream, timeout };
-                    let _ = client.read_prompt(Duration::from_secs(5), None)?;
+                    client.read_prompt(deadline.saturating_duration_since(Instant::now()), None)?;
                     return Ok(client);
                 }
                 Err(e) => {
@@ -250,4 +250,30 @@ pub fn parse_hex_token(text: &str) -> Option<u64> {
         return None;
     }
     u64::from_str_radix(&rest[..end], 16).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    #[test]
+    fn startup_budget_includes_the_first_prompt() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            std::thread::sleep(Duration::from_millis(5200));
+            let _ = socket.write_all(b"(monitor) ");
+        });
+        let result = MonitorClient::connect(
+            "127.0.0.1",
+            port,
+            Duration::from_secs(1),
+            Duration::from_secs(10),
+            &mut || true,
+        );
+        server.join().unwrap();
+        result.unwrap();
+    }
 }
