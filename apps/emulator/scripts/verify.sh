@@ -20,6 +20,20 @@ case "$R1_VERSION" in
 esac
 R1_APP="$FIRMWARE_CACHE/r1/$R1_VERSION/application.bin"
 R1_DAT="$FIRMWARE_CACHE/r1/$R1_VERSION/application.dat"
+# ODD_EMULATOR_WIRE_SCHEMA selects the expanded external schema and so also requires the Rust
+# tests that need it. Without it the bundled schema is loaded and cargo reports them as ignored.
+if [ -n "${ODD_EMULATOR_WIRE_SCHEMA+set}" ]; then
+  # The Rust tests do not run from the repository root, so a relative path would not resolve.
+  case "$ODD_EMULATOR_WIRE_SCHEMA" in
+    /* | "") ;;
+    *) export ODD_EMULATOR_WIRE_SCHEMA="$PWD/$ODD_EMULATOR_WIRE_SCHEMA" ;;
+  esac
+  SCHEMA_MESSAGES=362
+  SCHEMA_FEATURES="--features full-schema-tests"
+else
+  SCHEMA_MESSAGES=16
+  SCHEMA_FEATURES=""
+fi
 
 echo "== rust workspace tests =="
 # Required Renode verification ensures the external cache before running tests. Without
@@ -39,17 +53,24 @@ if [ "$require_renode" = "1" ]; then
   fi
   echo "Renode available: ensuring firmware cache at $FIRMWARE_CACHE"
   python3 knowledge/tools/update/fetch_firmware.py ensure --device all --cache-dir "$FIRMWARE_CACHE"
+  # `all` is each device's default release. The R1 DFU and health tests also read this one.
+  python3 knowledge/tools/update/fetch_firmware.py ensure --device r1 --version 2.5.1.0007 --cache-dir "$FIRMWARE_CACHE"
+  if [ ! -f "$FIRMWARE_CACHE/g2/2.4.1.4/bundle.bin" ]; then
+    echo "The G2 OTA tests need $FIRMWARE_CACHE/g2/2.4.1.4/bundle.bin." >&2
+    echo "See 'Booting the previous release' in apps/emulator/docs/renode-g2.md." >&2
+    exit 1
+  fi
   export EVEN_REQUIRE_RENODE=1
   echo "Renode + verified firmware cache present: requiring Renode tests"
 else
   echo "Renode unavailable: firmware tests and device smoke steps will skip"
 fi
-bash apps/emulator/scripts/with-linux-deps.sh cargo test --workspace -- --test-threads=1
+bash apps/emulator/scripts/with-linux-deps.sh cargo test --workspace $SCHEMA_FEATURES -- --test-threads=1
 unset EVEN_REQUIRE_RENODE
 
 echo "== cli doctor / scenarios =="
 "$EMU" doctor >/tmp/even-doctor.json
-node -e "const d=require('/tmp/even-doctor.json'); if(!d.schema.ok||d.schema.messages!==362||d.scenarios.length!==6) process.exit(1); console.log('schema messages:', d.schema.messages, 'scenarios:', d.scenarios.length);"
+node -e "const d=require('/tmp/even-doctor.json'); console.log('schema ok:', d.schema.ok, 'messages:', d.schema.messages, '(expected $SCHEMA_MESSAGES)', 'scenarios:', d.scenarios.length); if(!d.schema.ok||d.schema.messages!==$SCHEMA_MESSAGES||d.scenarios.length!==6) process.exit(1);"
 "$EMU" scenarios >/tmp/even-scenarios.json
 
 if [ "$require_renode" = "1" ]; then
@@ -72,6 +93,8 @@ if [ "$require_renode" = "1" ]; then
 fi
 
 echo "== node bindings build + vitest + bun =="
+# The emulator imports the workspace SDK packages by their built output.
+pnpm build
 pnpm --dir apps/emulator build:native
 pnpm --dir apps/emulator build:ts
 pnpm --dir apps/emulator typecheck

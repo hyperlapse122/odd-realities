@@ -4,6 +4,11 @@ import { G2_ONLY } from './renode.ts';
 
 let emulator: Emulator;
 
+/** The core loads the external schema whenever this variable is set, and the bundled one otherwise. */
+const schema = process.env.ODD_EMULATOR_WIRE_SCHEMA === undefined
+  ? { messages: 16, sample: 'DevCfgDataPackage' }
+  : { messages: 362, sample: 'G2SettingPackage' };
+
 beforeAll(() => {
   emulator = openEmulator(G2_ONLY);
 });
@@ -21,14 +26,14 @@ const auth = () => emulator.g2.message('DevCfgDataPackage', {
 }, { sid: '0x80' });
 
 describe('Even G2 on original firmware (Vitest)', () => {
-  it.skipIf(!process.env.ODD_EMULATOR_WIRE_SCHEMA)('opens the original firmware and exposes the schema', () => {
+  it('opens the original firmware and exposes the loaded schema', () => {
     const status = emulator.status();
     expect(status.backend).toBe('renode');
     expect(status.executes_firmware).toBe(true);
-    expect(emulator.schemaMessages()).toHaveLength(362);
-    const setting = emulator.schemaMessage('G2SettingPackage');
-    expect(setting.name).toBe('G2SettingPackage');
-    expect(Array.isArray(setting.fields)).toBe(true);
+    expect(emulator.schemaMessages()).toHaveLength(schema.messages);
+    const sample = emulator.schemaMessage(schema.sample);
+    expect(sample.name).toBe(schema.sample);
+    expect(Array.isArray(sample.fields)).toBe(true);
   });
 
   it('encodes the golden DevCfg auth vector and completes the handshake', () => {
