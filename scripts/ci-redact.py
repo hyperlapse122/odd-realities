@@ -12,9 +12,9 @@ from pathlib import Path
 ANSI = re.compile(r'\x1b\[[0-?]*[ -/]*[@-~]')
 RUNNER_LINES = re.compile(
     # cargo nextest: "PASS [   1.234s] (1/9) crate::binary test", "Summary [ ...", "SLOW [> 60.000s] ..."
-    r'\s+[A-Z][\w +-]* \[[> ]*[\d.]+s\] (?:\(\s*[\d─]*/?[\d─]*\) \S+ \S+|\d+(?:/\d+)? tests? run: .*)'
-    r'|\s+Starting \d+ tests? across .*'
-    r'|\s+Cancell?ing due to .*'
+    r'\s+[A-Z][\w +-]* \[[> ]*[\d.]+s\] (?:\(\s*[\d─]*/?[\d─]*\) \S+ \S+|\d+(?:/\d+)? tests? run: [\w ,():]*)'
+    r'|\s+Starting \d+ tests? across \d+ binar(?:y|ies)(?: \([\w ,;]+\))?'
+    r'|\s+Cancell?ing due to (?:test failure|interrupt|signal|terminate signal)(?:: \d+ tests? still running)?'
     r'|error: test run failed'
     # Vitest: results, failure headings, stack frames and totals
     r'|\s*(?:[✓×↓]|FAIL ) tests/\S+\.test\.ts\b.*'
@@ -22,7 +22,7 @@ RUNNER_LINES = re.compile(
     r'|\s*(?:Test Files|Tests|Errors)  \d+ (?:passed|failed|skipped|errors?)\b.*'
 )
 PANIC = re.compile(r"\s*thread '.*' .*panicked at (\S+):\d+:\d+:")
-ERROR_CLASS = re.compile(r'\s*(\w*Error): ')
+ERROR_CLASS = re.compile(r'\s*((?:Assertion|Type|Range|Reference|Syntax)?Error): ')
 STANDARD_MESSAGES = (
     'assertion `left == right` failed',
     'assertion `left != right` failed',

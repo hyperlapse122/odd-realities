@@ -19,12 +19,13 @@ class RedactTest(unittest.TestCase):
     def panic(self, message):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory, 'io.rs')
-            source.write_text('assert!(ok, "touch log missing: {uart}"); panic!("timed out after {ms}ms");')
+            source.write_text('assert!(ok, "touch log missing: {uart}"); panic!("timed out after {ms}ms"); '
+                'panic!("missing request in {uart:?}");')
             return self.output(NEXTEST + f"    thread 'touch' (12) panicked at {source}:91:5:\n    {message}\n")
 
     def test_a_panic_message_shows_only_what_the_source_wrote(self):
         self.assertIn('    timed out after', self.panic('timed out after 3000ms'))
-        for message in (f'touch log missing: {LOG[0]}', f'touch log missing {LOG[0]}', LOG[0]):
+        for message in (f'touch log missing: {LOG[0]}', f'missing request in ["{LOG[0]} tag: value"]', LOG[0]):
             with self.subTest(message=message):
                 result = self.panic(message)
                 self.assertIn('io.rs:91:5', result)
@@ -82,9 +83,9 @@ class RedactTest(unittest.TestCase):
                 self.assertEqual(self.output(line + '\n'), line)
 
     def test_log_lines_that_look_like_results_are_dropped(self):
-        for line in ('  Boot [1.234s] SECRET up', 'Tests  SECRET', ' ✓ tests/SECRET', 'SECRET before any start line'):
+        for line in ('  Boot [1.234s] SECRET up', 'Tests  SECRET', '  Canceling due to SECRET', '  SecretStackError: up', ' ✓ tests/SECRET', 'SECRET before any start line'):
             with self.subTest(line=line):
-                self.assertNotIn('SECRET', self.output(line + '\n'))
+                self.assertNotIn('SECRET', self.output(line + '\n').upper())
 
     def test_colors_do_not_hide_a_result(self):
         result = self.output(NEXTEST + '\x1b[32;1m        PASS\x1b[0m [   0.010s] (1/2) core::a ok\r\n')
