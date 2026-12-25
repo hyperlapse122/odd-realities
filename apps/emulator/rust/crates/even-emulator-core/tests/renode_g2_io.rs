@@ -39,6 +39,7 @@ fn file_text(session: &EmulatorSession, path: &str) -> String {
     .to_string()
 }
 
+#[track_caller]
 fn wait_uart_contains(session: &mut EmulatorSession, label: &str, needle: &str) {
     common::wait_until(session, label, 2000, 50, |s| {
         file_text(s, "g2/uart1.txt").contains(needle)

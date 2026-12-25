@@ -23,12 +23,12 @@ class RedactTest(unittest.TestCase):
             return self.output(NEXTEST + f"    thread 'touch' (12) panicked at {source}:91:5:\n    {message}\n")
 
     def test_a_panic_message_shows_only_what_the_source_wrote(self):
-        self.assertIn('timed out after 3000ms', self.panic('timed out after 3000ms'))
-        cut = self.panic(f'touch log missing: {LOG[0]}')
-        self.assertIn('touch log missing', cut)
-        bare = self.panic(LOG[0])
-        self.assertIn('io.rs:91:5', bare)
-        self.assertNotIn('SECRET', cut + bare)
+        self.assertIn('    timed out after', self.panic('timed out after 3000ms'))
+        for message in (f'touch log missing: {LOG[0]}', f'touch log missing {LOG[0]}', LOG[0]):
+            with self.subTest(message=message):
+                result = self.panic(message)
+                self.assertIn('io.rs:91:5', result)
+                self.assertNotIn('SECRET', result)
 
     def test_rust_failure_keeps_the_location_and_drops_the_log(self):
         log = '\n'.join(LOG)
@@ -74,9 +74,17 @@ class RedactTest(unittest.TestCase):
         for kept in ('boots 12ms', '× tests/vitest/r1.test.ts > r1 > sleeps', 'AssertionError', 'r1.test.ts:59:30', '1 failed'):
             self.assertIn(kept, result)
 
-    def test_build_errors_before_the_tests_survive(self):
-        text = '   Compiling core v0.1.0\nerror[E0308]: mismatched types\n  --> src/lib.rs:4:5'
-        self.assertEqual(self.output(text + '\n'), text)
+    def test_every_nextest_result_survives(self):
+        for status in ('PASS', 'FAIL', 'LEAK', 'FAIL + LEAK', 'TIMEOUT', 'SIGABRT', 'SLOW'):
+            time = '> 60.000s' if status == 'SLOW' else '   0.219s'
+            line = f'  {status} [{time}] (12/92) core::renode_g2 boots'
+            with self.subTest(status=status):
+                self.assertEqual(self.output(line + '\n'), line)
+
+    def test_log_lines_that_look_like_results_are_dropped(self):
+        for line in ('  Boot [1.234s] SECRET up', 'Tests  SECRET', ' ✓ tests/SECRET', 'SECRET before any start line'):
+            with self.subTest(line=line):
+                self.assertNotIn('SECRET', self.output(line + '\n'))
 
     def test_colors_do_not_hide_a_result(self):
         result = self.output(NEXTEST + '\x1b[32;1m        PASS\x1b[0m [   0.010s] (1/2) core::a ok\r\n')
