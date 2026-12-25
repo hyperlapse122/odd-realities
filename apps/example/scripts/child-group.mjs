@@ -23,13 +23,14 @@ export function spawnGroup(command, args, options = {}) {
 /**
  * Sends `signal` to every process in the child's group, which can outlive the child itself until
  * its pipes close. A child that never started has no group. Once it has closed, its group id may
- * have been handed to another process, so both are skipped. A group that is gone is not an error.
+ * have been handed to another process, so both are skipped. A group that is gone is not an error,
+ * nor is one macOS refuses with EPERM because nothing left in it can be signalled.
  */
 export function signalGroup(child, signal = 'SIGTERM') {
   if (child.pid === undefined || closedChildren.has(child)) return;
   try {
     process.kill(-child.pid, signal);
   } catch (error) {
-    if (error.code !== 'ESRCH') throw error;
+    if (error.code !== 'ESRCH' && error.code !== 'EPERM') throw error;
   }
 }
