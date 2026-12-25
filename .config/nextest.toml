@@ -11,5 +11,10 @@ filter = 'package(even-emulator-core) & binary(/^renode/)'
 test-group = 'renode'
 slow-timeout = { period = "120s", terminate-after = 5 }
 
+# Host and integration tests also boot firmware, even outside the renode_* binaries.
+[[profile.default.overrides]]
+filter = 'kind(test) | (package(even-emulator-gpui) & test(/^host::tests::/))'
+test-group = 'renode'
+
 [profile.default]
 fail-fast = false
