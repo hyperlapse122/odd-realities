@@ -278,9 +278,11 @@ describe('G2 OTA over the raw GATT bridge', () => {
   });
 });
 
+const R1_DFU_ENV = { EVEN_R1_APP: R1_APPLICATION, EVEN_R1_DAT: R1_INIT_PACKET };
+
 describe('R1 DFU over the raw GATT bridge', () => {
   it('enters the bootloader through buttonless, reconnects to it, and installs the image', async () => {
-    const rig = await openRig();
+    const rig = await openRig(R1_DFU_ENV);
     const image = await officialR1();
     const logs: R1DfuLogEvent[] = [];
     const transfer = r1Transfer(rig.transport, image, logs);
@@ -299,7 +301,7 @@ describe('R1 DFU over the raw GATT bridge', () => {
   });
 
   it('finds a ring that is already in its bootloader without the buttonless service', async () => {
-    const rig = await openRig();
+    const rig = await openRig(R1_DFU_ENV);
     const ring = device(rig, 'r1');
     const probe = await rig.transport.connectFirmware(ring, 'r1_dfu_buttonless', new AbortController().signal);
     if (!probe.ok) throw new Error(probe.error.message);
@@ -325,7 +327,7 @@ describe('R1 DFU over the raw GATT bridge', () => {
   });
 
   it('retries a data object whose PRN CRC exposes a corrupted packet', async () => {
-    const rig = await openRig();
+    const rig = await openRig(R1_DFU_ENV);
     const image = await officialR1();
     const logs: R1DfuLogEvent[] = [];
     // Packet 40 is inside the first data object (the init object takes the first few).
@@ -342,7 +344,7 @@ describe('R1 DFU over the raw GATT bridge', () => {
   });
 
   it('fails with a CRC mismatch when the packet keeps arriving corrupted and commits nothing', async () => {
-    const rig = await openRig();
+    const rig = await openRig(R1_DFU_ENV);
     const image = await officialR1();
     const logs: R1DfuLogEvent[] = [];
     const transfer = r1Transfer(
