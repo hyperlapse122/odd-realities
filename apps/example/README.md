@@ -193,7 +193,7 @@ The report is written as `unfinished` before anything starts and again after eve
 | 1 | an entry failed |
 | 2 | could not run: bad arguments, a held device lock, missing Renode, firmware or device, a failed build, or a driver that never connected |
 | 3 | incomplete: an entry has no result and none failed |
-| 130, 143 | interrupted by SIGINT, SIGTERM; a second signal exits at once, and the report may stay `unfinished` |
+| 130, 143 | interrupted by SIGINT, SIGTERM before the result was decided; a second signal exits at once, and the report may stay `unfinished` |
 
 ### Android faults and soak runs
 

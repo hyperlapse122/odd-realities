@@ -24,10 +24,23 @@ export function judge(steps, stop) {
   return { verdict: 'incomplete', exit_code: 3, reason };
 }
 
-/** The exit code of several runs: an interrupt wins, then a failure, then could not run, then incomplete. */
+/**
+ * The exit code of several runs: an interrupt wins, then a failure, then could not run, then
+ * incomplete. The last of equals counts.
+ */
 export function aggregate(codes) {
   const rank = (code) => (code === 0 ? 0 : code === 3 ? 1 : code === 2 ? 2 : code >= 128 ? 4 : 3);
-  return codes.length === 0 ? 2 : codes.reduce((worst, code) => (rank(code) > rank(worst) ? code : worst));
+  return codes.length === 0 ? 2 : codes.reduce((worst, code) => (rank(code) >= rank(worst) ? code : worst));
+}
+
+/**
+ * The process's exit code after `planned` runs, from the `codes` of those that ended and the signal
+ * received, if any. A single run exits as its report says, even when a signal came after it was
+ * decided; with runs still missing, the signal counts.
+ */
+export function processExitCode(codes, planned, signal) {
+  if (signal === null || (planned === 1 && codes.length === 1)) return aggregate(codes);
+  return aggregate([...codes, 128 + signal]);
 }
 
 /**

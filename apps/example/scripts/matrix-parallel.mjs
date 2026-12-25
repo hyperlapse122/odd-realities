@@ -168,7 +168,7 @@ async function main() {
   const wallSeconds = Math.round((Date.now() - started) / 1000);
   const summary = summarize(results, root, wallSeconds, loadStart, loadavg());
   for (const entry of summary.devices) {
-    log(`${entry.name} (${entry.platform} ${entry.device}): ${entry.verdict ?? 'no report'} ${JSON.stringify(entry.counts)} of ${entry.actions} actions in ${entry.seconds} s, exit ${entry.exitCode}`);
+    log(`${entry.name} (${entry.platform} ${entry.device}): ${entry.verdict ?? 'no finished report'} ${JSON.stringify(entry.counts)} of ${entry.actions} actions in ${entry.seconds} s, exit ${entry.exitCode}`);
     if (entry.notPassed.length > 0) log(`  not passed: ${entry.notPassed.join(', ')}`);
   }
   log(`wall ${wallSeconds} s, load average ${summary.loadAverage.start.map((value) => value.toFixed(1)).join('/')} -> ${summary.loadAverage.end.map((value) => value.toFixed(1)).join('/')}; summary ${join(root, 'summary.json')}`);

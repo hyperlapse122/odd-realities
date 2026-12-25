@@ -203,6 +203,13 @@
       "exit_code": 143
     },
     {
+      "codes": [
+        130,
+        143
+      ],
+      "exit_code": 143
+    },
+    {
       "codes": [],
       "exit_code": 2
     }

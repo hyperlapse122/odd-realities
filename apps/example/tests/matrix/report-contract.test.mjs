@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { aggregate, createReport, firmwareOf, judge, reproCommand } from '../../scripts/matrix-report.mjs';
+import { aggregate, createReport, firmwareOf, judge, processExitCode, reproCommand } from '../../scripts/matrix-report.mjs';
 
 // The harness's half of the contract is `even-emulator-core/src/harness/report/contract.rs`.
 const contract = JSON.parse(readFileSync(new URL('../../../emulator/tests/fixtures/report-contract.json', import.meta.url), 'utf8'));
@@ -58,6 +58,18 @@ describe('the report shared with the emulator test harness', () => {
 
   it.each(contract.aggregate)('ranks the exit codes $codes', ({ codes, exit_code }) => {
     expect(aggregate(codes)).toBe(exit_code);
+  });
+});
+
+describe('the exit code of the process', () => {
+  it.each([
+    { why: 'a signal after a failed run was decided', codes: [1], planned: 1, signal: 15, exit: 1 },
+    { why: 'a signal after a passed run was decided', codes: [0], planned: 1, signal: 2, exit: 0 },
+    { why: 'a signal before there was a report', codes: [], planned: 1, signal: 15, exit: 143 },
+    { why: 'a signal with soak runs missing', codes: [0], planned: 3, signal: 2, exit: 130 },
+    { why: 'no signal', codes: [0, 1], planned: 2, signal: null, exit: 1 },
+  ])('after $why is $exit', ({ codes, planned, signal, exit }) => {
+    expect(processExitCode(codes, planned, signal)).toBe(exit);
   });
 });
 

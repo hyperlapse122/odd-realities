@@ -29,12 +29,12 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { buildFingerprint, reusableBuild } from './build-record.mjs';
-import { signalGroup, spawnGroup } from './child-group.mjs';
+import { groupStopper, spawnGroup } from './child-group.mjs';
 import { decodeWireIn, decodeWireOut, parseProtoFields } from './emulator-evidence.mjs';
 import { findFileRecursive } from './native-evidence.mjs';
 import { HOST_STALL_MS, startWorkbench } from './matrix-gpui.mjs';
 import { parseMatrixFaults, startFaultRelay } from './matrix-faults.mjs';
-import { aggregate, createReport, firmwareOf, reproCommand } from './matrix-report.mjs';
+import { createReport, firmwareOf, processExitCode, reproCommand } from './matrix-report.mjs';
 import { LockHeldError } from './locks.mjs';
 import { claimDevice, deviceFor, deviceFile, lockBuildTree, newRunId, outDirName } from './run-context.mjs';
 
@@ -979,7 +979,11 @@ function startDriver(platform, driverUrl, outDir, { runId, bridgeUrl, token }) {
     });
   }
   // A group of its own, so a terminal's Ctrl-C reaches only the host, which then stops the driver.
-  process.once('exit', () => signalGroup(child));
+  const stopper = groupStopper(child);
+  process.once('exit', () => {
+    stopper.signal();
+    stopper.killHelpers();
+  });
   let output = '';
   child.stdout.on('data', (chunk) => {
     output += chunk;
@@ -998,7 +1002,7 @@ function startDriver(platform, driverUrl, outDir, { runId, bridgeUrl, token }) {
       end(error.code);
     });
   });
-  return { child, exited, logPath };
+  return { stopper, exited, logPath };
 }
 
 /** The lens picture next to a row: it has to be what the firmware drew, not the status text the
@@ -1142,6 +1146,8 @@ async function drive(context, session) {
   let bridge;
   if (platform === 'node') {
     const { openEmulator, startGattBridge } = await importEmulator(interrupt);
+    await interrupt.settle();
+    interrupt.check();
     const emulator = openEmulator({ seed: 7, g2DualFirmware: true, g2OtaReboot: true });
     bridge = await startGattBridge({ emulator, port, token: build.token });
   } else {
@@ -1266,15 +1272,6 @@ async function drive(context, session) {
   }
 }
 
-/**
- * Xcode starts DTServiceHub in a group of its own. A signalled xcodebuild leaves it behind, and it
- * ignores SIGTERM.
- */
-function childrenOf(child) {
-  const listed = spawnSync('pgrep', ['-P', String(child.pid)], { encoding: 'utf8' });
-  return (listed.stdout ?? '').split('\n').filter(Boolean).map(Number);
-}
-
 /** Saves the run's evidence, then stops what `drive` started. Never throws. */
 async function teardown(platform, outDir, session, interrupted) {
   const { bridge, relay, driver, driverProcess, evidence } = session;
@@ -1301,8 +1298,8 @@ async function teardown(platform, outDir, session, interrupted) {
   await quietly('close the bridge', () => bridge?.close());
   driver?.close();
   if (driverProcess !== undefined) {
-    const helpers = interrupted ? childrenOf(driverProcess.child) : [];
-    if (interrupted) signalGroup(driverProcess.child);
+    const { stopper } = driverProcess;
+    if (interrupted) stopper.signal();
     let timer;
     const exited = await Promise.race([
       driverProcess.exited.then(() => true),
@@ -1311,14 +1308,8 @@ async function teardown(platform, outDir, session, interrupted) {
       }),
     ]);
     clearTimeout(timer);
-    if (!exited) signalGroup(driverProcess.child, 'SIGKILL');
-    for (const pid of helpers) {
-      try {
-        process.kill(pid, 'SIGKILL');
-      } catch {
-        // It ended with the driver.
-      }
-    }
+    if (!exited) stopper.signal('SIGKILL');
+    await quietly('stop what the driver started', () => stopper.killHelpers());
   }
   if (session.cleanDevice !== undefined) {
     session.cleanDevice();
@@ -1410,9 +1401,10 @@ async function main() {
   // The device lock fails fast naming the holder, before this run clears or writes anything.
   const deviceLock = device === null || flags.includes('--build-only') ? null : claimDevice(platform, device);
   const codes = [];
+  const planned = faults.soak ?? 1;
   try {
     const soakId = faults.soak === undefined ? null : newRunId({});
-    for (let iteration = 1; iteration <= (faults.soak ?? 1); iteration++) {
+    for (let iteration = 1; iteration <= planned; iteration++) {
       codes.push(await runMatrix({
         platform, flags: iteration === 1 ? flags : [...flags, '--reuse-build'],
         planted, record, only, runId: soakId === null ? newRunId() : newRunId({}), device, faults,
@@ -1420,12 +1412,14 @@ async function main() {
       }));
       if (codes.at(-1) === 2 || interrupt.signal !== null) break;
     }
+  } catch (error) {
+    await interrupt.settle();
+    if (interrupt.signal === null) throw error;
   } finally {
     deviceLock?.release();
   }
   await interrupt.settle();
-  if (interrupt.signal !== null) codes.push(128 + interrupt.signal);
-  process.exit(aggregate(codes));
+  process.exit(processExitCode(codes, planned, interrupt.signal));
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

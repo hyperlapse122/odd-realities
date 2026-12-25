@@ -3,8 +3,9 @@
  * reaches it and everything it started. A Node child blocked in `spawnSync` runs no signal handler
  * until its own child exits, so signalling only the Node process would wait out that command.
  */
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { processStart } from './locks.mjs';
 
 const closedChildren = new WeakSet();
 
@@ -35,4 +36,34 @@ export function signalGroup(child, signal = 'SIGTERM') {
   } catch (error) {
     if (error.code !== 'ESRCH' && error.code !== 'EPERM') throw error;
   }
+}
+
+/**
+ * Stops a child together with helpers it started in groups of their own. Xcode does that with
+ * DTServiceHub, which ignores SIGTERM and outlives a signalled xcodebuild.
+ */
+export function groupStopper(child) {
+  const helpers = new Map();
+  return {
+    /** Signals the group, after noting the child's own children while it still has them. */
+    signal(signal = 'SIGTERM') {
+      if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
+        const listed = spawnSync('pgrep', ['-P', String(child.pid)], { encoding: 'utf8' });
+        for (const pid of (listed.stdout ?? '').split('\n').filter(Boolean).map(Number)) helpers.set(pid, processStart(pid));
+      }
+      signalGroup(child, signal);
+    },
+    /** Kills the noted children that still run. A reused pid has a different start time. */
+    killHelpers() {
+      for (const [pid, startedAt] of helpers) {
+        if (startedAt === null || processStart(pid) !== startedAt) continue;
+        try {
+          process.kill(pid, 'SIGKILL');
+        } catch (error) {
+          if (error.code !== 'ESRCH') throw error;
+        }
+      }
+      helpers.clear();
+    },
+  };
 }

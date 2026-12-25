@@ -1,7 +1,7 @@
 import { spawnSync, type ChildProcess } from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { signalGroup, spawnGroup } from '../../scripts/child-group.mjs';
+import { groupStopper, signalGroup, spawnGroup } from '../../scripts/child-group.mjs';
 
 /** A Node process that prints the pid of a 30 s `sleep` and then blocks in `spawnSync` on it. */
 const BLOCKED = `
@@ -67,6 +67,27 @@ describe('a child group', () => {
     expect(alive(sleeper)).toBe(true);
     signalGroup(child, 'SIGTERM');
     await vi.waitFor(() => expect(alive(sleeper)).toBe(false), { interval: 10, timeout: 200 });
+  });
+
+  it('kills a helper that left the group and ignores SIGTERM, and nothing it did not note', async () => {
+    const child = spawnGroup(process.execPath, ['-e', `
+      const { spawn } = require('node:child_process');
+      const helper = spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); console.log(process.pid); setInterval(() => {}, 1000)"],
+        { detached: true, stdio: ['ignore', 'inherit', 'ignore'] });
+      setInterval(() => {}, 1000);
+    `], { stdio: ['ignore', 'pipe', 'ignore'] });
+    leftovers.push(child.pid!);
+    const helper = await started(child);
+    leftovers.push(helper);
+    const exited = new Promise((resolve) => child.once('exit', resolve));
+    const stopper = groupStopper(child);
+    stopper.killHelpers();
+    expect(alive(helper)).toBe(true);
+    stopper.signal();
+    await exited;
+    expect(alive(helper)).toBe(true);
+    stopper.killHelpers();
+    await vi.waitFor(() => expect(alive(helper)).toBe(false), { interval: 10, timeout: 1_000 });
   });
 
   it('sends nothing once the child has closed, since its group id may be reused by then', async () => {
