@@ -34,6 +34,8 @@ apps/emulator/firmware/
 apps/emulator/run/
 apps/emulator/cache/
 /target/
+# Test results hold frames the firmware drew, wherever `even-emu test` ran
+**/target/even-test/
 /apps/emulator/dist/
 /apps/emulator/native/
 /packages/react-native/dist/
