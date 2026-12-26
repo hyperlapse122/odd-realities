@@ -24,6 +24,9 @@ Options:\n\
       --storage-dir <DIR>              Persistent storage directory\n\
       --bridge <lan|loopback|off>      Phone app bridge (default: lan, with a pairing code kept across runs)\n\
       --bridge-port <PORT>             Bridge port (default: 47811, or a free port when taken)\n\
+      --attend <SCENARIO>              Run a test scenario with a person, without the phone bridge\n\
+      --out <DIR>                      With --attend: result folder\n\
+      --timeout <SECONDS>              With --attend: limit on the automatic steps\n\
   -h, --help                           Show this help\n\
   -V, --version                        Show version\n"
 }
@@ -42,6 +45,9 @@ pub struct Args {
     pub storage_dir: Option<PathBuf>,
     pub bridge: Option<BridgeChoice>,
     pub bridge_port: Option<u16>,
+    pub attend: Option<String>,
+    pub out: Option<PathBuf>,
+    pub timeout: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -128,11 +134,26 @@ impl Args {
                         format!("invalid --bridge-port {value:?}; expected 0-65535")
                     })?);
                 }
+                "--attend" => parsed.attend = Some(take_value("--attend")?),
+                "--out" => parsed.out = Some(PathBuf::from(take_value("--out")?)),
+                "--timeout" => {
+                    let value = take_value("--timeout")?;
+                    parsed.timeout =
+                        Some(value.parse().ok().filter(|s| *s > 0).ok_or_else(|| {
+                            format!("invalid --timeout {value:?}; expected seconds above 0")
+                        })?);
+                }
                 other => {
                     return Err(format!("unrecognized argument {other:?}\n\n{}", usage()));
                 }
             }
             index += 1;
+        }
+        if parsed.attend.is_none() && (parsed.out.is_some() || parsed.timeout.is_some()) {
+            return Err("--out and --timeout need --attend".into());
+        }
+        if parsed.attend.is_some() && parsed.bridge.is_some_and(|b| b != BridgeChoice::Off) {
+            return Err("--attend runs without the phone bridge".into());
         }
         Ok(parsed)
     }
@@ -280,6 +301,16 @@ mod tests {
             config.g2_main.as_deref(),
             Some(std::path::Path::new("/tmp/main.bin"))
         );
+    }
+
+    #[test]
+    fn attend_takes_no_phone_bridge_and_owns_its_options() {
+        let parsed = args(&["--attend", "g2_boot_touch", "--out", "o", "--timeout", "5"]);
+        assert_eq!(parsed.attend.as_deref(), Some("g2_boot_touch"));
+        assert_eq!(parsed.timeout, Some(5));
+        assert!(Args::parse_from(["--attend", "x", "--bridge", "lan"]).is_err());
+        assert!(Args::parse_from(["--attend", "x", "--timeout", "0"]).is_err());
+        assert!(Args::parse_from(["--out", "o"]).is_err());
     }
 
     #[test]

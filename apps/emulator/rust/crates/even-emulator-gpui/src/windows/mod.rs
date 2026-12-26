@@ -9,8 +9,10 @@ pub mod logs;
 mod mac_mic;
 pub mod scenarios;
 
+use crate::attend::Setup;
 use crate::device_host::DeviceHost;
 use crate::host::HostConfig;
+use even_emulator_core::harness::Stop;
 use gpui_kit::{
     Action, AnyWindowHandle, App, AppContext as _, Bounds, Entity, Global, KeyBinding, Menu,
     MenuItem, Pixels, Render, SharedString, TitlebarOptions, WindowBounds, WindowOptions, actions,
@@ -184,8 +186,9 @@ fn window_options(title: impl Into<SharedString>, size: gpui_kit::Size<Pixels>) 
 }
 
 /// Starts the device host and opens the device window. Closing that window quits the app.
-pub fn launch(config: HostConfig, cx: &mut App) {
-    let host = cx.new(|cx| DeviceHost::new(config, cx));
+pub fn launch(config: HostConfig, attended: Option<Setup>, cx: &mut App) {
+    let owner = attended.as_ref().map(Setup::owner);
+    let host = cx.new(|cx| DeviceHost::new(config, owner.clone(), cx));
     cx.set_global(Workbench {
         host: host.clone(),
         open: HashMap::new(),
@@ -193,10 +196,21 @@ pub fn launch(config: HostConfig, cx: &mut App) {
     let task = gpui_kit::open_window(
         window_options("Even G2", size(px(1024.), px(722.))),
         cx,
-        move |window, cx| cx.new(|cx| DeviceView::new(host, window, cx)),
+        move |window, cx| {
+            cx.new(|cx| {
+                let mut view = DeviceView::new(host, window, cx);
+                if let Some(setup) = attended {
+                    view.attend(setup, cx);
+                }
+                view
+            })
+        },
     );
     cx.spawn(async move |cx| {
         let Ok((handle, _)) = task.await else {
+            if let Some(owner) = owner {
+                owner.end(Stop::CouldNotRun("the device window did not open".into()));
+            }
             cx.update(|cx| cx.quit());
             return;
         };

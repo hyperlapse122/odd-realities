@@ -792,6 +792,11 @@ impl R1ExecutorAdapter {
         });
     }
 
+    /// See `Backend::check_alive`.
+    pub fn check_alive(&self) -> Result<()> {
+        self.cmd("cpu PC").map(drop)
+    }
+
     fn cmd(&self, command: &str) -> Result<String> {
         let mut guard = self.proc.borrow_mut();
         let proc = guard
@@ -944,9 +949,12 @@ impl R1ExecutorAdapter {
                 .skip(events_before)
                 .filter_map(|event| event.data["message"].as_str())
                 .collect();
-            new_logs
-                .iter()
-                .any(|message| message.contains("IQS7211E_Init"))
+            // The firmware logs the open before it raises its enable flag, and a frame
+            // injected between the two is dropped.
+            status["touch"]["enabled"].as_u64() == Some(1)
+                && new_logs
+                    .iter()
+                    .any(|message| message.contains("IQS7211E_Init"))
                 && new_logs
                     .iter()
                     .any(|message| message.contains("service_touch_open"))
@@ -1955,6 +1963,55 @@ impl R1ExecutorAdapter {
         }
         std::fs::read(self.run_dir.join(prefix)).ok()
     }
+}
+
+/// The payload keys `R1ExecutorAdapter::inject` reads for `kind`, or `None` for a kind it does
+/// not take. `inject` ignores other keys, so a test scenario checks its payloads against this.
+pub(super) fn payload_keys(kind: &str) -> Option<&'static [&'static str]> {
+    Some(match kind {
+        "touch" | "gesture" | "touch_gesture" => &[
+            "gesture", "name", "action", "state", "type", "direction", "dir", "coord", "signal",
+        ],
+        _ if resolve_touch_gesture(kind, None).is_some() => {
+            &["direction", "dir", "coord", "signal"]
+        }
+        "connected" | "connect" | "bonded" | "phone_disconnected" | "adv_timeout" => &[],
+        "disconnected" | "disconnect" => &["reason"],
+        "mtu" => &["mtu"],
+        "advance" => &["ms"],
+        "gatt_write" => &["handle", "hex"],
+        "ble_evt" | "gh3_push" => &["hex"],
+        "subscribe" => &["handle", "value_handle"],
+        "init_packet" | "dfu_init" | "set_init_packet" => {
+            &["data", "init_packet", "dat", "packet", "value"]
+        }
+        "firmware" | "dfu_firmware" | "set_firmware" | "app_firmware" => {
+            &["data", "firmware", "app", "bin", "value", "version"]
+        }
+        "dfu_mode" | "dfu" => &[
+            "init", "init_packet", "dat", "firmware", "app", "bin", "version", "firmware_version",
+        ],
+        "buttonless" | "dfu_buttonless" | "enter_bootloader" => &["data", "hex", "payload"],
+        "gh3_wear" => &["value", "worn"],
+        "gxt_temp" => &["milli_c", "value"],
+        "set_hr" | "hr" | "heart_rate" | "set_heart_rate" => &["value", "hr", "bpm"],
+        "set_spo2" | "spo2" | "blood_oxygen" | "set_blood_oxygen" => &["value", "spo2"],
+        "set_hrv" | "hrv" => &["value", "hrv"],
+        "touch_init" | "enable_touch" => &["enable", "value"],
+        "at" | "at_cmd" => &["cmd"],
+        "set_temp" | "temp" | "temperature" | "skin_temperature" => &[
+            "milli_c", "temperature_milli_c", "value_milli", "temp_c", "temperature", "value",
+        ],
+        "set_steps" | "steps" => &["delta", "value", "steps"],
+        "start_wear" | "wear_on" | "wear_start" | "startwear" | "wear" | "stop_wear"
+        | "wear_off" | "wear_stop" | "stopwear" => &["worn", "value"],
+        "battery" | "battery_update" => &["percent", "battery", "soc", "value", "charging"],
+        "charging" | "charge" => &["charging", "value"],
+        "sleep" => &["action"],
+        "sleep_start" | "start_sleep" | "sleep_session" | "sleep_end" | "end_sleep"
+        | "stop_sleep" => &[],
+        _ => return None,
+    })
 }
 
 impl Drop for R1ExecutorAdapter {

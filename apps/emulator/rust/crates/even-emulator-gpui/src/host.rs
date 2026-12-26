@@ -3,13 +3,14 @@
 //! clock stats and lifecycle changes over a channel. Nothing else calls the session.
 
 use even_emulator_bridge::{Bind, Bridge, BridgeConfig, Clock};
-use even_emulator_core::backend::BootStage;
+use even_emulator_core::backend::{BootStage, DeviceLogs};
 use even_emulator_core::config::EmulatorConfig;
+pub use even_emulator_core::input::{DeviceInput, RingGesture, TouchGesture};
 use even_emulator_core::session::{EmulatorSession, MAX_ADVANCE_MS, ScenarioRun};
 use futures::SinkExt;
 use futures::channel::{mpsc, oneshot};
 use futures::future::{FutureExt, Shared, select};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::collections::VecDeque;
 use std::sync::mpsc as std_mpsc;
 use std::sync::{Arc, Mutex};
@@ -60,135 +61,6 @@ pub enum BridgeMode {
         token: String,
         port: Option<u16>,
     },
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TouchGesture {
-    Click,
-    Double,
-    Triple,
-    Long,
-    ScrollUp,
-    ScrollDown,
-}
-
-impl TouchGesture {
-    /// The gesture name `inject g2 gesture` takes.
-    fn wire_name(self) -> &'static str {
-        match self {
-            Self::Click => "click",
-            Self::Double => "double_click",
-            Self::Triple => "triple_click",
-            Self::Long => "long_press",
-            Self::ScrollUp => "scroll_up",
-            Self::ScrollDown => "scroll_down",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Click => "Click",
-            Self::Double => "Double",
-            Self::Triple => "Triple",
-            Self::Long => "Long press",
-            Self::ScrollUp => "Scroll up",
-            Self::ScrollDown => "Scroll down",
-        }
-    }
-
-    /// Gesture for a run of `count` quick clicks.
-    pub fn from_click_count(count: usize) -> Self {
-        match count {
-            0 | 1 => Self::Click,
-            2 => Self::Double,
-            _ => Self::Triple,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RingGesture {
-    Tap,
-    Double,
-    Triple,
-    Long,
-    SwipeUp,
-    SwipeDown,
-}
-
-impl RingGesture {
-    pub const ALL: [RingGesture; 6] = [
-        Self::Tap,
-        Self::Double,
-        Self::Triple,
-        Self::Long,
-        Self::SwipeUp,
-        Self::SwipeDown,
-    ];
-
-    /// The gesture name `inject r1 touch` takes.
-    fn wire_name(self) -> &'static str {
-        match self {
-            Self::Tap => "tap",
-            Self::Double => "double",
-            Self::Triple => "triple",
-            Self::Long => "long",
-            Self::SwipeUp => "swipe_up",
-            Self::SwipeDown => "swipe_down",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Tap => "Tap",
-            Self::Double => "Double",
-            Self::Triple => "Triple",
-            Self::Long => "Long press",
-            Self::SwipeUp => "Swipe up",
-            Self::SwipeDown => "Swipe down",
-        }
-    }
-
-    pub fn from_click_count(count: usize) -> Self {
-        match count {
-            0 | 1 => Self::Tap,
-            2 => Self::Double,
-            _ => Self::Triple,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DeviceInput {
-    Touchpad(TouchGesture),
-    Ring(RingGesture),
-    RingWorn(bool),
-    HeyEven,
-}
-
-impl DeviceInput {
-    fn injection(self) -> (&'static str, &'static str, Value) {
-        match self {
-            Self::Touchpad(gesture) => ("g2", "gesture", json!({"gesture": gesture.wire_name()})),
-            Self::Ring(gesture) => ("r1", "touch", json!({"gesture": gesture.wire_name()})),
-            Self::RingWorn(worn) => ("r1", "wear", json!({"worn": worn})),
-            Self::HeyEven => (
-                "g2",
-                "hey_even",
-                json!({"trigger_source": 1, "display_layer": 1}),
-            ),
-        }
-    }
-
-    pub fn label(self) -> String {
-        match self {
-            Self::Touchpad(gesture) => format!("Touchpad {}", gesture.label().to_lowercase()),
-            Self::Ring(gesture) => format!("Ring {}", gesture.label().to_lowercase()),
-            Self::RingWorn(true) => "Ring worn".into(),
-            Self::RingWorn(false) => "Ring taken off".into(),
-            Self::HeyEven => "Hey Even".into(),
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -297,6 +169,8 @@ pub struct InputReport {
 #[derive(Clone, Debug)]
 pub enum HostEvent {
     Lifecycle(Lifecycle),
+    /// Where the devices about to boot keep their logs.
+    Logs(DeviceLogs),
     Stage(BootStage),
     Frame(LensFrame),
     Clock(ClockStats),
@@ -590,6 +464,7 @@ fn run(config: HostConfig, commands: std_mpsc::Receiver<Command>, out: Outbox) {
             return;
         }
     };
+    out.send(HostEvent::Logs(session.logs()));
     let mut stage = StageWatch::new(&session);
     if let Err(err) = stage.during(&out, || session.start()) {
         session.stop();
@@ -1015,7 +890,9 @@ impl DeviceLoop {
         if !self.running || self.failed {
             return;
         }
-        let slice = allowed.map_or(i64::from(self.slice_ms), |ms| ms.min(i64::from(self.slice_ms)));
+        let slice = allowed.map_or(i64::from(self.slice_ms), |ms| {
+            ms.min(i64::from(self.slice_ms))
+        });
         if slice == 0 {
             std::thread::sleep(DRIVEN_WAIT);
             return;
@@ -1180,6 +1057,7 @@ fn ms(duration: Duration) -> f64 {
 mod tests {
     use super::*;
     use crate::common;
+    use serde_json::json;
 
     #[test]
     fn unrelated_late_frames_do_not_measure_input_latency() {
@@ -1262,9 +1140,7 @@ mod tests {
         let Some((host, mut events)) = ring_host(BridgeMode::Off) else {
             return;
         };
-        let first = collect_until(&mut events, HANG, |e| {
-            matches!(e, HostEvent::Readings(_))
-        });
+        let first = collect_until(&mut events, HANG, |e| matches!(e, HostEvent::Readings(_)));
         let Some(HostEvent::Readings(initial)) = first.last() else {
             panic!("no initial device readings");
         };
@@ -1445,16 +1321,12 @@ mod tests {
         let Some((host, mut events)) = glasses_host() else {
             return;
         };
-        collect_until(&mut events, HANG, |e| {
-            matches!(e, HostEvent::Frame(_))
-        });
+        collect_until(&mut events, HANG, |e| matches!(e, HostEvent::Frame(_)));
         host.restart();
         collect_until(&mut events, HANG, |e| {
             matches!(e, HostEvent::Lifecycle(Lifecycle::Ready(_)))
         });
-        collect_until(&mut events, HANG, |e| {
-            matches!(e, HostEvent::Frame(_))
-        });
+        collect_until(&mut events, HANG, |e| matches!(e, HostEvent::Frame(_)));
     }
 
     fn advances(steps: usize, ms: i64) -> ScenarioRun {
@@ -1684,9 +1556,7 @@ mod tests {
         let Some((_host, mut events)) = ring_host(BridgeMode::Loopback { port: Some(0) }) else {
             return;
         };
-        let seen = collect_until(&mut events, HANG, |e| {
-            matches!(e, HostEvent::Bridge(_))
-        });
+        let seen = collect_until(&mut events, HANG, |e| matches!(e, HostEvent::Bridge(_)));
         let Some(HostEvent::Bridge(BridgeStatus::Listening(info))) = seen.last() else {
             panic!("bridge did not start: {:?}", seen.last());
         };

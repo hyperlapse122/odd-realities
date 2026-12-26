@@ -1,0 +1,289 @@
+use super::*;
+use crate::harness::Scenario;
+use crate::harness::fake::Fake;
+use crate::input::{RingGesture, TouchGesture};
+use serde_json::json;
+
+fn run(steps: Value, version: Option<&str>) -> Run {
+    let text = json!({"name": "t", "steps": steps}).to_string();
+    let scenario = Scenario::parse(&text).unwrap();
+    Run::new(&scenario, version.map(str::to_string), false)
+}
+
+fn labels(run: &Run) -> Vec<&'static str> {
+    run.results().iter().map(|r| r.outcome.label()).collect()
+}
+
+fn click() -> DeviceInput {
+    DeviceInput::Touchpad(TouchGesture::Click)
+}
+
+fn operate(id: &str) -> Value {
+    json!({"id": id, "op": "operate", "input": {"touchpad": "click"}, "ask": "Click."})
+}
+
+fn clicked(id: &str) -> Value {
+    json!({"id": id, "op": "expect", "within_ms": 100,
+           "event": {"channel": "input", "kind": "touch_gesture"}})
+}
+
+fn look(id: &str, lens: Value) -> Value {
+    json!({"id": id, "op": "look", "ask": "Same?", "lens": lens})
+}
+
+fn until_person(run: &mut Run, devices: &Fake) {
+    while run.turn() == Turn::Work {
+        run.work(devices);
+    }
+}
+
+#[test]
+fn another_input_is_rejected_and_never_sent() {
+    let devices = Fake::default();
+    let mut run = run(json!([operate("tap"), clicked("seen")]), None);
+    for other in [
+        DeviceInput::Touchpad(TouchGesture::Double),
+        DeviceInput::Ring(RingGesture::Tap),
+        DeviceInput::HeyEven,
+    ] {
+        assert_eq!(
+            run.answer(Answer::Input(other), &devices),
+            Err(Rejected::OtherInput { asked: click() })
+        );
+    }
+    assert_eq!(
+        run.answer(Answer::Matches, &devices),
+        Err(Rejected::NotAsked)
+    );
+    assert!(devices.sent.borrow().is_empty());
+    assert_eq!(labels(&run), ["not_run", "not_run"]);
+
+    run.answer(Answer::Input(click()), &devices).unwrap();
+    until_person(&mut run, &devices);
+    assert_eq!(run.turn(), Turn::Done);
+    assert_eq!(labels(&run), ["passed", "passed"]);
+}
+
+#[test]
+fn a_waiting_check_advances_the_clock_until_it_holds_or_runs_out() {
+    let wait = |within: i64| {
+        let devices = Fake {
+            auth_at: 120,
+            ..Fake::default()
+        };
+        let mut run = run(
+            json!([{"id": "auth", "op": "expect", "state": "g2.auth", "equals": true,
+                    "within_ms": within},
+                   {"id": "after", "op": "advance", "ms": 10}]),
+            None,
+        );
+        until_person(&mut run, &devices);
+        (labels(&run), devices.now(), run.results())
+    };
+    let (outcomes, time, _) = wait(1_000);
+    assert_eq!(outcomes, ["passed", "passed"]);
+    assert_eq!(time, 160, "three 50 ms polls, then the advance");
+
+    let (outcomes, time, results) = wait(80);
+    assert_eq!(outcomes, ["failed", "not_run"], "a failure ends the run");
+    assert_eq!(time, 80, "never past the limit");
+    assert_eq!(
+        results[0].outcome.detail().as_deref(),
+        Some("expected g2.auth = true, got false after 80 ms of device time")
+    );
+}
+
+#[test]
+fn an_event_check_sees_only_what_the_latest_input_caused() {
+    let devices = Fake::default();
+    devices.log(json!({"channel": "input", "kind": "touch_gesture"}));
+    let mut run = run(
+        json!([{"id": "insert", "op": "inject", "device": "g2", "kind": "case_remove"},
+               clicked("stale")]),
+        None,
+    );
+    until_person(&mut run, &devices);
+    assert_eq!(labels(&run), ["passed", "failed"]);
+}
+
+#[test]
+fn skipping_an_input_skips_the_checks_on_its_effect_and_not_the_rest() {
+    let devices = Fake::default();
+    let mut run = run(
+        json!([
+            operate("tap"),
+            clicked("seen"),
+            {"id": "wait", "op": "advance", "ms": 5},
+            clicked("still"),
+            operate("again"),
+            clicked("seen-again"),
+        ]),
+        None,
+    );
+    run.answer(Answer::Skip, &devices).unwrap();
+    until_person(&mut run, &devices);
+    run.answer(Answer::Input(click()), &devices).unwrap();
+    until_person(&mut run, &devices);
+    assert_eq!(
+        labels(&run),
+        [
+            "skipped", "skipped", "passed", "skipped", "passed", "passed"
+        ]
+    );
+}
+
+#[test]
+fn a_long_advance_runs_in_fixed_units() {
+    let devices = Fake::default();
+    let mut run = run(
+        json!([{"id": "long", "op": "advance", "ms": 2_500},
+               {"id": "c", "op": "expect", "state": "g2.auth", "equals": true}]),
+        None,
+    );
+    until_person(&mut run, &devices);
+    assert_eq!(*devices.advanced.borrow(), [1_000, 1_000, 500]);
+}
+
+#[test]
+fn an_event_check_can_look_for_text_inside_a_log_line() {
+    let seen = |text: &str| {
+        let devices = Fake::default();
+        let mut check = clicked("seen");
+        check["contains"] = json!(text);
+        let mut run = run(json!([operate("tap"), check]), None);
+        run_unattended(&mut run, &devices, |_| {});
+        labels(&run)[1]
+    };
+    assert_eq!(seen("SINGLE_CLICK(0)"), "passed");
+    assert_eq!(seen("DOUBLE_CLICK"), "failed");
+}
+
+#[test]
+fn a_look_passes_only_when_the_person_and_the_comparison_agree() {
+    let pixels = vec![7u8; 16];
+    let devices = Fake {
+        lens: pixels.clone().into(),
+        ..Fake::default()
+    };
+    let same = json!({"2.0": sha256_hex(&pixels)});
+    let other = json!({"2.0": "0".repeat(64)});
+    let judge = |lens: &Value, version: Option<&str>, answer: Answer| {
+        let mut run = run(json!([look("page", lens.clone())]), version);
+        assert!(matches!(run.turn(), Turn::NeedsLook { .. }));
+        run.answer(answer, &devices).unwrap();
+        labels(&run)[0]
+    };
+    for answer in [Answer::Matches, Answer::MachineOnly] {
+        assert_eq!(judge(&same, Some("2.0"), answer), "passed");
+        assert_eq!(judge(&other, Some("2.0"), answer), "failed");
+        assert_eq!(judge(&same, Some("3.0"), answer), "unconfirmed");
+        assert_eq!(judge(&same, None, answer), "unconfirmed");
+    }
+    assert_eq!(judge(&same, Some("2.0"), Answer::Differs), "failed");
+    assert_eq!(judge(&same, Some("3.0"), Answer::Differs), "failed");
+    assert_eq!(judge(&same, Some("2.0"), Answer::Skip), "skipped");
+}
+
+/// The fake still answers from what it knew, as the emulator does when a Renode dies.
+#[test]
+fn no_check_passes_once_a_device_is_dead() {
+    let pixels = vec![7u8; 16];
+    for step in [
+        look("page", json!({"2.0": sha256_hex(&pixels)})),
+        look("page", json!({})),
+        json!({"id": "auth", "op": "expect", "state": "g2.auth", "equals": true}),
+    ] {
+        let devices = Fake {
+            lens: pixels.clone().into(),
+            ..Fake::default()
+        };
+        let mut run = run(
+            json!([step, {"id": "after", "op": "advance", "ms": 5}]),
+            Some("2.0"),
+        );
+        devices.dead.set(true);
+        run_unattended(&mut run, &devices, |_| {});
+        assert_eq!(labels(&run), ["failed", "not_run"], "{step}");
+    }
+}
+
+#[test]
+fn a_run_does_not_pass_when_a_device_dies_in_its_last_command() {
+    let devices = Fake::default();
+    let mut run = run(
+        json!([{"id": "auth", "op": "expect", "state": "g2.auth", "equals": true},
+               {"id": "last", "op": "inject", "device": "g2", "kind": "case_remove"}]),
+        None,
+    );
+    run.work(&devices);
+    devices.dead.set(true);
+    run.work(&devices);
+    assert_eq!(labels(&run), ["passed", "failed"]);
+}
+
+#[test]
+fn a_look_before_the_firmware_draws_fails_blessed_or_not() {
+    let pixels = vec![7u8; 16];
+    let devices = Fake {
+        lens: pixels.clone().into(),
+        undrawn: true,
+        ..Fake::default()
+    };
+    let steps = json!([look("page", json!({"2.0": sha256_hex(&pixels)}))]);
+    let scenario = Scenario::parse(&json!({"name": "t", "steps": steps}).to_string()).unwrap();
+    for bless in [false, true] {
+        let mut run = Run::new(&scenario, Some("2.0".into()), bless);
+        run_unattended(&mut run, &devices, |_| {});
+        assert_eq!(labels(&run), ["failed"], "bless: {bless}");
+    }
+}
+
+#[test]
+fn bless_records_the_lens_hash_instead_of_comparing() {
+    let devices = Fake {
+        lens: vec![1; 4].into(),
+        ..Fake::default()
+    };
+    let scenario = Scenario::parse(
+        &json!({"name": "t", "steps": [look("page", json!({"2.0": "0".repeat(64)}))]}).to_string(),
+    )
+    .unwrap();
+    let mut run = Run::new(&scenario, Some("2.0".into()), true);
+    run_unattended(&mut run, &devices, |_| {});
+    assert_eq!(
+        run.results()[0].outcome,
+        Outcome::Recorded(sha256_hex(&[1; 4]))
+    );
+}
+
+#[test]
+fn bless_never_records_a_blank_lens() {
+    let devices = Fake {
+        lens: vec![0; 4].into(),
+        ..Fake::default()
+    };
+    let scenario =
+        Scenario::parse(&json!({"name": "t", "steps": [look("page", json!({}))]}).to_string())
+            .unwrap();
+    let mut run = Run::new(&scenario, Some("2.0".into()), true);
+    run_unattended(&mut run, &devices, |_| {});
+    assert_eq!(labels(&run), ["failed"]);
+}
+
+#[test]
+fn an_unattended_run_answers_for_itself_and_stops_at_a_failed_command() {
+    let devices = Fake::default();
+    let mut run = run(
+        json!([
+            operate("tap"),
+            clicked("seen"),
+            {"id": "bad", "op": "inject", "device": "g2", "kind": "ota_reboot"},
+            {"id": "never", "op": "advance", "ms": 5},
+        ]),
+        None,
+    );
+    run_unattended(&mut run, &devices, |_| {});
+    assert_eq!(labels(&run), ["passed", "passed", "failed", "not_run"]);
+    assert_eq!(devices.sent_kinds(), ["gesture", "ota_reboot"]);
+    assert!(devices.advanced.borrow().is_empty());
+}

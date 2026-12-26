@@ -1,8 +1,9 @@
 //! EmulatorSession: one API for CLI, HTTP/UI, stdio agents and Node bindings.
 
-use crate::backend::{Backend, BackendCapabilities, BootProgress, create_backend};
+use crate::backend::{Backend, BackendCapabilities, BootProgress, DeviceLogs, create_backend};
 use crate::config::EmulatorConfig;
 use crate::errors::{EmulatorError, Result};
+use crate::harness::{Command, Scenario};
 use crate::proto::{decode_message, encode_message, schema};
 use crate::state::{DeviceEvent, EventLog};
 use crate::util::{b64_or_hex, bytes_to_hex, json_bool, json_i64, json_str, json_u64};
@@ -156,6 +157,12 @@ impl EmulatorSession {
         self.boot.clone()
     }
 
+    /// Where the devices keep their logs. Read it before `start`, so a caller can still copy
+    /// the logs while another call holds the session.
+    pub fn logs(&self) -> DeviceLogs {
+        self.lock_inner().backend.logs()
+    }
+
     pub fn is_started(&self) -> bool {
         self.lock_inner().started
     }
@@ -287,6 +294,11 @@ impl EmulatorSession {
     /// Current framebuffer counter for `device`; see `Backend::frame_seq`.
     pub fn frame_seq(&self, device: &str) -> Result<u64> {
         self.lock_inner().backend.frame_seq(device)
+    }
+
+    /// An error when a device has died; see `Backend::check_alive`.
+    pub fn check_alive(&self) -> Result<()> {
+        self.lock_inner().backend.check_alive()
     }
 
     /// The framebuffer when it changed since the caller's `since` counter, under one lock
@@ -587,6 +599,12 @@ impl EmulatorSession {
             "snapshot": self.snapshot(),
             "events": self.events_since(0, None, 2000),
         })))
+    }
+
+    /// Runs one command other than `Advance`, for the test harness.
+    pub(crate) fn scenario_command(&self, command: &Command) -> Result<()> {
+        self.scenario_op(0, command.op(), &command.to_json())
+            .map(drop)
     }
 
     /// One scenario step other than `advance`.
@@ -1162,55 +1180,59 @@ impl ScenarioRun {
             .file_stem()
             .and_then(|s| s.to_str())
             .unwrap_or(filename);
-        let scenario = scenario_json_by_stem(stem)
-            .or_else(|| scenario_json_by_file(filename))
-            .ok_or_else(|| {
-                EmulatorError::protocol(format!("scenario file not found: {filename:?}"))
-            })?;
+        let scenario = bundled_scenario(stem).ok_or_else(|| {
+            EmulatorError::protocol(format!("scenario file not found: {filename:?}"))
+        })?;
         Ok(Self::new(&scenario))
     }
 
-    /// A `scenario_run` request: inline `steps`, or a bundled `file`.
+    /// A `scenario_run` request: inline `steps`, or a bundled `file`. Inline steps that are
+    /// a whole test scenario run its commands; `even-emu test` is what judges its checks.
     pub fn from_request(scenario: &Value) -> Result<Self> {
         match scenario.get("file") {
             Some(file) if scenario.get("steps").is_none() => {
                 Self::from_file(file.as_str().unwrap_or(""))
             }
-            _ => Ok(Self::new(scenario)),
+            _ => match Scenario::parse(&scenario.to_string()) {
+                Ok(test) => Ok(Self::new(&test.commands())),
+                // Only a test scenario names its steps.
+                Err(err) if has_step_ids(scenario) => {
+                    Err(EmulatorError::protocol(err.to_string()))
+                }
+                Err(_) => Ok(Self::new(scenario)),
+            },
         }
     }
+}
+
+fn has_step_ids(scenario: &Value) -> bool {
+    scenario["steps"]
+        .as_array()
+        .is_some_and(|steps| steps.iter().any(|step| step.get("id").is_some()))
 }
 
 fn advance_step_ms(step: &Value) -> i64 {
     step.get("ms").and_then(Value::as_i64).unwrap_or(0).max(0)
 }
 
-fn scenario_json_by_stem(stem: &str) -> Option<Value> {
-    SCENARIO_FILES
-        .iter()
-        .find(|(name, _)| *name == stem)
-        .and_then(|(_, text)| serde_json::from_str(text).ok())
-}
-
-fn scenario_json_by_file(filename: &str) -> Option<Value> {
-    SCENARIO_FILES
-        .iter()
-        .find(|(name, _)| format!("{name}.json") == filename)
-        .and_then(|(_, text)| serde_json::from_str(text).ok())
+/// The commands of a bundled scenario as a `scenario_run` request: its definition without
+/// the checks.
+pub fn bundled_scenario(stem: &str) -> Option<Value> {
+    let (_, text) = SCENARIO_FILES.iter().find(|(name, _)| *name == stem)?;
+    Scenario::parse(text).ok().map(|test| test.commands())
 }
 
 pub fn scenario_catalog() -> Vec<Value> {
     SCENARIO_FILES
         .iter()
-        .filter_map(|(name, text)| {
-            serde_json::from_str::<Value>(text).ok().map(|sc| {
-            json!({
+        .filter_map(|(name, _)| {
+            let scenario = bundled_scenario(name)?;
+            Some(json!({
                 "file": format!("{name}.json"),
-                "name": sc.get("name").and_then(|v| v.as_str()).unwrap_or(name),
-                "description": sc.get("description").and_then(|v| v.as_str()).unwrap_or(""),
-                "steps": sc.get("steps").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0),
-            })
-        })
+                "name": scenario["name"],
+                "description": scenario["description"],
+                "steps": scenario["steps"].as_array().map_or(0, Vec::len),
+            }))
         })
         .collect()
 }

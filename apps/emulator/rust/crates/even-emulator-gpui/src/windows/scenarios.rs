@@ -5,10 +5,10 @@
 //! pause or restart cancels it.
 
 use super::common::{UiId, label, mono_label};
-use crate::device_host::DeviceHost;
+use crate::device_host::{DeviceHost, Refused};
 use crate::host::Lifecycle;
 use crate::model;
-use even_emulator_core::session::{SCENARIO_FILES, ScenarioRun};
+use even_emulator_core::session::{SCENARIO_FILES, ScenarioRun, bundled_scenario};
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _,
     alert::Alert,
@@ -55,8 +55,8 @@ struct Scenario {
 fn catalog() -> Vec<Scenario> {
     SCENARIO_FILES
         .iter()
-        .filter_map(|(stem, text)| {
-            let scenario: Value = serde_json::from_str(text).ok()?;
+        .filter_map(|(stem, _)| {
+            let scenario = bundled_scenario(stem)?;
             let steps = scenario.get("steps").and_then(Value::as_array)?;
             let device_ms = steps
                 .iter()
@@ -261,14 +261,20 @@ impl ScenariosView {
                 if let Some(run) = this.runs.iter_mut().find(|run| run.number == number) {
                     let took = run.started.elapsed();
                     run.state = match outcome {
-                        Some(Ok(report)) => RunState::Finished { took, report },
-                        Some(Err(error)) => RunState::Failed {
+                        Ok(Ok(report)) => RunState::Finished { took, report },
+                        Ok(Err(error)) => RunState::Failed {
                             took,
                             error: error.into(),
                         },
-                        None => RunState::Failed {
+                        Err(refused) => RunState::Failed {
                             took,
-                            error: "The devices stopped before the scenario finished.".into(),
+                            error: match refused {
+                                Refused::Attended => "An attended test is in progress.",
+                                Refused::NotRunning => {
+                                    "The devices stopped before the scenario finished."
+                                }
+                            }
+                            .into(),
                         },
                     };
                 }

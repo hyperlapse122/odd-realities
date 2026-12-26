@@ -2,15 +2,18 @@
   "name": "G2 EvenHub text page",
   "description": "Authenticate the G2, set the pipe role, push an EvenHub text page, then trigger a click event.",
   "steps": [
-    {"op": "reset", "device": "g2"},
-    {"op": "g2_message", "message": "DevCfgDataPackage", "sid": "0x80", "fields": {"commandId": 4, "magicRandom": 1, "authMgr": {"secAuth": true, "phoneType": 4}}},
-    {"op": "advance", "ms": 250},
-    {"op": "g2_message", "message": "DevCfgDataPackage", "sid": "0x80", "fields": {"commandId": 5, "magicRandom": 2, "roleChange": {"asCmdRole": 1}}},
-    {"op": "advance", "ms": 100},
-    {"op": "g2_message", "message": "evenhub_main_msg_ctx", "sid": "0xE0", "flags": 32, "fields": {"Cmd": 0, "MagicRandom": 3, "CreateMessage": {"ContainerTotalNum": 1, "TextObject": [{"ContainerID": 1, "ContainerName": "main", "IsEventCapture": 1, "Content": "Even Emulator\nHello from the lens", "XPosition": 12, "YPosition": 12, "Width": 280, "Height": 80}], "widgetId": 10000}}},
-    {"op": "advance", "ms": 200},
-    {"op": "inject", "device": "g2", "kind": "gesture", "payload": {"action": "click"}},
-    {"op": "advance", "ms": 100},
-    {"op": "screenshot", "device": "g2", "path": "g2_evenhub_page.png", "scale": 2}
+    {"id": "reset", "op": "reset", "device": "g2"},
+    {"id": "auth", "op": "g2_message", "message": "DevCfgDataPackage", "sid": "0x80", "fields": {"commandId": 4, "magicRandom": 1, "authMgr": {"secAuth": true, "phoneType": 4}}},
+    {"id": "auth-settle", "op": "advance", "ms": 250},
+    {"id": "pipe-role", "op": "g2_message", "message": "DevCfgDataPackage", "sid": "0x80", "fields": {"commandId": 5, "magicRandom": 2, "roleChange": {"asCmdRole": 1}}},
+    {"id": "role-settle", "op": "advance", "ms": 100},
+    {"id": "authenticated", "op": "expect", "state": "g2.auth", "equals": true},
+    {"id": "page", "op": "g2_message", "message": "evenhub_main_msg_ctx", "sid": "0xE0", "flags": 32, "fields": {"Cmd": 0, "MagicRandom": 3, "CreateMessage": {"ContainerTotalNum": 1, "TextObject": [{"ContainerID": 1, "ContainerName": "main", "IsEventCapture": 1, "Content": "Even Emulator\nHello from the lens", "XPosition": 12, "YPosition": 12, "Width": 280, "Height": 80}], "widgetId": 10000}}},
+    {"id": "page-settle", "op": "advance", "ms": 600},
+    {"id": "page-shown", "op": "look", "ask": "Does the lens show \"Even Emulator\" and \"Hello from the lens\"?", "lens": {"2.5.0.14": "be5b070bcca62e9552f9be6690732bba9d811574c9dc667aa3679ee226625d66"}},
+    {"id": "click", "op": "operate", "input": {"touchpad": "click"}, "ask": "Click the touchpad once."},
+    {"id": "click-seen", "op": "expect", "event": {"device": "g2", "channel": "uart", "kind": "uart1"}, "contains": "SINGLE_CLICK(0)", "within_ms": 500},
+    {"id": "settle", "op": "advance", "ms": 100},
+    {"id": "frame", "op": "screenshot", "device": "g2", "path": "g2_evenhub_page.png", "scale": 2}
   ]
 }

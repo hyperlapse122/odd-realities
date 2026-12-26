@@ -2,6 +2,7 @@
 
 mod bridge_cmd;
 mod server;
+mod test_cmd;
 
 use clap::{Args, Parser, Subcommand};
 use even_emulator_core::config::EmulatorConfig;
@@ -55,6 +56,9 @@ enum Commands {
     Scenarios,
     /// Run headless for a duration or scenario
     Run(RunArgs),
+    /// Run a test scenario unattended and judge it: exit 0 passed, 1 failed, 2 could not
+    /// run, 3 incomplete, 130/143 interrupted
+    Test(test_cmd::TestArgs),
     /// Send a wire frame, G2 protobuf message or R1 v2 command
     Send(SendArgs),
     /// Inject a physical/hardware input
@@ -498,6 +502,9 @@ fn cmd_stdio(session: &EmulatorSession) -> Result<(), EmulatorError> {
 fn main() {
     let cli = Cli::parse();
     let config = apply_cli(&cli);
+    if let Commands::Test(args) = &cli.cmd {
+        std::process::exit(test_cmd::run(config, args));
+    }
     let outcome: Result<Value, EmulatorError> = (|| match &cli.cmd {
         Commands::Firmware(FirmwareArgs {
             cmd: FirmwareCommands::Inspect { path },
@@ -525,6 +532,7 @@ fn main() {
             session.stop();
             out
         }
+        Commands::Test(_) => unreachable!("handled before the other commands"),
         Commands::Send(args) => {
             let session = EmulatorSession::new(config)?;
             let out = cmd_send(&session, args);

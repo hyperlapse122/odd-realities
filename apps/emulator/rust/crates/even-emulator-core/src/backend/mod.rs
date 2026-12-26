@@ -44,6 +44,16 @@ impl BackendCapabilities {
     }
 }
 
+/// Where the devices keep their logs, readable without asking the devices anything. The files
+/// may not exist yet, and go away with the session.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DeviceLogs {
+    /// What each Renode process printed.
+    pub renode: Vec<std::path::PathBuf>,
+    /// What each G2 firmware wrote to its UART. R1 firmware logs are events.
+    pub firmware: Vec<std::path::PathBuf>,
+}
+
 pub trait Backend: Send {
     fn capabilities(&self) -> BackendCapabilities;
     fn start(&mut self) -> Result<()>;
@@ -53,6 +63,8 @@ pub trait Backend: Send {
     /// Virtual time in ms. No device round trip.
     fn time_ms(&self) -> i64;
     fn drain_events(&mut self) -> Vec<DeviceEvent>;
+    /// The logs of the devices this backend runs.
+    fn logs(&self) -> DeviceLogs;
     /// Cheap state: no device round trips and no log rescans.
     fn status(&self) -> Value;
     /// Full state for inspection. Costs device round trips and a framebuffer dump on Renode.
@@ -76,6 +88,9 @@ pub trait Backend: Send {
     /// after a reset counts above every frame before it. When the counter equals the value a
     /// caller last saw, the caller's copy of `frame_4bpp` is current.
     fn frame_seq(&self, device: &str) -> Result<u64>;
+    /// Asks every device for an answer. An error means at least one has died, which reads of
+    /// state the backend keeps itself do not show.
+    fn check_alive(&self) -> Result<()>;
     fn get_file(&self, path: &str) -> Option<Vec<u8>>;
     fn list_files(&self) -> Vec<String>;
     fn put_file(&mut self, _path: &str, _data: &[u8]) -> Result<()> {

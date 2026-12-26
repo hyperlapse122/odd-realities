@@ -6,6 +6,8 @@ pub mod crc;
 pub mod errors;
 pub mod firmware;
 pub mod g2;
+pub mod harness;
+pub mod input;
 pub mod proto;
 pub mod r1;
 pub mod render;

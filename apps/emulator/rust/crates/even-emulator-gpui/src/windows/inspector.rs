@@ -362,7 +362,8 @@ impl InspectorView {
                 failed: false,
             },
         );
-        let sent = self.host.read(cx).call(move |session| {
+        let host = self.host.read(cx);
+        let sent = host.change(move |session| {
             let started = Instant::now();
             session
                 .inject(device.key(), kind, payload)
@@ -374,12 +375,12 @@ impl InspectorView {
             this.update(cx, |this, cx| {
                 this.busy.remove(control);
                 let (text, failed) = match sent {
-                    Some(Ok(took)) => (
+                    Ok(Ok(took)) => (
                         format!("{summary}: applied in {} ms", took.as_millis()),
                         false,
                     ),
-                    Some(Err(err)) => (format!("{summary}: {err}"), true),
-                    None => (format!("{summary}: the devices are not running"), true),
+                    Ok(Err(err)) => (format!("{summary}: {err}"), true),
+                    Err(refused) => (format!("{summary}: {refused}"), true),
                 };
                 this.activity.insert(
                     device,
@@ -403,7 +404,8 @@ impl InspectorView {
             Device::R1 => "reset-r1",
         };
         self.busy.insert(control);
-        let reset = self.host.read(cx).call(move |session| {
+        let host = self.host.read(cx);
+        let reset = host.change(move |session| {
             session
                 .reset(Some(device.key()))
                 .map(|_| ())
@@ -414,12 +416,9 @@ impl InspectorView {
             this.update(cx, |this, cx| {
                 this.busy.remove(control);
                 let (text, failed) = match reset {
-                    Some(Ok(())) => ("Reset".to_string(), false),
-                    Some(Err(err)) => (format!("Reset failed: {err}"), true),
-                    None => (
-                        "Reset failed: the devices are not running".to_string(),
-                        true,
-                    ),
+                    Ok(Ok(())) => ("Reset".to_string(), false),
+                    Ok(Err(err)) => (format!("Reset failed: {err}"), true),
+                    Err(refused) => (format!("Reset failed: {refused}"), true),
                 };
                 this.activity.insert(
                     device,

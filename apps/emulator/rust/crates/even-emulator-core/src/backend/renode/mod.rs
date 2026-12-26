@@ -11,7 +11,7 @@ pub mod r1;
 mod readings;
 mod smp;
 
-use super::{Backend, BackendCapabilities};
+use super::{Backend, BackendCapabilities, DeviceLogs};
 use crate::config::EmulatorConfig;
 use crate::errors::{EmulatorError, Result};
 use crate::state::DeviceEvent;
@@ -346,6 +346,29 @@ impl RenodeBackend {
     }
 }
 
+/// Why `inject` would not take this input as written: a kind the device does not have, or a
+/// payload key it would ignore.
+pub(crate) fn check_injection(
+    device: &str,
+    kind: &str,
+    payload: &serde_json::Map<String, Value>,
+) -> std::result::Result<(), String> {
+    let name = kind.trim().to_ascii_lowercase().replace('-', "_");
+    let keys = match device {
+        "r1" => r1::payload_keys(&name),
+        _ => g2::payload_keys(&name),
+    }
+    .ok_or_else(|| format!("{device} has no input kind {kind:?}"))?;
+    match payload.keys().find(|key| !keys.contains(&key.as_str())) {
+        Some(key) if keys.is_empty() => Err(format!("unknown key {key:?}: {kind} takes none")),
+        Some(key) => Err(format!(
+            "unknown key {key:?}: {kind} takes {}",
+            keys.join(", ")
+        )),
+        None => Ok(()),
+    }
+}
+
 trait AdapterOps {
     fn write_wire_ops(&mut self, channel: &str, data: &[u8]) -> Result<()>;
     fn send_wire_ops(&mut self, channel: &str, data: &[u8]) -> Result<Vec<(String, Vec<u8>)>>;
@@ -409,6 +432,17 @@ fn on_both(
 }
 
 impl Backend for RenodeBackend {
+    fn logs(&self) -> DeviceLogs {
+        let mut logs = DeviceLogs::default();
+        if let Some(g2) = &self.g2 {
+            g2.add_logs(&mut logs);
+        }
+        if self.r1.is_some() {
+            logs.renode.push(self.run_dir.join("r1/r1.log"));
+        }
+        logs
+    }
+
     fn capabilities(&self) -> BackendCapabilities {
         self.capabilities.clone()
     }
@@ -628,11 +662,24 @@ impl Backend for RenodeBackend {
     fn frame_seq(&self, device: &str) -> Result<u64> {
         let d = device.to_ascii_lowercase();
         match self.g2.as_ref() {
-            Some(g2) if !(d.starts_with("r1") || d == "ring") => Ok(g2.frame_seq()),
+            Some(g2) if !(d.starts_with("r1") || d == "ring") => g2.frame_seq(),
             _ => Err(EmulatorError::BackendUnavailable(format!(
                 "{device} has no firmware framebuffer"
             ))),
         }
+    }
+
+    fn check_alive(&self) -> Result<()> {
+        let dead = |device: &str, err: EmulatorError| {
+            EmulatorError::backend(format!("the {device} Renode does not answer: {err}"))
+        };
+        if let Some(g2) = &self.g2 {
+            g2.check_alive().map_err(|err| dead("G2", err))?;
+        }
+        if let Some(r1) = &self.r1 {
+            r1.check_alive().map_err(|err| dead("R1", err))?;
+        }
+        Ok(())
     }
 
     fn get_file(&self, path: &str) -> Option<Vec<u8>> {

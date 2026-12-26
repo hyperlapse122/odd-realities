@@ -2,12 +2,14 @@
 
 use super::mac_mic;
 use super::{DEVICE_CONTEXT, Panel, RestartDevices, TogglePause};
+use crate::attend::{Attendance, Setup};
 use crate::device_host::DeviceHost;
 use crate::host::{BridgeInfo, BridgeStatus, DeviceInput, Lifecycle, RingGesture, TouchGesture};
 use crate::lens::{self, CANVAS_H, CANVAS_W, FRAME_X, FRAME_Y, LENS_H, LENS_W};
 use crate::stroke::{Axis, CLICK_RUN_GAP, Stroke, StrokeRecognizer};
 use crate::wake::WakeOutcome;
 use even_emulator_core::backend::BootStage;
+use even_emulator_core::harness::Answer;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, IconName, Selectable as _, Sizable as _, StyledExt as _,
     alert::Alert,
@@ -24,10 +26,11 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, FocusHandle, Hsla, ImageSource, InteractiveElement as _,
-    IntoElement, KeyBinding, MouseButton, MouseDownEvent, MouseUpEvent, ParentElement as _, Pixels,
-    Point, Render, RenderImage, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Subscription, Task, TestSupportExt as _, Window, actions, div, img, px, rems, size,
+    AnyElement, App, AppContext as _, Context, Entity, FocusHandle, Hsla, ImageSource,
+    InteractiveElement as _, IntoElement, KeyBinding, MouseButton, MouseDownEvent, MouseUpEvent,
+    ParentElement as _, Pixels, Point, Render, RenderImage, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Subscription, Task, TestSupportExt as _, Window,
+    actions, div, img, px, rems, size,
 };
 use std::sync::Arc;
 use std::time::Instant;
@@ -42,7 +45,10 @@ actions!(
         TouchScrollUp,
         TouchScrollDown,
         RingTap,
-        HeyEven
+        HeyEven,
+        AttendMatches,
+        AttendDiffers,
+        AttendSkip
     ]
 );
 
@@ -57,6 +63,9 @@ pub(super) fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("down", TouchScrollDown, context),
         KeyBinding::new("r", RingTap, context),
         KeyBinding::new("h", HeyEven, context),
+        KeyBinding::new("y", AttendMatches, context),
+        KeyBinding::new("n", AttendDiffers, context),
+        KeyBinding::new("s", AttendSkip, context),
     ]
 }
 
@@ -150,6 +159,8 @@ pub struct DeviceView {
     ring_worn: bool,
     mic: MicState,
     mic_task: Option<Task<()>>,
+    /// The card of an attended test run, which then takes every device input.
+    attendance: Option<Entity<Attendance>>,
     _observe: Subscription,
 }
 
@@ -180,6 +191,7 @@ impl DeviceView {
             ring_worn: true,
             mic: MicState::Idle,
             mic_task: None,
+            attendance: None,
             _observe: observe,
         }
     }
@@ -200,8 +212,29 @@ impl DeviceView {
         cx.notify();
     }
 
-    fn send(&self, input: DeviceInput, cx: &mut Context<Self>) {
-        self.host.update(cx, |host, cx| host.input(input, cx));
+    pub(super) fn attend(&mut self, setup: Setup, cx: &mut Context<Self>) {
+        let host = self.host.clone();
+        let focus = self.focus.clone();
+        self.attendance = Some(cx.new(|cx| Attendance::new(host, setup, focus, cx)));
+    }
+
+    fn answer(&self, answer: Answer, cx: &mut Context<Self>) {
+        if let Some(attendance) = &self.attendance {
+            attendance.update(cx, |attendance, cx| attendance.answer(answer, cx));
+        }
+    }
+
+    /// Whether the devices got the input. An attended test takes only the one it asked for.
+    fn send(&self, input: DeviceInput, cx: &mut Context<Self>) -> bool {
+        match &self.attendance {
+            Some(attendance) => attendance.update(cx, |attendance, cx| {
+                attendance.answer(Answer::Input(input), cx)
+            }),
+            None => {
+                self.host.update(cx, |host, cx| host.input(input, cx));
+                true
+            }
+        }
     }
 
     fn release(
@@ -301,6 +334,7 @@ impl DeviceView {
         let host = self.host.read(cx);
         let ready = host.is_ready();
         let running = host.is_running();
+        let attended = host.attended();
         let theme = cx.theme();
         let status = match host.lifecycle() {
             Lifecycle::Booting => Tag::secondary()
@@ -308,6 +342,8 @@ impl DeviceView {
                 .child(host.stage().map_or("Starting", stage_label)),
             Lifecycle::Failed(_) => Tag::danger().small().child("Stopped with an error"),
             Lifecycle::Stopped => Tag::secondary().small().child("Stopped"),
+            // The clock only moves while the run moves it, which is not a pause to end.
+            Lifecycle::Ready(_) if attended => Tag::secondary().small().child("Attended test"),
             Lifecycle::Ready(_) if !running => Tag::warning().small().child("Paused"),
             Lifecycle::Ready(info) => match host.stage() {
                 Some(stage) if stage < BootStage::FirstFrame && info.executes_firmware => {
@@ -340,7 +376,7 @@ impl DeviceView {
                         IconName::Play
                     })
                     .label(if running { "Pause" } else { "Run" })
-                    .disabled(!ready)
+                    .disabled(!ready || attended)
                     .tooltip_with_action(
                         if running {
                             "Pause the devices"
@@ -363,7 +399,7 @@ impl DeviceView {
                     .ghost()
                     .label("Step")
                     .tooltip(format!("Advance {STEP_MS} ms of device time"))
-                    .disabled(!ready || running)
+                    .disabled(!ready || running || attended)
                     .on_click(cx.listener(|this, _, _, cx| this.host.read(cx).step(STEP_MS))),
             )
             .child(
@@ -373,7 +409,7 @@ impl DeviceView {
                     .icon(IconName::RotateCw)
                     .label("Restart")
                     .tooltip_with_action("Restart both devices", &RestartDevices, None)
-                    .disabled(matches!(host.lifecycle(), Lifecycle::Booting))
+                    .disabled(attended || matches!(host.lifecycle(), Lifecycle::Booting))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.host.update(cx, |host, cx| host.restart(cx));
                     })),
@@ -497,29 +533,38 @@ impl DeviceView {
     fn render_failure(&self, message: String, cx: &mut Context<Self>) -> impl IntoElement {
         let firmware_hint = message.to_ascii_lowercase().contains("firmware");
         let renode_hint = message.contains("Renode");
+        // An attended test ends with its devices; only a new one starts them again.
+        let attended = self.host.read(cx).attended();
+        let again = if attended {
+            "run the test again"
+        } else {
+            "try again"
+        };
         v_flex()
             .id("device-failure")
+            .test_support()
             .gap_2()
             .w(px((CANVAS_W * self.zoom) as f32))
             .child(Alert::error("device-error", message).title("The devices could not start"))
             .when(firmware_hint, |this| {
                 this.child(
-                    Label::new(
-                        "Fetch the firmware with `python3 knowledge/tools/update/fetch_firmware.py ensure --device all`, then try again.",
-                    )
+                    Label::new(format!(
+                        "Fetch the firmware with `python3 knowledge/tools/update/fetch_firmware.py ensure --device all`, then {again}.",
+                    ))
                     .text_sm(),
                 )
             })
             .when(renode_hint, |this| {
                 this.child(
-                    Label::new("Install Renode, or pass --renode with its path, then try again.")
-                        .text_sm(),
+                    Label::new(format!(
+                        "Install Renode, or pass --renode with its path, then {again}."
+                    ))
+                    .text_sm(),
                 )
             })
-            .child(
-                h_flex()
-                    .gap_2()
-                    .child(
+            .when(!attended, |this| {
+                this.child(
+                    h_flex().gap_2().child(
                         Button::new("relaunch")
                             .small()
                             .label("Try again")
@@ -527,7 +572,8 @@ impl DeviceView {
                                 this.host.update(cx, |host, cx| host.relaunch(cx));
                             })),
                     ),
-            )
+                )
+            })
     }
 
     fn render_boot_steps(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
@@ -599,7 +645,7 @@ impl DeviceView {
                         }
                         this.mic = MicState::Sending;
                         cx.notify();
-                        Some(this.host.read(cx).call(move |session| {
+                        Some(this.host.read(cx).change(move |session| {
                             let payload = serde_json::json!({
                                 "lens": "left",
                                 "path": "i2s0",
@@ -614,8 +660,8 @@ impl DeviceView {
                         }))
                     });
                     match send {
-                        Ok(Some(reply)) => reply.await.unwrap_or_else(|| {
-                            Err("Device host could not queue mic audio.".into())
+                        Ok(Some(reply)) => reply.await.unwrap_or_else(|refused| {
+                            Err(format!("Mic audio was not sent: {refused}."))
                         }),
                         _ => Err("Mic audio requires running dual G2 firmware.".into()),
                     }
@@ -840,8 +886,9 @@ impl DeviceView {
                             .checked(host.readings().wear.unwrap_or(self.ring_worn))
                             .disabled(!has_ring)
                             .on_change(cx.listener(|this, worn: &bool, _, cx| {
-                                this.ring_worn = *worn;
-                                this.send(DeviceInput::RingWorn(*worn), cx);
+                                if this.send(DeviceInput::RingWorn(*worn), cx) {
+                                    this.ring_worn = *worn;
+                                }
                                 cx.notify();
                             })),
                     ),
@@ -1129,26 +1176,35 @@ impl Render for DeviceView {
             .key_context(DEVICE_CONTEXT)
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &TouchClick, _, cx| {
-                this.send(DeviceInput::Touchpad(TouchGesture::Click), cx)
+                this.send(DeviceInput::Touchpad(TouchGesture::Click), cx);
             }))
             .on_action(cx.listener(|this, _: &TouchDouble, _, cx| {
-                this.send(DeviceInput::Touchpad(TouchGesture::Double), cx)
+                this.send(DeviceInput::Touchpad(TouchGesture::Double), cx);
             }))
             .on_action(cx.listener(|this, _: &TouchTriple, _, cx| {
-                this.send(DeviceInput::Touchpad(TouchGesture::Triple), cx)
+                this.send(DeviceInput::Touchpad(TouchGesture::Triple), cx);
             }))
             .on_action(cx.listener(|this, _: &TouchLong, _, cx| {
-                this.send(DeviceInput::Touchpad(TouchGesture::Long), cx)
+                this.send(DeviceInput::Touchpad(TouchGesture::Long), cx);
             }))
             .on_action(cx.listener(|this, _: &TouchScrollUp, _, cx| {
-                this.send(DeviceInput::Touchpad(TouchGesture::ScrollUp), cx)
+                this.send(DeviceInput::Touchpad(TouchGesture::ScrollUp), cx);
             }))
             .on_action(cx.listener(|this, _: &TouchScrollDown, _, cx| {
-                this.send(DeviceInput::Touchpad(TouchGesture::ScrollDown), cx)
+                this.send(DeviceInput::Touchpad(TouchGesture::ScrollDown), cx);
             }))
-            .on_action(cx.listener(|this, _: &HeyEven, _, cx| this.send(DeviceInput::HeyEven, cx)))
+            .on_action(cx.listener(|this, _: &HeyEven, _, cx| {
+                this.send(DeviceInput::HeyEven, cx);
+            }))
+            .on_action(
+                cx.listener(|this, _: &AttendMatches, _, cx| this.answer(Answer::Matches, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &AttendDiffers, _, cx| this.answer(Answer::Differs, cx)),
+            )
+            .on_action(cx.listener(|this, _: &AttendSkip, _, cx| this.answer(Answer::Skip, cx)))
             .on_action(cx.listener(|this, _: &RingTap, _, cx| {
-                this.send(DeviceInput::Ring(RingGesture::Tap), cx)
+                this.send(DeviceInput::Ring(RingGesture::Tap), cx);
             }))
             .size_full()
             .bg(cx.theme().background)
@@ -1199,6 +1255,7 @@ impl Render for DeviceView {
                             .gap_3()
                             .w(rems(18.))
                             .flex_shrink_0()
+                            .children(self.attendance.clone())
                             .child(self.render_ring(cx))
                             .when_some(
                                 self.host.read(cx).readings().g2_ota.as_deref(),

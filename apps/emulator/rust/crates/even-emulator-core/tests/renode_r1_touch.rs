@@ -280,11 +280,16 @@ fn touch_runtime_gestures(session: &SessionGuard) {
 }
 
 /// Nothing pairs with the emulated ring, so the firmware's touch service must be open after
-/// every boot, the first one and any reset, without a `touch_init` from the client.
+/// every boot, the first one and any reset, without a `touch_init` from the client. A first
+/// tap that comes a while after the boot finds the firmware logging the open before it
+/// enables the service, so it has to be waited for too.
 fn touch_reaches_the_firmware_after_boot_and_reset(session: &SessionGuard) {
-    for step in ["boot", "reset"] {
-        if step == "reset" {
+    for step in ["boot", "reset", "a late reset"] {
+        if step != "boot" {
             session.reset(Some("r1")).expect("reset r1");
+        }
+        if step == "a late reset" {
+            session.advance(1_700).expect("advance");
         }
         let seen = log_lines(session).len();
         session

@@ -4,7 +4,7 @@ use super::monitor::parse_hex_token;
 use super::process::RenodeProcess;
 use super::readings::OtaTransfer;
 use super::tail_chars;
-use crate::backend::{BootProgress, BootStage, FrameSeq};
+use crate::backend::{BootProgress, BootStage, DeviceLogs, FrameSeq};
 use crate::config::EmulatorConfig;
 use crate::errors::{EmulatorError, Result};
 use crate::g2::case::{CasePoll, CasePower};
@@ -329,6 +329,12 @@ impl G2Runner {
             .as_mut()
             .map(|p| p.is_running())
             .unwrap_or(false)
+    }
+
+    /// Whether `start` has launched Renode and `close` has not ended it. Says nothing about
+    /// whether it still answers.
+    fn is_launched(&self) -> bool {
+        self.proc.borrow().is_some()
     }
 
     /// The emulation as the boot script left it, before any firmware ran.
@@ -1622,7 +1628,7 @@ impl G2ExecutorAdapter {
         while waited < FIRST_FRAME_WAIT_MS {
             self.run_firmware(STAGE_POLL_MS)?;
             waited += STAGE_POLL_MS;
-            self.frame_seq();
+            self.frame_seq()?;
             if self.frame.borrow().fb.is_some() {
                 self.set_stage(BootStage::FirstFrame);
                 break;
@@ -3230,7 +3236,8 @@ impl G2ExecutorAdapter {
             "device": "g2",
             "executes_firmware": true,
             "time_ms": self.time_ms,
-            "frame_seq": self.frame_seq(),
+            // A snapshot reads what it can from a device that no longer answers.
+            "frame_seq": self.frame_seq().unwrap_or_else(|_| self.frame.borrow().counter()),
             "boot_stage": self.boot.get().as_str(),
             "ui_started": self.boot.get() == BootStage::FirstFrame,
             "display_on": !self.frame.borrow().display_off,
@@ -3304,28 +3311,46 @@ impl G2ExecutorAdapter {
     }
 
     /// See `Backend::frame_seq`. One monitor read when the Nema kick count is unchanged;
-    /// otherwise a framebuffer dump.
-    pub fn frame_seq(&self) -> u64 {
+    /// otherwise a framebuffer dump. A Renode that no longer answers is an error, never the
+    /// last frame it drew.
+    pub fn frame_seq(&self) -> Result<u64> {
         let mut frame = self.frame.borrow_mut();
-        let Ok(kicks) = self.runner.nema_kicks() else {
-            return frame.counter();
-        };
-        if !frame.needs_dump(kicks) || self.runner.display_dump().is_err() {
-            return frame.counter();
+        if !self.runner.is_launched() {
+            return Ok(frame.counter());
         }
+        let kicks = self.runner.nema_kicks()?;
+        if !frame.needs_dump(kicks) {
+            return Ok(frame.counter());
+        }
+        self.runner.display_dump()?;
         let mut dump = self.fb_dump.borrow_mut();
-        match dump.read(&self.run_dir.join("fb_a4.bin")) {
-            Ok(bytes) => frame.record_dump(kicks, bytes),
-            Err(_) => frame.counter(),
+        let bytes = dump.read(&self.run_dir.join("fb_a4.bin"))?;
+        Ok(frame.record_dump(kicks, bytes))
+    }
+
+    pub(super) fn add_logs(&self, logs: &mut DeviceLogs) {
+        logs.renode.push(self.run_dir.join("g2.log"));
+        logs.firmware.push(self.run_dir.join("uart1.txt"));
+        if let Some(left) = &self.left {
+            left.add_logs(logs);
         }
     }
 
-    fn lens_canvas(&self) -> LensCanvas {
-        self.frame_seq();
-        match self.frame.borrow().shown() {
+    /// See `Backend::check_alive`.
+    pub fn check_alive(&self) -> Result<()> {
+        self.runner.nema_kicks()?;
+        match &self.left {
+            Some(left) => left.check_alive(),
+            None => Ok(()),
+        }
+    }
+
+    fn lens_canvas(&self) -> Result<LensCanvas> {
+        self.frame_seq()?;
+        Ok(match self.frame.borrow().shown() {
             Some(fb) => LensCanvas::from_4bpp(fb),
             None => self.diagnostic_canvas(),
-        }
+        })
     }
 
     /// Shown until the firmware draws. Built from state the adapter already holds.
@@ -3374,7 +3399,7 @@ impl G2ExecutorAdapter {
     /// The firmware framebuffer as 576x288 4bpp, or the diagnostic canvas while the
     /// firmware has not drawn.
     pub fn frame_4bpp(&self) -> Result<Vec<u8>> {
-        self.frame_seq();
+        self.frame_seq()?;
         Ok(match self.frame.borrow().shown() {
             Some(fb) => fb.to_vec(),
             None => self.diagnostic_canvas().to_4bpp(),
@@ -3382,7 +3407,7 @@ impl G2ExecutorAdapter {
     }
 
     pub fn frame_png(&self, scale: usize) -> Result<Vec<u8>> {
-        self.lens_canvas().to_png_default(scale.max(1))
+        self.lens_canvas()?.to_png_default(scale.max(1))
     }
 
     pub fn drain_events(&mut self) -> Vec<DeviceEvent> {
@@ -3428,6 +3453,61 @@ impl G2ExecutorAdapter {
         }
         std::fs::read(self.run_dir.join(prefix)).ok()
     }
+}
+
+/// The payload keys `G2ExecutorAdapter::inject` reads for `kind`, or `None` for a kind it does
+/// not take. `inject` ignores other keys, so a test scenario checks its payloads against this.
+pub(super) fn payload_keys(kind: &str) -> Option<&'static [&'static str]> {
+    Some(match kind {
+        "pin" | "gpio" => &["pin", "high"],
+        "gpio_bank" | "bank" => &["bank", "bits"],
+        "touch" | "touch_pin" => &[
+            "pin", "high", "action", "gesture", "hex", "mask", "prox", "diff_x", "diffx", "speed",
+        ],
+        "gesture" | "touch_gesture" => &[
+            "action", "gesture", "hex", "mask", "prox", "diff_x", "diffx", "speed",
+        ],
+        "swipe" => &[
+            "direction", "action", "hex", "mask", "prox", "diff_x", "diffx", "speed",
+        ],
+        "tap" | "click" | "double" | "double_tap" | "double_click" | "long" | "long_press"
+        | "hold" | "click_then_long" | "tap_then_long" | "swipe_left" | "swipe_right"
+        | "slide_left" | "slide_right" | "swipe_up" | "swipe_down" | "scroll_up"
+        | "scroll_down" | "press" | "touch_down" | "release" | "touch_up" | "triple"
+        | "triple_click" | "deca_click" | "touch_error" => {
+            &["hex", "mask", "prox", "diff_x", "diffx", "speed"]
+        }
+        "input" | "sinput" | "input_event" => {
+            &["device", "dev", "event", "event_id", "value", "display"]
+        }
+        "imu_reg" | "als_reg" | "i2c_reg" => &["iom", "addr", "device", "reg", "value"],
+        "als" | "light" | "ambient_light" => &["lux", "light", "value"],
+        "imu" | "imu_report" => &["pitch"],
+        "head_up" | "headup" | "head_up_event" | "head_down" | "headdown" | "head_down_event" => {
+            &["angle"]
+        }
+        "battery" | "battery_update" => &["soc", "left", "right", "charging"],
+        "charging" | "charge" => &["charging", "value"],
+        "mic_gain" => &["gain"],
+        "mic" | "mic_pcm" | "mic_frame" | "audio_frame" => &[
+            "lens", "data", "pcm", "payload", "bytes", "hex", "base64", "b64", "frames", "frame",
+            "format", "frame_format", "encoding", "pcm_format", "path", "route", "peripheral",
+            "clear",
+        ],
+        "codec_uart" | "codec_rx" | "uart3" => &["hex", "text"],
+        "hey_even" | "hi_even" | "wake" | "wake_word" | "evenai_wake" => &["keyword"],
+        "case_lid" | "case" => &["event", "lid_status"],
+        "case_insert" => &[
+            "soc", "charging", "lid_status", "positive_contact", "return_contact", "lens",
+        ],
+        "case_status_poll" => &["soc", "charging", "lid_status"],
+        "case_remove" | "ota_reboot" | "phone_disconnected" | "ota_storage_capture" => &["lens"],
+        "uart" => &["index", "hex", "text"],
+        "shell" => &["line", "command", "lens"],
+        "display_dump" => &[],
+        "advance" => &["ms"],
+        _ => return None,
+    })
 }
 
 impl Drop for G2ExecutorAdapter {
