@@ -139,13 +139,15 @@ jobs:
           sim_json=$(xcrun simctl list devices available --json)
           sim_id=$(python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; phones=[x for k,v in d.items() if ".iOS-" in k for x in v if x.get("isAvailable") and x["name"].startswith("iPhone")]; phones.sort(key=lambda x: x["state"] != "Booted"); print(phones[0]["udid"] if phones else "")' <<< "$sim_json")
           test -n "$sim_id" || { echo 'No available iPhone simulator'; exit 1; }
+          # Release builds every architecture unless ARCHS is set, and a booted simulator takes CPU
+          # from the build, so it starts only when the app is ready.
+          xcodebuild -workspace OddRealities.xcworkspace -scheme OddRealities -configuration Release -destination "platform=iOS Simulator,id=$sim_id" -derivedDataPath "$RUNNER_TEMP/odd-example-ios" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+          app=$(find "$RUNNER_TEMP/odd-example-ios/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)
+          test -n "$app" || { echo 'No simulator app produced'; exit 1; }
           if ! xcrun simctl list devices booted | grep -Fq "$sim_id"; then
             xcrun simctl boot "$sim_id"
           fi
           xcrun simctl bootstatus "$sim_id" -b
-          xcodebuild -workspace OddRealities.xcworkspace -scheme OddRealities -configuration Release -destination "platform=iOS Simulator,id=$sim_id" -derivedDataPath "$RUNNER_TEMP/odd-example-ios" CODE_SIGNING_ALLOWED=NO build
-          app=$(find "$RUNNER_TEMP/odd-example-ios/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)
-          test -n "$app" || { echo 'No simulator app produced'; exit 1; }
           xcrun simctl install "$sim_id" "$app"
           xcrun simctl launch "$sim_id" com.oddrealities.example
       - if: always()
