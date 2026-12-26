@@ -529,8 +529,8 @@ const glassApps = [
     { action: 'action-glassapps-r1-health-hrv-test', expect: [r1(2, 4, 4)] },
     { action: 'action-glassapps-r1-health-vivo-test', expect: [r1(2, 8, 2)] },
     { action: 'action-glassapps-r1-health-force-awake-sleep', expect: [r1(2, 6, 2, { silent: true })] },
-    { action: 'action-glassapps-r1-health-sport-start', outcome: 'unsupported_by_emulator', reason: 'The pinned R1 firmware lacks sportRunCtrl.', expect: [sectionText('health-device', 'Sport run start (cmd7/sub0) is unsupported by R1 firmware 2.5.0.0005')] },
-    { action: 'action-glassapps-r1-health-sport-stop', outcome: 'unsupported_by_emulator', reason: 'The pinned R1 firmware lacks sportRunCtrl.', expect: [sectionText('health-device', 'Sport run stop (cmd7/sub1) is unsupported by R1 firmware 2.5.0.0005')] },
+    { action: 'action-glassapps-r1-health-sport-start', outcome: 'unsupported_by_emulator', reason: 'No supported R1 firmware acknowledges sportRunCtrl in the emulator, so the app refuses to send it.', expect: [sectionText('health-device', 'Sport run start (cmd7/sub0) is unsupported by the Example for R1')] },
+    { action: 'action-glassapps-r1-health-sport-stop', outcome: 'unsupported_by_emulator', reason: 'No supported R1 firmware acknowledges sportRunCtrl in the emulator, so the app refuses to send it.', expect: [sectionText('health-device', 'Sport run stop (cmd7/sub1) is unsupported by the Example for R1')] },
     {
       action: 'action-glassapps-r1-health-analyze-raw',
       reason: 'Analyzes the saved RAW frames on the phone; no message goes to the ring.',
