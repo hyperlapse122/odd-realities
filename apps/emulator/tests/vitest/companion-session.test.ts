@@ -1,6 +1,6 @@
 import WebSocket from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
-import { EmulatorGattTransport } from '../../../example/src/transport/emulator-gatt-transport.ts';
+import { EmulatorGattTransport } from '../../../example-react-native/src/transport/emulator-gatt-transport.ts';
 import {
   deviceClock,
   CompanionSession,
@@ -9,7 +9,7 @@ import {
 } from '@hyperlapse122/odd-realities-react-native/session';
 import { openEmulator, type Emulator } from '../../src/index.ts';
 import { startGattBridge, type GattBridgeServer } from '../../src/gatt-bridge.ts';
-import { verifyEmulatorEvidence } from '../../../example/scripts/emulator-evidence.mjs';
+import { verifyEmulatorEvidence } from '../../../example-react-native/scripts/emulator-evidence.mjs';
 import { DUAL, G2_251_BUNDLE, R1_251, R1_ONLY } from './renode.ts';
 
 const cleanups: Array<() => Promise<void> | void> = [];

@@ -10,5 +10,5 @@ regexes = ['''^(dGhlIHNhbXBsZSBub25jZQ==|AM84kIZkAWQJAAAACA0Ap1sB)$''']
 [[allowlists]]
 description = "Repeated hexadecimal digit test patterns"
 condition = "AND"
-paths = ['''apps/example-react-native/e2e/action-matrix\.mjs$''', '''examples/android/app/src/test/java/com/even/kotlin/protocol/RingProtocolTest\.kt$''', '''packages/protocol/tests/ring-protocol\.test\.ts$''']
+paths = ['''apps/example(-react-native)?/e2e/action-matrix\.mjs$''', '''examples/android/app/src/test/java/com/even/kotlin/protocol/RingProtocolTest\.kt$''', '''packages/protocol/tests/ring-protocol\.test\.ts$''']
 regexes = ['''^0123456789abcdef$''']

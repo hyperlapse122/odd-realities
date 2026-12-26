@@ -8,13 +8,13 @@ import { DeviceKind, DevCfgCmd, DevCfgProto } from '../../../../packages/protoco
 import { G2FrameCodec } from '../../../../packages/protocol/src/g2/frame.ts';
 import { GATT_UUIDS } from '@hyperlapse122/odd-realities-protocol/transport';
 import type { ScannedDevice } from '@hyperlapse122/odd-realities-react-native/transport';
-import { EmulatorGattTransport } from '../../../example/src/transport/emulator-gatt-transport.ts';
+import { EmulatorGattTransport } from '../../../example-react-native/src/transport/emulator-gatt-transport.ts';
 import { deviceClock } from '@hyperlapse122/odd-realities-react-native/session';
 import { EvenOta } from '@hyperlapse122/odd-realities-protocol';
-import { DEFAULT_FIRMWARE_PINS } from '../../../example/src/features/health/firmware/verify.ts';
-import { G2OtaTransfer } from '../../../example/src/features/health/firmware/g2-ota.ts';
-import { FirmwareProvisioner } from '../../../example/src/features/health/firmware/cache.ts';
-import { startEmulatorBridgeFixture } from '../../../example/scripts/emulator-bridge-fixture.mjs';
+import { DEFAULT_FIRMWARE_PINS } from '../../../example-react-native/src/features/health/firmware/verify.ts';
+import { G2OtaTransfer } from '../../../example-react-native/src/features/health/firmware/g2-ota.ts';
+import { FirmwareProvisioner } from '../../../example-react-native/src/features/health/firmware/cache.ts';
+import { startEmulatorBridgeFixture } from '../../../example-react-native/scripts/emulator-bridge-fixture.mjs';
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); });

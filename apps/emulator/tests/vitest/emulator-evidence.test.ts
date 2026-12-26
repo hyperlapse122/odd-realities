@@ -14,7 +14,7 @@ import {
   verifyEmulatorEvidence,
   decodeEvidenceFrames,
   type EmulatorEvidenceSummary,
-} from '../../../example/scripts/emulator-evidence.mjs';
+} from '../../../example-react-native/scripts/emulator-evidence.mjs';
 
 interface WireEvent {
   seq: number;

@@ -24,13 +24,13 @@ import {
   EmulatorGattTransport,
   EmulatorGattConnection,
   EmulatorGattTransportError,
-} from '../../../example/src/transport/emulator-gatt-transport.ts';
-import { EMULATOR_GATT_DEFAULT_CONFIG } from '../../../example/src/transport/emulator-gatt-types.ts';
+} from '../../../example-react-native/src/transport/emulator-gatt-transport.ts';
+import { EMULATOR_GATT_DEFAULT_CONFIG } from '../../../example-react-native/src/transport/emulator-gatt-types.ts';
 import type {
   EmulatorGattTransportConfig,
   EmulatorGattTransportOptions,
   EmulatorGattWebSocket,
-} from '../../../example/src/transport/emulator-gatt-types.ts';
+} from '../../../example-react-native/src/transport/emulator-gatt-types.ts';
 import type {
   GattConnection,
   GattNotification,
