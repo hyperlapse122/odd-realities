@@ -87,6 +87,11 @@ jobs:
       - run: pnpm --dir apps/example-lynx build
       - run: pnpm --dir apps/example-lynx parity:check
       - if: runner.os == 'Linux'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - if: runner.os == 'Linux'
         working-directory: apps/example-lynx/android
         run: ./gradlew :app:assembleDebug
       - if: runner.os == 'macOS'
