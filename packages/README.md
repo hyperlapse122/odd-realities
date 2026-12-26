@@ -10,7 +10,11 @@ without loading the platform runtime.
 
 The SDK session owns multi-device snapshots, authentication, pairing, time sync,
 retries and event delivery. The example owns target selection, storage,
-UI, audio, notifications and optional local providers. The emulator bridge
-adapter stays with the example. Neither package imports these consumers.
+UI, audio, notifications and optional local providers. The [Lynx package](lynx/README.md) adapts a background-thread native module
+to the same manager contract. The [shared sources](shared/) contain the
+session, GATT transport, and emulator WebSocket client. Each adapter builds
+these sources into its own archive. This keeps the original RN import paths
+and avoids an additional runtime package. A shared source change needs a
+release of each affected adapter. Neither adapter imports an example app.
 The Rust emulator uses a separate wire table for cross-implementation tests.
 Changes to protocol tags must be checked against both implementations.

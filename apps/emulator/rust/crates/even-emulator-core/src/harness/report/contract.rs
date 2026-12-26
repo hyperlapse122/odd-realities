@@ -1,6 +1,6 @@
 //! The test harness and the example app's action matrix write one report format. Both are held to
 //! `tests/fixtures/report-contract.json`; the matrix's half is
-//! `apps/example/tests/matrix/report-contract.test.mjs`.
+//! `apps/example-react-native/tests/matrix/report-contract.test.mjs`.
 
 use super::{Firmware, Image, Mode, Report, SavedFiles, Stop, aggregate};
 use crate::harness::{Outcome, Signal, Source, StepResult};

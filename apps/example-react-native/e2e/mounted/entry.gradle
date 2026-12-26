@@ -1,0 +1,10 @@
+beforeProject { project ->
+  if (project.path == ':app' && new File(project.projectDir, '../../matrix-src/matrix-entry.js').exists()) {
+    project.plugins.withId('com.android.application') {
+      project.androidComponents.finalizeDsl { android ->
+        android.defaultConfig.applicationIdSuffix = '.matrix'
+        project.extensions.getByName('react').entryFile.set(project.file('../../matrix-src/matrix-entry.js'))
+      }
+    }
+  }
+}

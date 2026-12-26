@@ -50,3 +50,11 @@ agents.lock
 wire.json
 proto_schema_raw.json
 proto_enums.json
+
+/packages/lynx/dist/
+/apps/example-lynx/dist/
+/packages/*/.adapter-*/
+/apps/example-lynx/src/shared/
+/apps/example-lynx/android/app/.cxx/
+/apps/example-lynx/ios/Generated/
+/apps/example-lynx/dist-matrix/

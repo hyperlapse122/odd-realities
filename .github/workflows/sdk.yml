@@ -65,6 +65,42 @@ jobs:
       - run: pnpm --filter @odd-realities/example typecheck
       - run: pnpm --filter @odd-realities/example test
       - run: pnpm --filter @odd-realities/example parity:check
+  lynx:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/workspace
+      - run: pnpm build
+      - run: pnpm --dir packages/lynx exec tsc -p tsconfig.json
+      - run: pnpm --dir packages/react-native test
+      - run: pnpm --dir packages/lynx test
+      - run: node scripts/adapter-parity.mjs
+      - run: bash scripts/lynx-consumer.sh
+      - run: pnpm --dir apps/example-lynx typecheck
+      - run: pnpm --dir apps/example-lynx build
+      - run: pnpm --dir apps/example-lynx parity:check
+      - if: runner.os == 'Linux'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - if: runner.os == 'Linux'
+        working-directory: apps/example-lynx/android
+        run: ./gradlew :app:assembleDebug
+      - if: runner.os == 'macOS'
+        working-directory: apps/example-lynx/ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          pod install
+          xcodebuild -workspace OddRealitiesLynx.xcworkspace -scheme OddRealitiesLynx -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
   emulator:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -106,7 +142,7 @@ jobs:
         run: pnpm build
       - name: Build example on Android
         if: matrix.app == 'example' && matrix.platform == 'android'
-        working-directory: apps/example
+        working-directory: apps/example-react-native
         run: |
           pnpm exec expo prebuild --platform android --no-install
           cd android
@@ -124,7 +160,7 @@ jobs:
           grep -q '^application-debuggable$' <<< "$debug_badging"
       - name: Build example on iOS
         if: matrix.app == 'example' && matrix.platform == 'ios'
-        working-directory: apps/example
+        working-directory: apps/example-react-native
         run: |
           pnpm exec expo prebuild --platform ios --no-install
           cd ios
@@ -132,7 +168,7 @@ jobs:
           xcodebuild -workspace OddRealities.xcworkspace -scheme OddRealities -configuration Debug -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
       - name: Launch example on an iOS simulator
         if: matrix.app == 'example' && matrix.platform == 'ios'
-        working-directory: apps/example/ios
+        working-directory: apps/example-react-native/ios
         shell: bash
         run: |
           set -euo pipefail

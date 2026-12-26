@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGES = ('protocol', 'react-native')
+PACKAGES = ('protocol', 'react-native', 'lynx')
 NUMBER = r'(?:0|[1-9][0-9]*)'
 PRE_TAG = r'[a-zA-Z][a-zA-Z0-9-]*'
 VERSION = re.compile(rf'{NUMBER}\.{NUMBER}\.{NUMBER}(?:-(?P<tag>{PRE_TAG})\.{NUMBER})?')
@@ -23,6 +23,8 @@ def package_records(revision=None):
     manifests = {}
     for package in PACKAGES:
         path = f'packages/{package}/package.json'
+        if revision and package == 'lynx' and not git('ls-tree', '--name-only', revision, path):
+            continue
         manifest = json.loads(git('show', f'{revision}:{path}') if revision else (ROOT / path).read_text())
         name = manifest['name']
         version = manifest['version']
@@ -39,6 +41,8 @@ def package_records(revision=None):
     peer = manifests['react-native']['peerDependencies'][protocol['name']]
     if peer != protocol['version']:
         raise ValueError(f'React Native must pin its protocol peer to {protocol["version"]}')
+    if 'lynx' in manifests and manifests['lynx']['peerDependencies'][protocol['name']] != protocol['version']:
+        raise ValueError('Lynx must pin its protocol peer')
     return records
 
 
@@ -52,7 +56,7 @@ def release_plan(tag, published):
     baseline = package_records(previous)
     records = package_records()
     selected = {key: record for key, record in records.items()
-                if record['version'] != baseline[key]['version']}
+                if key not in baseline or record['version'] != baseline[key]['version']}
     if not selected:
         raise ValueError(f'No SDK package versions changed since {previous}')
 

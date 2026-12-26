@@ -17,4 +17,4 @@ Documentation priorities:
 1. `protocols/` and `knowledge/specs/` are the baseline for the wire protocol. `firmware/` is the baseline for firmware internal addresses, handlers, and storage. When a discrepancy with the app documentation is confirmed, record both sides.
 2. `implementation/` explains how to carry that knowledge into the app.
 3. The early notes in `history/` are records from their time, and points that differ from the current baseline are marked with a banner. The current implementation baseline is `protocols/communication.md`, `protocols/gomore.md`, and `protocols/firmware-ota.md`.
-4. `apps/example/` is a reference implementation. When the documentation and the app differ, fix the documentation first and then match the app to it.
+4. `apps/example-react-native/` is a reference implementation. When the documentation and the app differ, fix the documentation first and then match the app to it.

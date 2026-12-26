@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { startEmulatorBridgeFixture } from '../../../example/scripts/emulator-bridge-fixture.mjs';
+import { startEmulatorBridgeFixture } from '../../../example-react-native/scripts/emulator-bridge-fixture.mjs';
 
 describe('emulator bridge fixture launcher', () => {
   it('starts a firmware raw-GATT bridge, returns startup config and writes token-free evidence, then stops cleanly', async () => {

@@ -1,0 +1,60 @@
+{
+  "name": "@hyperlapse122/odd-realities-lynx",
+  "version": "0.1.0-next.0",
+  "description": "Lynx BLE transport for Even G2 and R1",
+  "author": "Odd Realities contributors",
+  "homepage": "https://github.com/hyperlapse122/odd-realities",
+  "license": "Apache-2.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "android/build.gradle",
+    "android/src/main",
+    "ios/*.{h,m,mm,swift}",
+    "*.podspec",
+    "CHANGELOG.md",
+    "NOTICE.md",
+    "LICENSE",
+    "LICENSE-DOCS"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./transport": {
+      "types": "./dist/transport.d.ts",
+      "default": "./dist/transport.js"
+    },
+    "./session": {
+      "types": "./dist/session/index.d.ts",
+      "default": "./dist/session/index.js"
+    },
+    "./emulator": {
+      "types": "./dist/emulator/index.d.ts",
+      "default": "./dist/emulator/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node ../../scripts/build-adapter.mjs",
+    "prepack": "pnpm run build",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "peerDependencies": {
+    "@hyperlapse122/odd-realities-protocol": "0.1.0-next.0"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "@hyperlapse122/odd-realities-protocol": "workspace:*"
+  },
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hyperlapse122/odd-realities.git",
+    "directory": "packages/lynx"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

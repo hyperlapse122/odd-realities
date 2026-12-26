@@ -10,7 +10,7 @@ This repository does **not vendor the public repositories below wholesale.** It 
 | `G1_Extended` | https://github.com/LabbeSimon/G1_Extended | `602d7c9854e8b374e26af61ad3569110f471fc94` | EUPL-1.2 | G1 Nordic UART protocol/notification/allowlist documentation | G1 is out of support. Knowledge is preserved only in [legacy-g1.md](../history/legacy-g1.md) |
 | `even_glasses` | https://github.com/emingenc/even_glasses | `b3fac76fd9b81635cb5f5246fa6ee80538221fb5` | GPL-3.0 | Early G2 text/image/display reference | Code not copied |
 | `even-realities-dev-studio` | https://github.com/chuzrodriguez-coder/even-realities-dev-studio | `96ac1aab0434b3a5a4928a7393516fb7d9b1ca68` | No license file | Early reference clone; no code or documentation directly adopted | License unknown; do not reuse code |
-| `liblc3` | https://github.com/google/liblc3 | `f9c127fd35975a0494b9e187589501ee984dc4b6` | Apache-2.0 | LC3 decoder C source. Used in Expo module `apps/example/modules/even-lc3/cpp/liblc3/` and legacy Android JNI build | Module includes a license copy (`apps/example/modules/even-lc3/cpp/liblc3/LICENSE`) |
+| `liblc3` | https://github.com/google/liblc3 | `f9c127fd35975a0494b9e187589501ee984dc4b6` | Apache-2.0 | LC3 decoder C source. Used in Expo module `apps/example-react-native/modules/even-lc3/cpp/liblc3/` and legacy Android JNI build | Module includes a license copy (`apps/example-react-native/modules/even-lc3/cpp/liblc3/LICENSE`) |
 | `men-g2-ble-gateway` | https://github.com/gpsnmeajp/men-g2-ble-gateway | `ea00f2b56754368946d7cb53ff4f8c43b17745c8` | MIT (repository), internal `liblc3` is separate | Early G2 gateway/microphone reference | Code not copied |
 
 ## Analysis tool sources

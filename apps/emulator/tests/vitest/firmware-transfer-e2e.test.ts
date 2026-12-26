@@ -1,30 +1,30 @@
 import { readFile } from 'node:fs/promises';
 import { afterEach, describe, expect, it } from 'vitest';
 import { G2OtaProto, R1DfuProto } from '@hyperlapse122/odd-realities-protocol';
-import { EmulatorGattTransport } from '../../../example/src/transport/emulator-gatt-transport.ts';
+import { EmulatorGattTransport } from '../../../example-react-native/src/transport/emulator-gatt-transport.ts';
 import { deviceClock } from '@hyperlapse122/odd-realities-react-native/session';
 import type { ScannedDevice } from '@hyperlapse122/odd-realities-react-native/transport';
-import { G2OtaTransfer, type G2OtaLogEvent } from '../../../example/src/features/health/firmware/g2-ota.ts';
-import { R1DfuTransfer, type R1DfuLogEvent } from '../../../example/src/features/health/firmware/r1-dfu.ts';
+import { G2OtaTransfer, type G2OtaLogEvent } from '../../../example-react-native/src/features/health/firmware/g2-ota.ts';
+import { R1DfuTransfer, type R1DfuLogEvent } from '../../../example-react-native/src/features/health/firmware/r1-dfu.ts';
 import type {
   FirmwareConnection,
   FirmwareTransportPort,
-} from '../../../example/src/features/health/firmware/transport.ts';
+} from '../../../example-react-native/src/features/health/firmware/transport.ts';
 import {
   buildTestFirmwareFixture,
   createTestProvisioner,
   type TestFirmwareFixture,
-} from '../../../example/tests/features/health/fixtures.ts';
+} from '../../../example-react-native/tests/features/health/fixtures.ts';
 import {
   startEmulatorBridgeFixture,
   type EmulatorBridgeFixture,
-} from '../../../example/scripts/emulator-bridge-fixture.mjs';
-import { FirmwareProvisioner } from '../../../example/src/features/health/firmware/cache.ts';
+} from '../../../example-react-native/scripts/emulator-bridge-fixture.mjs';
+import { FirmwareProvisioner } from '../../../example-react-native/src/features/health/firmware/cache.ts';
 import {
   DEFAULT_FIRMWARE_PINS,
   PREVIOUS_R1_FIRMWARE_PINS,
   PinnedFirmwareVerifier,
-} from '../../../example/src/features/health/firmware/verify.ts';
+} from '../../../example-react-native/src/features/health/firmware/verify.ts';
 import { R1_APPLICATION, R1_INIT_PACKET } from './renode.ts';
 
 // The app's real G2OtaTransfer and R1DfuTransfer, over the app's raw-GATT

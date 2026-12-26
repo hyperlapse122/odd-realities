@@ -19,14 +19,18 @@ def check(path):
         records = package_records()
         protocol = records['protocol']
         sdk = manifest['name'] == records['react-native']['name']
-        expected = records['react-native'] if sdk else protocol
+        lynx = manifest['name'] == records['lynx']['name']
+        expected = records['lynx'] if lynx else records['react-native'] if sdk else protocol
+        lynx_files = {'package/OddBle.podspec', 'package/ios/OddBle.h', 'package/ios/OddBle.m',
+                      'package/android/build.gradle', 'package/android/src/main/AndroidManifest.xml',
+                      'package/android/src/main/java/com/oddrealities/lynx/OddBleModule.java'}
         if manifest['name'] != expected['name']:
             raise ValueError('unexpected package')
         if 'workspace:' in str(manifest) or 'catalog:' in str(manifest):
             raise ValueError('unresolved workspace metadata')
         for member in tar:
             if not member.isfile() or not (re.fullmatch(common, member.name) or
-                                          sdk and re.fullmatch(native, member.name)):
+                                          sdk and re.fullmatch(native, member.name) or lynx and member.name in lynx_files):
                 raise ValueError(member.name)
             problems = inspect(member.name, tar.extractfile(member).read())
             if problems:
@@ -39,7 +43,7 @@ def check(path):
             raise ValueError('dist-tag must come from the Changesets release state')
         if manifest['version'] != expected['version'] or Path(path).name != expected['archive']:
             raise ValueError('archive does not match its SDK package manifest')
-        if sdk and manifest['peerDependencies'][protocol['name']] != protocol['version']:
+        if (sdk or lynx) and manifest['peerDependencies'][protocol['name']] != protocol['version']:
             raise ValueError('protocol version mismatch')
         required = {'package/LICENSE', 'package/LICENSE-DOCS', 'package/README.md',
                     'package/CHANGELOG.md', 'package/NOTICE.md'}
@@ -48,7 +52,9 @@ def check(path):
                              'package/ios/EvenDiscoveryModule.swift', 'package/android/build.gradle'])
             for name in ('EvenDiscovery', 'EvenBond'):
                 required.add(f'package/android/src/main/java/expo/modules/{name.lower()}/{name}Module.kt')
-        for entry in ['.', './transport'] + (['./session'] if sdk else []):
+        if lynx:
+            required.update(lynx_files)
+        for entry in ['.', './transport'] + (['./session', './emulator'] if sdk or lynx else []):
             for condition in ('types', 'default'):
                 required.add('package/' + manifest['exports'][entry][condition].removeprefix('./'))
         if required - names:

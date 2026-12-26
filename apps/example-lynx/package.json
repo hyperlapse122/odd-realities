@@ -1,0 +1,28 @@
+{
+  "name": "@odd-realities/example-lynx",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "parity:check": "node verify-parity.mjs",
+    "build": "node prepare-shared.mjs && rspeedy build",
+    "dev": "node prepare-shared.mjs && rspeedy dev",
+    "typecheck": "node prepare-shared.mjs && tsc --noEmit"
+  },
+  "dependencies": {
+    "@hyperlapse122/odd-realities-lynx": "workspace:*",
+    "@hyperlapse122/odd-realities-protocol": "workspace:*",
+    "@lynx-js/react": "0.130.2",
+    "abort-controller": "^3.0.0",
+    "core-js": "^3.52.0",
+    "fflate": "^0.8.4"
+  },
+  "devDependencies": {
+    "@lynx-js/react-rsbuild-plugin": "0.22.10",
+    "@lynx-js/rspeedy": "0.19.6",
+    "@lynx-js/types": "4.5.0",
+    "@rsbuild/core": "^2.0.0",
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.0"
+  }
+}

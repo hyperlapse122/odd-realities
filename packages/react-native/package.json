@@ -32,10 +32,15 @@
     "./session": {
       "types": "./dist/session/index.d.ts",
       "default": "./dist/session/index.js"
+    },
+    "./emulator": {
+      "types": "./dist/emulator/index.d.ts",
+      "default": "./dist/emulator/index.js"
     }
   },
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
+    "build": "node ../../scripts/build-adapter.mjs",
+    "test": "node --test tests/*.test.mjs",
     "prepack": "pnpm run build"
   },
   "peerDependencies": {

@@ -7,7 +7,7 @@ devices. Everything that is only needed to inspect the devices (events, logs, th
 console, the snapshot, scenarios) lives in separate windows that the Window menu opens.
 
 The same process serves the raw-GATT WebSocket bridge (`docs/gatt-bridge.md`) on the LAN and
-advertises it over DNS-SD, so the Expo app (`apps/example`) on a simulator or a phone connects to
+advertises it over DNS-SD, so the Expo app (`apps/example-react-native`) on a simulator or a phone connects to
 the running devices with the pairing code shown in the device window.
 
 ## Design

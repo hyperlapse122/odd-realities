@@ -388,7 +388,7 @@ Cmd constants (from the official schema, `EvenHubCmd`):
 - **Statistics**: `handleG2MicPacket` reflects packet count, accumulated bytes, last seq, first 24B hex of the last packet, and receive time in state.
   - A `0xCD` (new session) frame resets the seq comparison and increments the resync count.
   - For `0xCC` frames, a difference of 1..127 from the expected seq is counted as a loss; duplicates (seq==last) and backward jumps are not counted as losses.
-- **LC3→PCM decoding implemented**: matching the official app's `flutter_ezw_lc3`, `liblc3` is built with the NDK via JNI from source for both ABIs (`cpp/even_lc3_jni.c`; shared C source now lives in `apps/example/modules/even-lc3/cpp/liblc3/`). `Lc3Decoder(dtUs=10000, srHz=16000)` decodes the five 40B LC3 frames at the start of a 200B packet into 160 S16LE samples (320B) per frame and stores them in a 256KB ring buffer (`micPcmBytes/micPcmFrames/micPcmLastHex/micPcmError`). Speech recognition itself is a mock.
+- **LC3→PCM decoding implemented**: matching the official app's `flutter_ezw_lc3`, `liblc3` is built with the NDK via JNI from source for both ABIs (`cpp/even_lc3_jni.c`; shared C source now lives in `apps/example-react-native/modules/even-lc3/cpp/liblc3/`). `Lc3Decoder(dtUs=10000, srHz=16000)` decodes the five 40B LC3 frames at the start of a 200B packet into 160 S16LE samples (320B) per frame and stores them in a 256KB ring buffer (`micPcmBytes/micPcmFrames/micPcmLastHex/micPcmError`). Speech recognition itself is a mock.
 - **Heartbeat**: if the EvenHub 5-second keepalive and DevCfg 15-second heartbeat are not maintained, the firmware can clean up the plugin task and the stream can stop.
 
 ### 3.8 Other G2 services catalog (2.5.0 final implementation basis)

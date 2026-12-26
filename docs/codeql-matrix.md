@@ -3,7 +3,7 @@
 ## Alert 10, regular expression supplied to `--only`
 
 The CLI accepts a JavaScript regular expression intentionally. The documented examples in
-`apps/example/README.md` include substring and anchored matches. `matrix-parallel.mjs`
+`apps/example-react-native/README.md` include substring and anchored matches. `matrix-parallel.mjs`
 passes its own `--only` argument as an individual child-process argument. No workflow under
 `.github/workflows` currently supplies this flag. A caller can nevertheless supply a pattern
 that takes excessive time to match.
@@ -12,7 +12,7 @@ The selector now runs the same JavaScript regular expression against the action 
 The host terminates that worker after two seconds and reports an error. Invalid expressions also
 fail. This keeps lookaheads, alternation and existing patterns while placing a time bound on the
 whole filtering operation. Selection occurs before the output directory is cleared. The tests in
-`apps/example/tests/matrix/filter-driver.test.ts` cover selection, invalid syntax and a pattern
+`apps/example-react-native/tests/matrix/filter-driver.test.ts` cover selection, invalid syntax and a pattern
 that does not finish within its limit.
 
 ## Alert 6, result sequence used to select a callback

@@ -9,7 +9,7 @@
     "test:scripts": "node --test scripts/*.test.mjs",
     "emulator:test": "cargo run -q -p even-emulator-cli -- test",
     "emulator:attend": "bash apps/emulator/scripts/gpui-dev.sh --attend",
-    "build": "pnpm --filter @hyperlapse122/odd-realities-protocol build && pnpm --filter @hyperlapse122/odd-realities-react-native build"
+    "build": "pnpm --filter @hyperlapse122/odd-realities-protocol build && pnpm --filter @hyperlapse122/odd-realities-react-native build && pnpm --filter @hyperlapse122/odd-realities-lynx build"
   },
   "keywords": [],
   "author": "",
