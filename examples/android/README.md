@@ -1,6 +1,6 @@
 # Even Kotlin: example Android app
 
-This is an independent reference implementation of a companion app for Even Realities G2 (glasses) + R1 (ring), for interoperability testing. It is not the official app (`com.even.sg`) and is not affiliated with or endorsed by Even Realities. It ports the analysis results for the official app `com.even.sg` 2.5.0 and G2 2.5.0.14 / R1 2.5.0.0005 firmware into pure Kotlin + Jetpack Compose. It contains 0 Java source files. **This historical native app is a protocol research and regression reference. The React Native example is in `apps/example` and the portable protocol package is in `packages/protocol`.** The protocol compatibility reference for the wire protocol is [knowledge/docs/protocols/communication.md](../../knowledge/docs/protocols/communication.md), [gomore.md](../../knowledge/docs/protocols/gomore.md), and [firmware-ota.md](../../knowledge/docs/protocols/firmware-ota.md), and the schema is in [knowledge/specs/proto/README.md](../../knowledge/specs/proto/README.md).
+This is an independent reference implementation of a companion app for Even Realities G2 (glasses) + R1 (ring), for interoperability testing. It is not the official app (`com.even.sg`) and is not affiliated with or endorsed by Even Realities. It ports the analysis results for the official app `com.even.sg` 2.5.0 and G2 2.5.0.14 / R1 2.5.0.0005 firmware into pure Kotlin + Jetpack Compose. It contains 0 Java source files. **This historical native app is a protocol research and regression reference. The React Native example is in `apps/example-react-native` and the portable protocol package is in `packages/protocol`.** The protocol compatibility reference for the wire protocol is [knowledge/docs/protocols/communication.md](../../knowledge/docs/protocols/communication.md), [gomore.md](../../knowledge/docs/protocols/gomore.md), and [firmware-ota.md](../../knowledge/docs/protocols/firmware-ota.md), and the schema is in [knowledge/specs/proto/README.md](../../knowledge/specs/proto/README.md).
 
 The main scenario is **simultaneous use of G2 (right R command channel + left L microphone) and R1**. G1 is not supported. There is no Even account, login, token, or session concept, and translation, weather, calendar, notes, quicklist, Even AI/ASR responses, and GoMore health data run through local test doubles or built-in engines in the app. BLE/GATT/frames/protobuf/file service/notifications/EvenHub image, IMU, and menu/OTA/DFU/authentication handshake use the same wire protocol as real devices. The app operates from initial pairing without the official app, an account, or an internet connection. Local mocks are test doubles for offline protocol testing. Use this app only with devices you own and in compliance with applicable laws and terms.
 
@@ -57,7 +57,7 @@ A localhost JSON-lines TCP bridge that **shares** the G2 R/L and R1 GATT connect
 The Android build compiles `even_lc3_jni.c` and the repository's vendored
 `google/liblc3` source using CMake 3.22.1 and Android NDK 27.1.12297006. It creates the
 arm64-v8a and x86_64 libraries during the build. The liblc3 source and its
-Apache-2.0 license are in `apps/example/modules/even-lc3/cpp/liblc3`. The build
+Apache-2.0 license are in `apps/example-react-native/modules/even-lc3/cpp/liblc3`. The build
 needs that directory from the same checkout.
 
 ## Build and test
@@ -100,7 +100,7 @@ app/src/main/java/com/even/kotlin/
   mock/       MockBackend
   notify/     NotificationForwardService
   ui/         AppRoot (8 tabs), screens, components, theme
-app/src/main/cpp/                 even_lc3_jni.c (legacy JNI wrapper; liblc3 sources moved to apps/example/modules/even-lc3/cpp/liblc3/)
+app/src/main/cpp/                 even_lc3_jni.c (legacy JNI wrapper; liblc3 sources moved to apps/example-react-native/modules/even-lc3/cpp/liblc3/)
 app/src/main/cpp/CMakeLists.txt  arm64-v8a and x86_64 source build
 app/src/main/assets/              no firmware binaries; metadata lives in knowledge/specs/firmware/
 app/src/test/java/com/even/kotlin/  unit tests 19 files/84 tests
@@ -108,6 +108,6 @@ app/src/test/java/com/even/kotlin/  unit tests 19 files/84 tests
 
 ## Third-party notices
 
-- `liblc3`: Google, Apache-2.0. See `apps/example/modules/even-lc3/cpp/liblc3/` and [LICENSE](../../apps/example/modules/even-lc3/cpp/liblc3/LICENSE).
+- `liblc3`: Google, Apache-2.0. See `apps/example-react-native/modules/even-lc3/cpp/liblc3/` and [LICENSE](../../apps/example-react-native/modules/even-lc3/cpp/liblc3/LICENSE).
 - Firmware binaries remain the property of Even Realities, are not committed or redistributed here, and are downloaded on demand from pinned official URLs after hash verification. Provenance and hashes are in [knowledge/specs/firmware/README.md](../../knowledge/specs/firmware/README.md).
 - Public reference repositories are recorded in [external-repos.md](../../knowledge/docs/reference/external-repos.md).

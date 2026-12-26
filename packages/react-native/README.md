@@ -58,3 +58,7 @@ transport teardown. Treat raw traffic from `observeTraffic` as sensitive.
 The portable session entry also exports experimental feature-owner and test
 helpers. Prefer the session methods above. Application screens, audio playback,
 firmware fetching and the emulator socket adapter stay outside this package.
+
+The `/emulator` entry point exports `EmulatorGattTransport`. Supply the
+bridge URL and token at runtime and pass the transport to CompanionSession.
+The same entry point is available from the Lynx adapter.

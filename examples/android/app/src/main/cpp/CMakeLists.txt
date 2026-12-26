@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(even_lc3 C)
 
-set(LC3_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../../../apps/example/modules/even-lc3/cpp/liblc3")
+set(LC3_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../../../apps/example-react-native/modules/even-lc3/cpp/liblc3")
 add_library(even_lc3 SHARED
     even_lc3_jni.c
     "${LC3_DIR}/attdet.c"

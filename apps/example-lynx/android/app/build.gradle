@@ -1,0 +1,33 @@
+plugins { id 'com.android.application' }
+
+android {
+  if (project.hasProperty("mountedMatrix")) {
+    defaultConfig.applicationIdSuffix ".matrix"
+    sourceSets.debug.java.srcDir "src/matrix/java"
+    sourceSets.debug.manifest.srcFile "src/matrix/AndroidManifest.xml"
+  }
+  externalNativeBuild { cmake { path "src/main/cpp/CMakeLists.txt"; version "3.22.1" } }
+  namespace 'com.oddrealities.example'
+  compileSdk 35
+  ndkVersion '27.1.12297006'
+  buildToolsVersion '36.0.0'
+  defaultConfig {
+    applicationId 'com.oddrealities.example.lynx'
+    minSdk 23
+    targetSdk 35
+  }
+  sourceSets.main.assets.srcDirs = [project.hasProperty('mountedMatrix') ? '../../dist-matrix' : '../../dist']
+}
+
+dependencies {
+  implementation project(':oddlynx')
+  implementation 'org.lynxsdk.lynx:lynx-service-image:4.3.0'
+  implementation 'com.facebook.fresco:fresco:2.6.0'
+  implementation 'org.lynxsdk.lynx:xelement:4.3.0'
+  implementation 'org.lynxsdk.lynx:xelement-input:4.3.0'
+  implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+  implementation 'org.lynxsdk.lynx:lynx:4.3.0'
+  implementation 'org.lynxsdk.lynx:lynx-jssdk:4.3.0'
+  implementation 'org.lynxsdk.lynx:lynx-trace:4.3.0'
+  implementation 'org.lynxsdk.lynx:primjs:4.3.0'
+}

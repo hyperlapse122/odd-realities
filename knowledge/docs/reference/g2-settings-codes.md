@@ -57,7 +57,7 @@ For service 0x09, command 1, paths below start within InfoFromApp (outer field 3
 | 5 | Notifications | 12 | EvenHub |
 | 6 | Conversate | | |
 
-**Numeric inputs.** [Example validation](../../../apps/example/src/features/tools/settings-controller.ts) accepts brightness (1) from 2 to 100, Y (2), X (3) and app page (7) from 0 to 10, head-up angle from 0 to 60 and calibration from 0 to 255. These are client limits. The firmware page log at 0x372f39 supplies no page names.
+**Numeric inputs.** [Example validation](../../../apps/example-react-native/src/features/tools/settings-controller.ts) accepts brightness (1) from 2 to 100, Y (2), X (3) and app page (7) from 0 to 10, head-up angle from 0 to 60 and calibration from 0 to 255. These are client limits. The firmware page log at 0x372f39 supplies no page names.
 
 ## App-specific codes
 
@@ -82,11 +82,11 @@ LC_ALL=C strings -t x "${EVEN_FIRMWARE_CACHE:-$HOME/.cache/odd-realities/firmwar
 
 The Example integration test selects Korean, Never and an imperial format set and checks the outgoing values. The settings harness checks fixed Universe payloads, acknowledgement, and report decoding for every named format code. Separate tests cover preserving unlabelled fields and accepting a later report that differs from the acknowledged write. Run these with `pnpm --filter @odd-realities/example test tests/features/tools/settings.test.ts tests/features/tools/session-settings.test.ts tests/app/app-integration.test.tsx`.
 
-The [Android captures and run notes](../../../apps/example/parity/android/README.md#251-settings-follow-up) identify the build and backend used for each capture. They record native picker selection and a separate Renode run. Firmware readback per option, persistence after reboot on physical G2, and iOS picker captures remain open. Translation mode meanings and the legacy navigation command's equivalence remain unverified.
+The [Android captures and run notes](../../../apps/example-react-native/parity/android/README.md#251-settings-follow-up) identify the build and backend used for each capture. They record native picker selection and a separate Renode run. Firmware readback per option, persistence after reboot on physical G2, and iOS picker captures remain open. Translation mode meanings and the legacy navigation command's equivalence remain unverified.
 
 ### G2 2.5.0.14 firmware trace, 2026-12-23
 
-Run `node apps/example/scripts/action-matrix.mjs node --only 'set-universe|set-language-index|set-dashboard-auto-close|refresh-config'`.
+Run `node apps/example-react-native/scripts/action-matrix.mjs node --only 'set-universe|set-language-index|set-dashboard-auto-close|refresh-config'`.
 All four actions passed with the original firmware in Renode. Event numbers
 refer to run 43113333 and change on replay.
 
@@ -105,4 +105,4 @@ connection cannot infer these formats from the refresh alone.
 The iOS Release run 3f5c13b3 selected Korean,
 Never and
 all five formats in SwiftUI menus.
-The [four checks](../../../apps/example/parity/ios/results.tsv) include a separate console refresh.
+The [four checks](../../../apps/example-react-native/parity/ios/results.tsv) include a separate console refresh.

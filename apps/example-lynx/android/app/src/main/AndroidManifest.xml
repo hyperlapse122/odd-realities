@@ -1,0 +1,26 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <application android:name=".ExampleApplication" android:label="Odd Realities Lynx" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+    <service android:name=".ExampleNotificationListener" android:exported="true"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
+    <receiver android:name=".ExampleAdbReceiver" android:exported="true" android:permission="android.permission.DUMP">
+      <intent-filter>
+        <action android:name="com.even.kotlin.DEBUG_BLE_BRIDGE_START" />
+        <action android:name="com.even.kotlin.DEBUG_BLE_BRIDGE_STOP" />
+      </intent-filter>
+    </receiver>
+    <activity android:name=".MainActivity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

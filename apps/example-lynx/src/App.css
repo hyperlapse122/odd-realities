@@ -1,0 +1,24 @@
+page { background: #f2f5f4; }
+.shell { height: 100%; display: flex; flex-direction: column; padding-top: 34px; padding-bottom: 22px; }
+.stage { flex: 1; min-height: 0; width: 100%; }
+.page { height: 100%; width: 100%; }
+.content { display: flex; flex-direction: column; padding: 12px 18px 32px; gap: 14px; }
+.title { font-size: 32px; font-weight: 700; color: #172c26; margin-bottom: 4px; }
+.heading { font-size: 17px; font-weight: 700; color: #23483d; margin-top: 6px; }
+.block { display: flex; flex-direction: column; gap: 10px; }
+.group { background: #fff; border-radius: 15px; overflow: hidden; display: flex; flex-direction: column; }
+.row { background: #fff; padding: 13px 16px; min-height: 52px; border-radius: 12px; display: flex; flex-direction: row; align-items: center; gap: 12px; }
+.group .row { border-bottom-width: 1px; border-bottom-color: #edf1ef; border-radius: 0; }
+.row-label { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.label { font-size: 16px; font-weight: 600; color: #172c26; }
+.detail { font-size: 14px; line-height: 20px; color: #50665f; }
+.arrow { color: #63847a; font-size: 23px; }
+.error { font-size: 15px; color: #982b28; padding: 10px 16px; }
+.back, .tabs { display: flex; flex-direction: row; align-items: center; min-height: 50px; }
+.back { padding: 0 18px; gap: 20px; }
+.back-link { color: #12634d; font-size: 17px; }
+.back-title { font-size: 17px; font-weight: 600; color: #172c26; }
+.tabs { border-top-width: 1px; border-top-color: #d7e0dc; background: #fff; }
+.tab { flex: 1; min-height: 54px; align-items: center; justify-content: center; }
+.tab-text { padding: 7px 12px; font-size: 15px; color: #50665f; }
+.active { color: #124e40; background: #d8eee6; border-radius: 18px; font-weight: 700; }

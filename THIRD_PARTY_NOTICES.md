@@ -5,7 +5,7 @@ dependencies. No native third-party library is copied into the SDK archives.
 Review the installed dependency metadata with `pnpm -r licenses list`.
 Preserve applicable copyright, license and attribution notices in redistributions.
 
-- [Example audio codec](apps/example/THIRD_PARTY_NOTICES.md) contains Google liblc3
+- [Example audio codec](apps/example-react-native/THIRD_PARTY_NOTICES.md) contains Google liblc3
   sources under Apache-2.0. The [legacy Android build](examples/android/THIRD_PARTY_NOTICES.md)
   uses the same sources. The 31 vendored source files match the revision identified in the example notices.
 - [Emulator notices](apps/emulator/NOTICE.md) cover Renode, g2emu and Rust components.

@@ -88,7 +88,7 @@ follow the devices' clock instead:
 - The bridge counts device time from 0. The count never goes back, also when an emulator resets.
 - `wait_clock { untilMs }` answers `{ timeMs }` once the devices have run to `untilMs`, after every
   notification they sent until then. A client that keeps one outstanding turns the answers into
-  timers. The app does this in `packages/react-native/src/session/device-clock.ts`.
+  timers. The app does this in `packages/shared/session/device-clock.ts`.
 - An older bridge answers `UNKNOWN_COMMAND`, and the client stays on its own clock.
 
 A test harness can also drive the clock. After `Bridge::drive_clock(Some(until_ms))` (Node

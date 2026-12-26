@@ -5,15 +5,18 @@ export class ProtoWriter {
 
   rawVarint(value: bigint): ProtoWriter {
     let current = BigInt.asUintN(64, value);
-    while (true) {
+    // A uint64 has nine full groups of seven bits and at most one final bit.
+    // Bound the loop even on runtimes that sign-extend the high bit on shift.
+    for (let group = 0; group < 9; group++) {
       const low = Number(current & 0x7fn);
       current >>= 7n;
       if (current === 0n) {
         this.out.push(low);
-        break;
+        return this;
       }
       this.out.push(low | 0x80);
     }
+    this.out.push(1);
     return this;
   }
 

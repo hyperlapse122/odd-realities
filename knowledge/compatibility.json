@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-12-24",
+  "updated": "2026-12-26",
   "records": [
     {
       "component": "official-app",
@@ -78,6 +78,13 @@
       "evidence": "packages/react-native/CHANGELOG.md",
       "status": "unverified",
       "notes": "GitHub Packages preview for Even 2.5.1. Physical device compatibility remains unverified."
+    },
+    {
+      "component": "sdk-lynx",
+      "version": "0.1.0-next.0",
+      "evidence": "packages/lynx/CHANGELOG.md",
+      "status": "unverified",
+      "notes": "Android example built and launched. Physical BLE compatibility and the iOS host remain unverified."
     }
   ]
 }

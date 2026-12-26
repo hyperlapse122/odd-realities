@@ -1,0 +1,38 @@
+name: OddRealitiesLynx
+options:
+  bundleIdPrefix: org.oddrealities
+  deploymentTarget:
+    iOS: '13.0'
+targets:
+  OddRealitiesLynx:
+    type: application
+    platform: iOS
+    dependencies:
+      - sdk: PhotosUI.framework
+        weak: true
+    sources:
+      - path: AppDelegate.m
+      - path: ExampleSocket.m
+      - path: ExampleDiscovery.m
+      - path: ExampleAudio.m
+      - path: ExampleGallery.m
+      - path: ExampleFiles.m
+      - path: ../../example-react-native/modules/even-lc3/cpp/even_lc3.c
+      - path: ../../example-react-native/modules/even-lc3/cpp/liblc3
+      - path: ../dist/main.lynx.bundle
+        buildPhase: resources
+    info:
+      path: Generated/Info.plist
+      properties:
+        NSBonjourServices:
+          - _even-emu._tcp
+        NSBluetoothAlwaysUsageDescription: Discover and connect Even Realities glasses and rings.
+        NSLocalNetworkUsageDescription: Connect to a local development emulator.
+        NSMicrophoneUsageDescription: Capture speech for the selected voice feature.
+        NSPhotoLibraryUsageDescription: Choose a picture to send to your glasses.
+        UILaunchScreen: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.oddrealities.lynxexample
+        HEADER_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../../example-react-native/modules/even-lc3/cpp $(SRCROOT)/../../example-react-native/modules/even-lc3/cpp/liblc3"
+        ENABLE_USER_SCRIPT_SANDBOXING: NO

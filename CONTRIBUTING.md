@@ -36,7 +36,7 @@ Use BUILD_ANDROID=1 for a debug APK with Android SDK 37, JDK 17 and
 NDK 27.1.12297006. The script prints its temporary directory so you can
 inspect the installed packages, native registration and bundles. Use BUILD_IOS=1 on macOS
 with Xcode and CocoaPods for native iOS verification. Run the
-[example smoke tests](apps/example/README.md) separately. Firmware-backed
+[example smoke tests](apps/example-react-native/README.md) separately. Firmware-backed
 checks require authorized inputs and the [emulator prerequisites](apps/emulator/README.md).
 With the external cache prepared, run
 `pnpm --filter @hyperlapse122/odd-realities-protocol test:firmware` and
@@ -67,8 +67,8 @@ For a releasable SDK change, run `pnpm changeset` and commit the new file
 under `.changeset/` with your change. Select the affected packages and choose
 a bump for each. Before 1.0, use a minor bump for breaking changes and a
 patch bump for compatible fixes. Write the summary for package consumers.
-Changesets adds the matching protocol peer pin and a React Native release
-when a protocol bump moves outside that pin. App, emulator, and repository
+Changesets updates the protocol peer pins and schedules both adapter releases
+when a protocol bump moves outside their pins. App, emulator, and repository
 tooling changes need a changeset when they change a published SDK package.
 
 ## Prepare and publish an SDK release
@@ -80,7 +80,8 @@ tooling changes need a changeset when they change a published SDK package.
    and package changelogs. Commit the generated updates, including any change
    to `.changeset/pre.json`. Run `pnpm install` to refresh the lockfile if needed.
    Add a compatibility inventory record for each new package version.
-3. Run `pnpm build`, `pnpm test:scripts`, and `bash scripts/consumer.sh` to verify
+3. Run `pnpm build`, `pnpm test:scripts`, `bash scripts/consumer.sh`, and
+   `bash scripts/lynx-consumer.sh` to verify
    package archives and exact peer installation locally. Merge the release PR
    and wait for SDK CI on main to pass.
 4. Create and push one signed `v`-prefixed batch tag at the tested main tip.

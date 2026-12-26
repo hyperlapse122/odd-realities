@@ -1,0 +1,14 @@
+plugins {
+  id 'com.android.library'
+}
+
+android {
+  namespace 'com.oddrealities.lynx'
+  compileSdk 35
+  buildToolsVersion '36.0.0'
+  defaultConfig { minSdk 23 }
+}
+
+dependencies {
+  compileOnly 'org.lynxsdk.lynx:lynx:4.3.0'
+}

@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "noUncheckedIndexedAccess": true,
+    "declaration": true,
+    "noEmitOnError": true,
+    "noEmit": true,
+    "rootDirs": [
+      "src",
+      "../shared"
+    ],
+    "paths": {
+      "@hyperlapse122/odd-realities-protocol": [
+        "../protocol/dist/index.d.ts"
+      ],
+      "@hyperlapse122/odd-realities-protocol/transport": [
+        "../protocol/dist/transport/index.d.ts"
+      ]
+    }
+  },
+  "include": [
+    "src",
+    "../shared"
+  ]
+}

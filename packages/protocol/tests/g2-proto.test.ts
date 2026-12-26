@@ -14,6 +14,14 @@ import { ProtoReader, ProtoWriter } from '../src/g2/proto.js';
 import { requireAt, requireValue } from './helpers.js';
 
 describe('G2ProtoTest', () => {
+  it('encodes signed whitelist CRC and uint64 boundaries in at most ten bytes', () => {
+    const bytes = (value: bigint) => encodeHex(new ProtoWriter().rawVarint(value).toByteArray()).toLowerCase();
+    expect(bytes(-931281389n)).toBe('938cf7c3fcffffffff01');
+    expect(bytes((1n << 63n) - 1n)).toBe('ffffffffffffffff7f');
+    expect(bytes(1n << 63n)).toBe('80808080808080808001');
+    expect(bytes(-1n)).toBe('ffffffffffffffffff01');
+  });
+
   it('protoVarintHandlesNegativeLong', () => {
     const written = new ProtoWriter().int64(2, -20n).toByteArray();
     expect(written[0]).toBe(0x10);

@@ -32,6 +32,7 @@ node <<'JS'
 const fs = require('node:fs');
 const consumer = require('./package.json');
 for (const {name, version, archive} of Object.values(require('./packages.json'))) {
+  if (name.endsWith("-lynx")) continue;
   consumer.dependencies[name] = process.env.FROM_REGISTRY === '1' ? version : `file:${archive}`;
 }
 fs.writeFileSync('package.json', JSON.stringify(consumer, null, 2) + '\n');
