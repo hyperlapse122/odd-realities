@@ -48,6 +48,9 @@ pub fn inspect(path: &Path) -> Result<Value> {
         .unwrap_or(false)
     {
         out["kind"] = json!("raw-binary");
+        if let Some(version) = crate::r1::dfu::application_version(&data) {
+            out["version"] = json!(version);
+        }
         let header = &data[..data.len().min(32)];
         out["header_hex"] = json!(bytes_to_hex(header));
         if data.len() >= 8 {

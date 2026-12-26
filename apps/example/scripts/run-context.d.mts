@@ -11,5 +11,5 @@ export function deviceFor(platform: Platform, env?: Record<string, string | unde
 export function deviceTag(platform: Platform, device: string | null): string;
 export function outDirName(platform: Platform, device: string | null, planted?: boolean): string;
 export function claimDevice(platform: Platform, device: string): Lock;
-export function lockBuildTree(platform: string, appRoot: string): Lock;
+export function lockBuildTree(platform: string, appRoot: string, options?: { wait?: boolean }): Lock;
 export function deviceFile(runId: string, name: string, dir?: string): string;

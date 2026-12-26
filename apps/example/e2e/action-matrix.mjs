@@ -29,9 +29,7 @@
  * Every `pass` entry needs one raw expectation (g2, r1, raw, bridge, state, drew,
  * restarted or quiet). An entry that
  * cannot work on the emulator or a platform states `unsupported_by_emulator` or
- * `unavailable_on_platform` with a reason and asserts the app shows that reason. `knownBug` marks an
- * app gap: `expect` holds what the app does today and `bugExpect` what it should do; the entry is a
- * known bug while part of `bugExpect` misses, and fails once all of it holds.
+ * `unavailable_on_platform` with a reason and asserts the app shows that reason.
  */
 
 export const g2 = (sid, cmd, extra = {}) => ({ g2: sid, ...(cmd === undefined ? {} : { command: cmd }), ...extra });

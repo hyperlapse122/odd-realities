@@ -9,6 +9,9 @@
  * `POST /result`. A command is `{ seq, op, target?, text? }` with op tap, type, read, screenshot or
  * done; the answer is `{ seq, ok, text?, enabled?, error? }`.
  *
+ * The run ends in `report.json`, whose exit code is the process's: 0 every selected entry passed, 1 an
+ * entry failed, 2 it could not run, 3 incomplete, 130 or 143 interrupted. See `matrix-report.mjs`.
+ *
  * Usage: node scripts/action-matrix.mjs <ios|android|node> [--reuse-build] [--plant-failure]
  *        [--only <regex>] [--record] [--capture-all] [--build-only] [--soak N] [--drop-every N] [--delay-ms N] [--disconnect-after N] [--battery N]
  *
@@ -17,18 +20,21 @@
  * shared and are serialized: the generated native tree (a build lock, waited for) and the device
  * (a device lock, which fails fast naming the holder). See `run-context.mjs` and `locks.mjs`.
  */
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { constants } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { buildFingerprint, reusableBuild } from './build-record.mjs';
+import { groupStopper, spawnGroup } from './child-group.mjs';
 import { decodeWireIn, decodeWireOut, parseProtoFields } from './emulator-evidence.mjs';
 import { findFileRecursive } from './native-evidence.mjs';
 import { HOST_STALL_MS, startWorkbench } from './matrix-gpui.mjs';
 import { parseMatrixFaults, startFaultRelay } from './matrix-faults.mjs';
+import { createReport, firmwareOf, processExitCode, reproCommand } from './matrix-report.mjs';
 import { LockHeldError } from './locks.mjs';
 import { claimDevice, deviceFor, deviceFile, lockBuildTree, newRunId, outDirName } from './run-context.mjs';
 
@@ -50,8 +56,7 @@ export function androidBridgeRoute(serial, env = process.env) {
 const androidRoute = androidBridgeRoute(androidSerial);
 const directAndroid = androidRoute.direct;
 const PLATFORMS = ['ios', 'android', 'node'];
-const OUTCOMES = new Set(['pass', 'unavailable_on_platform', 'unsupported_by_emulator']);
-const NOT_FAILED = new Set([...OUTCOMES, 'known_bug']);
+const PLAN_OUTCOMES = new Set(['pass', 'unavailable_on_platform', 'unsupported_by_emulator']);
 const RAW_KEYS = ['g2', 'r1', 'raw', 'bridge', 'scanStopped', 'state', 'drew', 'restarted', 'quiet'];
 const CLOCK_POLL_MS = 5;
 /** Device time between two looks: short at first for what shows briefly, longer when it takes long. */
@@ -136,8 +141,6 @@ export function planFor(entry, platform, filtered = false) {
     outcome: override.outcome ?? entry.outcome ?? 'pass',
     tap: (override.tap ?? entry.tap) !== false,
     reason: override.reason ?? entry.reason,
-    knownBug: override.knownBug ?? entry.knownBug,
-    bugExpect: override.bugExpect ?? entry.bugExpect ?? [],
     rejects: override.rejects ?? entry.rejects,
     expect: selection.expect ?? override.expect ?? entry.expect ?? [],
     prerequisites: override.prerequisites ?? entry.prerequisites ?? [],
@@ -164,7 +167,7 @@ export async function loadMatrix(path = join(appRoot, 'e2e/action-matrix.mjs')) 
       for (const filtered of modes) {
         const plan = planFor(entry, platform, filtered);
         const where = `${entry.action} ${platform}${filtered ? ' --only' : ''}`;
-        if (!OUTCOMES.has(plan.outcome)) problems.push(`${where}: unknown outcome ${plan.outcome}`);
+        if (!PLAN_OUTCOMES.has(plan.outcome)) problems.push(`${where}: unknown outcome ${plan.outcome}`);
         if (plan.outcome !== 'pass' && !plan.reason) problems.push(`${where}: ${plan.outcome} needs a reason`);
         if (plan.rejects !== undefined && !plan.reason) problems.push(`${where}: an expected firmware rejection needs a reason`);
         if (plan.expect.length === 0) problems.push(`${where}: no expectation`);
@@ -172,8 +175,7 @@ export async function loadMatrix(path = join(appRoot, 'e2e/action-matrix.mjs')) 
         const hasUi = plan.expect.some((expect) => expect.ui !== undefined);
         if (plan.outcome === 'pass' && !hasRaw) problems.push(`${where}: a pass needs raw evidence`);
         if (plan.outcome !== 'pass' && !hasUi) problems.push(`${where}: ${plan.outcome} must assert the reason the app shows`);
-        if (plan.expect.some((expect) => expect.quiet) && !plan.reason && !plan.knownBug) problems.push(`${where}: a quiet action needs a reason`);
-        if ((plan.knownBug !== undefined) !== (plan.bugExpect.length > 0)) problems.push(`${where}: knownBug and bugExpect go together`);
+        if (plan.expect.some((expect) => expect.quiet) && !plan.reason) problems.push(`${where}: a quiet action needs a reason`);
       }
     }
   }
@@ -408,7 +410,9 @@ export class DriverChannel {
     this.waitingPoll = null;
     this.pending = new Map();
     this.nextSeq = 1;
-    this.lastSeen = Date.now();
+    this.connected = new Promise((resolveConnected) => {
+      this.markConnected = resolveConnected;
+    });
     this.server = createServer((request, response) => this.route(request, response));
     // A driver reuses its connection after minutes on one action. Node would close it after 5 idle
     // seconds, and a request sent at that moment is reset.
@@ -422,8 +426,8 @@ export class DriverChannel {
   }
 
   route(request, response) {
-    this.lastSeen = Date.now();
     if (request.method === 'GET' && request.url === '/next') {
+      this.markConnected();
       const command = this.queue.shift();
       if (command !== undefined) {
         this.reply(response, command);
@@ -657,7 +661,7 @@ async function runSteps(steps, driver, context) {
   for (const step of steps) await runStep(step, driver, context);
 }
 
-/** Runs one entry and returns `{ result, evidence, error?, observed? }`. */
+/** Runs one entry and returns what it saw; `error` says why it failed. */
 async function runEntry(entry, platform, driver, evidence, options) {
   const plan = planFor(entry, platform, options.filtered);
   const navigation = [{ tab: entry.tab }, ...(entry.section === undefined ? [] : [{ section: entry.section }])];
@@ -677,19 +681,19 @@ async function runEntry(entry, platform, driver, evidence, options) {
     await runSteps(plan.steps, driver, context);
     if (leavesTab) await runSteps(navigation, driver, context);
   } catch (error) {
-    return { phase: 'precondition', result: 'fail', error: `precondition: ${error.message}`, evidence: [], markerSeq: context.marker.seq };
+    return { phase: 'precondition', error: `precondition: ${error.message}`, evidence: [], markerSeq: context.marker.seq };
   }
-  const marker = evidence.marker([...plan.expect, ...plan.bugExpect]);
+  const marker = evidence.marker(plan.expect);
   try {
     if (plan.tap) await driver.tap(entry.action);
     await runSteps(plan.then, driver, context);
   } catch (error) {
-    return { phase: 'interaction', result: 'fail', error: error.message, evidence: [], markerSeq: marker.seq };
+    return { phase: 'interaction', error: error.message, evidence: [], markerSeq: marker.seq };
   }
   try {
     return await pollExpectations(plan, driver, evidence, marker, options);
   } catch (error) {
-    return { result: 'fail', error: error.message, evidence: [], markerSeq: marker.seq };
+    return { error: error.message, evidence: [], markerSeq: marker.seq };
   }
 }
 
@@ -735,14 +739,9 @@ async function checkAll(expects, since, options, shownUi, snapshots) {
   return { pointers, missing };
 }
 
-/**
- * Polls until the expectations hold or the window ends. A known bug holds its `expect` (what the
- * app does today) and misses part of its `bugExpect` (what it should do); a full `bugExpect` means
- * the bug is fixed and the entry fails until `knownBug` is dropped.
- */
+/** Polls until the expectations hold or the window ends. */
 async function pollExpectations(plan, driver, evidence, marker, options) {
-  const allExpects = [...plan.expect, ...plan.bugExpect];
-  const firmwareWait = allExpects.some((expect) => expect.g2 !== undefined || expect.r1 !== undefined || expect.raw !== undefined || expect.state !== undefined || expect.drew !== undefined || expect.restarted !== undefined);
+  const firmwareWait = plan.expect.some((expect) => expect.g2 !== undefined || expect.r1 !== undefined || expect.raw !== undefined || expect.state !== undefined || expect.drew !== undefined || expect.restarted !== undefined);
   const timeoutMs = firmwareWait ? Math.max(plan.timeoutMs, FIRMWARE_TIMEOUT_MS) : plan.timeoutMs;
   // Later app activity may replace a UI proof that has already shown.
   const shownUi = new Map();
@@ -752,12 +751,11 @@ async function pollExpectations(plan, driver, evidence, marker, options) {
     // A device UI read can take seconds, so read the UI before taking the wire evidence: a write
     // the app made during the read then counts, and the last poll judges the wire at its end.
     const uiSeen = {};
-    await readUi(allExpects, driver, options, shownUi, uiSeen);
+    await readUi(plan.expect, driver, options, shownUi, uiSeen);
     let since = evidence.since(marker, uiSeen);
     let { pointers, missing } = await checkAll(plan.expect, since, options, shownUi, last);
-    const bug = await checkAll(plan.bugExpect, since, options, shownUi, last);
     // `quiet` and `scanStopped` can only break, so they wait out the window like a record run.
-    const waitOut = options.record || plan.knownBug !== undefined || plan.expect.some((expect) => expect.quiet || expect.scanStopped);
+    const waitOut = options.record || plan.expect.some((expect) => expect.quiet || expect.scanStopped);
     if (missing.length === 0 && !settled && !options.record) {
       settled = true;
       await driver.time.run(FIRMWARE_SETTLE_MS);
@@ -770,31 +768,17 @@ async function pollExpectations(plan, driver, evidence, marker, options) {
       const held = missing.length === 0;
       const shown = missing.filter((expect) => expect.ui !== undefined).map((expect) => `${expect.ui}=${JSON.stringify(since.uiSeen[expect.ui] ?? null)}`);
       let error = held ? undefined : `missing ${missing.map(describeExpectation).join('; ')}${shown.length === 0 ? '' : ` (shown: ${shown.join('; ')})`}`;
-      let result = held ? plan.outcome : 'fail';
       const rejected = since.rejects.filter((line) => !plan.rejects?.test(line));
       if (held && rejected.length > 0) {
-        result = 'fail';
         error = `the firmware did not carry it out: ${rejected.slice(0, 3).join(' | ')}`;
       } else if (held && !refused) {
-        result = 'fail';
         error = `the firmware never logged the expected rejection ${plan.rejects}`;
       }
-      if (plan.knownBug !== undefined && bug.missing.length === 0) {
-        // Checked first: the fix can break `expect`, such as a quiet that the fixed write ends.
-        result = 'fail';
-        error = 'known bug no longer reproduces; drop knownBug';
-      } else if (plan.knownBug !== undefined && held) {
-        result = 'known_bug';
-        error = `still missing ${bug.missing.map(describeExpectation).join('; ')}`;
-      }
       return {
-        result,
-        ...(plan.outcome === 'pass' ? {} : { reason: plan.reason }),
-        ...(plan.knownBug === undefined ? {} : { knownBug: plan.knownBug }),
         evidence: pointers,
         ...(error === undefined ? {} : { error }),
         ...(since.rejects.length === 0 ? {} : { firmwareRejects: since.rejects }),
-        ...(options.record || result !== plan.outcome ? { observed } : {}),
+        ...(options.record || error !== undefined ? { observed } : {}),
         markerSeq: marker.seq,
       };
     }
@@ -812,9 +796,23 @@ function plantFailure(entries) {
 // ---------------------------------------------------------------------------------------------
 // Bridge, builds, drivers
 
+/** Takes a build lock without blocking the event loop, so a signal still stops the wait. */
+async function holdBuildTree(tree, interrupt) {
+  for (let first = true; ; first = false) {
+    try {
+      return lockBuildTree(tree, appRoot, { wait: false });
+    } catch (error) {
+      if (!(error instanceof LockHeldError)) throw error;
+      if (first) log(`waiting: ${error.message}`);
+    }
+    interrupt.check();
+    await sleep(500);
+  }
+}
+
 /** Builds `apps/emulator/dist` and loads it. Runs rewrite `dist/` in place, so one at a time. */
-async function importEmulator() {
-  const lock = lockBuildTree('emulator', appRoot);
+async function importEmulator(interrupt) {
+  const lock = await holdBuildTree('emulator', interrupt);
   try {
     const built = spawnSync('pnpm', ['--dir', emulatorRoot, 'build:ts'], { encoding: 'utf8' });
     if (built.status !== 0) throw new Error(`emulator build:ts failed\n${built.stdout}${built.stderr}`);
@@ -889,9 +887,9 @@ export async function ensureBuild(platform, buildDir, reuse, build = buildReleas
  * Takes the build lock, builds or reuses the Release app, and copies it into the run's own
  * directory so that a rebuild by another run cannot remove it. Returns `{ record, app }`.
  */
-async function prepareApp(platform, buildDir, outDir, reuse) {
+async function prepareApp(platform, buildDir, outDir, reuse, interrupt) {
   if (platform === 'node') return { record: await ensureBuild(platform, buildDir, reuse), app: null };
-  const lock = lockBuildTree(platform, appRoot);
+  const lock = await holdBuildTree(platform, interrupt);
   try {
     const record = await ensureBuild(platform, buildDir, reuse);
     const stageDir = join(outDir, 'stage');
@@ -952,7 +950,7 @@ function startDriver(platform, driverUrl, outDir, { runId, bridgeUrl, token }) {
     const xcodegenDir = join(outDir, 'xcodegen');
     mkdirSync(xcodegenDir, { recursive: true });
     run('xcodegen', ['generate', '--spec', join(appRoot, 'e2e/ios/project.yml'), '--project', xcodegenDir, '--quiet']);
-    child = spawn('xcodebuild', [
+    child = spawnGroup('xcodebuild', [
       'test',
       '-project', join(xcodegenDir, 'ExampleShellE2E.xcodeproj'),
       '-scheme', 'ExampleShellE2E',
@@ -963,14 +961,14 @@ function startDriver(platform, driverUrl, outDir, { runId, bridgeUrl, token }) {
       'CODE_SIGNING_ALLOWED=NO',
     ], { env: { ...process.env, TEST_RUNNER_MATRIX_DRIVER_URL: driverUrl } });
   } else if (platform === 'android') {
-    child = spawn('python3', [
+    child = spawnGroup('python3', [
       join(appRoot, 'e2e/android/matrix_driver.py'),
       '--driver-url', driverUrl,
       '--serial', androidSerial,
       '--evidence-dir', join(outDir, 'device'),
     ], { env: { ...process.env, MATRIX_RUN_ID: runId } });
   } else {
-    child = spawn('pnpm', ['exec', 'vitest', 'run', 'tests/matrix/node-driver.test.tsx'], {
+    child = spawnGroup('pnpm', ['exec', 'vitest', 'run', 'tests/matrix/node-driver.test.tsx'], {
       cwd: appRoot,
       env: {
         ...process.env,
@@ -980,8 +978,12 @@ function startDriver(platform, driverUrl, outDir, { runId, bridgeUrl, token }) {
       },
     });
   }
-  // A killed host must not leave a driver polling a bridge that is gone.
-  process.once('exit', () => child.kill('SIGTERM'));
+  // A group of its own, so a terminal's Ctrl-C reaches only the host, which then stops the driver.
+  const stopper = groupStopper(child);
+  process.once('exit', () => {
+    stopper.signal();
+    stopper.killHelpers();
+  });
   let output = '';
   child.stdout.on('data', (chunk) => {
     output += chunk;
@@ -989,11 +991,18 @@ function startDriver(platform, driverUrl, outDir, { runId, bridgeUrl, token }) {
   child.stderr.on('data', (chunk) => {
     output += chunk;
   });
-  const exited = new Promise((resolveExit) => child.once('exit', (code) => {
-    writeFileSync(logPath, output);
-    resolveExit(code);
-  }));
-  return { child, exited, logPath };
+  const exited = new Promise((resolveExit) => {
+    const end = (code) => {
+      writeFileSync(logPath, output);
+      resolveExit(code);
+    };
+    child.once('exit', end);
+    child.once('error', (error) => {
+      output += error.message;
+      end(error.code);
+    });
+  });
+  return { stopper, exited, logPath };
 }
 
 /** The lens picture next to a row: it has to be what the firmware drew, not the status text the
@@ -1032,57 +1041,6 @@ function captureAndroidFailure(outDir, name, outcome, evidence, emulator) {
   writeFileSync(join(outDir, `${name}.json`), JSON.stringify({ outcome, captureErrors: errors }, null, 2));
 }
 
-function writeResults(outDir, platform, rows) {
-  writeFileSync(join(outDir, 'results.json'), `${JSON.stringify(rows, null, 2)}\n`);
-  const tsv = [
-    'action\tplatform\tresult\tevidence',
-    ...rows.map((row) => [row.action, platform, row.result, (row.evidence.length > 0 ? row.evidence : [row.error ?? '']).join(' | ')].join('\t')),
-  ];
-  writeFileSync(join(outDir, 'results.tsv'), `${tsv.join('\n')}\n`);
-  const counts = {};
-  for (const row of rows) counts[row.result] = (counts[row.result] ?? 0) + 1;
-  return counts;
-}
-
-async function main() {
-  const platform = process.argv[2];
-  const flags = process.argv.slice(3);
-  if (!PLATFORMS.includes(platform)) {
-    throw new Error('usage: action-matrix.mjs <ios|android|node> [--reuse-build] [--plant-failure] [--only <regex>] [--record] [--capture-all] [--build-only] [--soak N] [--drop-every N] [--delay-ms N] [--disconnect-after N] [--battery N]');
-  }
-  if (flags.includes('--capture-all') && platform === 'node') throw new Error('--capture-all requires a native device');
-  const planted = flags.includes('--plant-failure');
-  const record = flags.includes('--record');
-  const onlyIndex = flags.indexOf('--only');
-  if (onlyIndex !== -1 && flags[onlyIndex + 1] === undefined) throw new Error('--only needs a regex');
-  const only = onlyIndex === -1 ? null : flags[onlyIndex + 1];
-  const faults = parseMatrixFaults(flags);
-  if (Object.keys(faults).length > 0 && platform !== 'android') {
-    throw new Error('fault and soak options require Android');
-  }
-  if (Object.keys(faults).length > 0 && (planted || flags.includes('--build-only'))) {
-    throw new Error('fault and soak options require a normal matrix run');
-  }
-  const device = deviceFor(platform);
-  // The device lock fails fast naming the holder, before this run clears or writes anything.
-  const deviceLock = device === null || flags.includes('--build-only') ? null : claimDevice(platform, device);
-  let failed = false;
-  try {
-    const soakId = faults.soak === undefined ? null : newRunId({});
-    for (let iteration = 1; iteration <= (faults.soak ?? 1); iteration++) {
-      const passed = await runMatrix({
-        platform, flags: iteration === 1 ? flags : [...flags, '--reuse-build'],
-        planted, record, only, runId: soakId === null ? newRunId() : newRunId({}), device, faults,
-        soakPath: soakId === null ? null : join(`soak-${soakId}`, String(iteration)),
-      });
-      if (!passed) failed = true;
-    }
-  } finally {
-    deviceLock?.release();
-  }
-  process.exit(failed ? 1 : 0);
-}
-
 export async function filterActions(pattern, entries, timeoutMs = 2_000) {
   const worker = new Worker(new URL('./matrix-filter-worker.mjs', import.meta.url), {
     workerData: { pattern, actions: entries.map((entry) => entry.action) },
@@ -1109,193 +1067,364 @@ export async function filterActions(pattern, entries, timeoutMs = 2_000) {
   }
 }
 
-async function runMatrix({ platform, flags, planted, record, only, runId, device, faults, soakPath }) {
-  const matrix = await loadMatrix();
-  const selected = only === null ? matrix.entries : await filterActions(only, matrix.entries);
-  if (selected.length === 0) throw new Error(`no actions match /${only}/`);
+/**
+ * SIGINT and SIGTERM end the run through its report and cleanup; a second one exits at once.
+ * `check` throws once signalled, and `settle` lets a signal that arrived during a blocking call land.
+ */
+function watchSignals() {
+  let signal = null;
+  let stop;
+  const stopped = new Promise((_, reject) => {
+    stop = reject;
+  });
+  stopped.catch(() => undefined);
+  for (const name of ['SIGINT', 'SIGTERM']) {
+    process.on(name, () => {
+      if (signal !== null) process.exit(128 + signal);
+      signal = constants.signals[name];
+      log(`${name}: stopping`);
+      stop(new Error(`interrupted by ${name}`));
+    });
+  }
+  return {
+    get signal() {
+      return signal;
+    },
+    stopped,
+    check() {
+      if (signal !== null) throw new Error('interrupted');
+    },
+    async settle() {
+      for (let turn = 0; turn < 2; turn += 1) await new Promise(setImmediate);
+    },
+  };
+}
 
-  const root = resolve(process.env.MATRIX_OUT ?? join(appRoot, 'artifacts/action-matrix'));
-  const outDir = join(root, soakPath ?? '', outDirName(platform, device, planted));
-  rmSync(outDir, { recursive: true, force: true });
-  mkdirSync(outDir, { recursive: true });
-  log(`${platform}: run ${runId}${device === null ? '' : ` on ${device}`}, output ${outDir}`);
+function evenEmu(...args) {
+  return JSON.parse(execFileSync('cargo', ['run', '-q', '-p', 'even-emulator-cli', '--', ...args], {
+    cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 * 1024 * 1024,
+  }));
+}
 
-  const entries = planted ? plantFailure(selected) : selected;
-  const { record: build, app } = await prepareApp(platform, join(resolve(process.env.MATRIX_BUILD_DIR ?? root), `build-${platform}`), outDir, flags.includes('--reuse-build'));
-  if (flags.includes('--build-only')) return true;
+/** The `firmware` field for the files the emulator resolved. */
+const describeFirmware = (paths) => firmwareOf(paths, (file) => evenEmu('firmware', 'inspect', file));
+
+/** The command that repeats this run on the files and settings it used. */
+function repro(platform, flags, paths, renode) {
+  const carried = ['EVEN_G2_DELAY_PATCH', 'EVEN_G2_START_UI', 'EVEN_EMULATOR_MIPS', 'EVEN_EMULATOR_STORAGE',
+    'EXPO_PUBLIC_EVEN_INFERENCE', 'IOS_SIM_UDID', 'ANDROID_SERIAL', 'MATRIX_ANDROID_REVERSE'];
+  return reproCommand({
+    ...Object.fromEntries(carried.map((name) => [name, process.env[name]])),
+    EVEN_G2_BUNDLE: paths.g2_bundle,
+    EVEN_G2_BOOT: paths.g2_boot,
+    EVEN_G2_MAIN: paths.g2_main,
+    EVEN_R1_APP: paths.r1_app,
+    EVEN_R1_DAT: paths.r1_dat,
+    RENODE: renode,
+  }, [platform, ...flags]);
+}
+
+/** Boots the devices and the driver, then runs the entries. Fills `session` with what it started. */
+async function drive(context, session) {
+  const { platform, flags, record, only, runId, faults, outDir, root, entries, matrix, report, interrupt, planted } = context;
+  const doctor = evenEmu('doctor');
+  report.describe({ firmware: describeFirmware(doctor.firmware), repro: repro(platform, flags, doctor.firmware, doctor.renode) });
+  if (!doctor.renode_available) throw new Error('the renode executable was not found (RENODE)');
+  for (const device of ['g2', 'r1']) {
+    if (!doctor.firmware[`${device}_available`]) throw new Error(`no ${device} firmware was found (EVEN_FIRMWARE_CACHE)`);
+  }
+  await interrupt.settle();
+  interrupt.check();
+  const buildDir = join(resolve(process.env.MATRIX_BUILD_DIR ?? root), `build-${platform}`);
+  const { record: build, app } = await prepareApp(platform, buildDir, outDir, flags.includes('--reuse-build'), interrupt);
+  await interrupt.settle();
+  interrupt.check();
 
   const direct = platform === 'android' && directAndroid;
   const useRelay = ['drop-every', 'delay-ms', 'disconnect-after'].some((key) => faults[key] !== undefined);
   const port = direct ? (useRelay ? 0 : build.port) : requestedBridgePort;
   let bridge;
   if (platform === 'node') {
-    const { openEmulator, startGattBridge } = await importEmulator();
+    const { openEmulator, startGattBridge } = await importEmulator(interrupt);
+    await interrupt.settle();
+    interrupt.check();
     const emulator = openEmulator({ seed: 7, g2DualFirmware: true, g2OtaReboot: true });
     bridge = await startGattBridge({ emulator, port, token: build.token });
   } else {
     bridge = await startWorkbench({ repoRoot, outDir, port, token: build.token });
   }
+  session.bridge = bridge;
+  interrupt.check();
   const emulator = bridge.emulator;
   const { devices } = emulator.capabilities();
-  if (!devices?.includes('g2') || !devices?.includes('r1')) {
-    await bridge.close();
-    throw new Error('The action matrix requires both G2 and R1 firmware');
-  }
+  if (!devices?.includes('g2') || !devices?.includes('r1')) throw new Error('The action matrix requires both G2 and R1 firmware');
+  // What the devices booted, which the cache may have changed since the check above.
+  report.describe({ firmware: describeFirmware(emulator.status().config.firmware_resolved) });
   const recordFault = (fault) => appendFileSync(join(outDir, 'faults.jsonl'), `${JSON.stringify({
     at: new Date().toISOString(), ...fault,
   })}\n`);
   if (Object.keys(faults).length > 0) recordFault({ kind: 'configuration', options: faults });
-  const relay = useRelay
-    ? await startFaultRelay(`ws://127.0.0.1:${bridge.port}/`, faults, recordFault, direct ? build.port : 0)
-    : null;
+  if (useRelay) session.relay = await startFaultRelay(`ws://127.0.0.1:${bridge.port}/`, faults, recordFault, direct ? build.port : 0);
   if (faults.battery !== undefined) {
     const soc = faults.battery;
     emulator.inject('g2', 'battery', { soc, left: soc, right: soc, charging: false });
     recordFault({ kind: 'battery', soc });
   }
-  const hostPort = relay?.port ?? bridge.port;
+  const hostPort = session.relay?.port ?? bridge.port;
   const bridgeUrl = `ws://127.0.0.1:${hostPort}/`;
   const evidence = new EvidenceSource(bridge);
+  session.evidence = evidence;
   const time = new DeviceTime((untilMs) => bridge.driveClock(untilMs));
   const driver = new DriverChannel(time);
+  session.driver = driver;
   const driverUrl = await driver.listen();
   const ports = { runId, bakedPort: build.port, hostPort };
-  // Also on SIGINT and SIGTERM, which exit. Ahead of the device lock's own exit hook, so the device
-  // is clean before another run can claim it.
+  // Also on a second signal, which exits at once. Ahead of the device lock's own exit hook, so the
+  // device is clean before another run can claim it.
   let cleaned = false;
-  const cleanup = () => {
+  session.cleanDevice = () => {
     if (!cleaned) cleanDevice(platform, ports);
     cleaned = true;
   };
-  process.prependListener('exit', cleanup);
+  process.prependListener('exit', session.cleanDevice);
   log(`${platform}: bridge ${bridge.startup().url}${direct ? ` (emulator 10.0.2.2:${hostPort})` : platform === 'android' ? ` (device tcp:${build.port} -> host tcp:${hostPort})` : ''}, driver channel ${driverUrl}`);
-
   const heyEven = bridge.heyEven ?? (() => emulator.inject('g2', 'hey_even', {}));
-  let driverProcess;
-  const rows = [];
-  let counts;
+
+  if (platform === 'ios') pointAppAtBridge(app, bridgeUrl);
+  installFresh(platform, app, outDir, ports);
+  await interrupt.settle();
+  interrupt.check();
+  const driverProcess = startDriver(platform, driverUrl, outDir, { runId, bridgeUrl, token: build.token });
+  session.driverProcess = driverProcess;
+  let driverDied = false;
+  const driverExit = driverProcess.exited.then((code) => {
+    driverDied = true;
+    throw new Error(`driver exited early with code ${code}; see ${driverProcess.logPath}`);
+  });
+  driverExit.catch(() => undefined);
+  let stalled;
+  await Promise.race([driver.connected, driverExit, new Promise((_, reject) => {
+    stalled = setTimeout(() => reject(new Error(`the driver did not connect within ${HOST_STALL_MS} ms; see ${driverProcess.logPath}`)), HOST_STALL_MS);
+  })]).finally(() => clearTimeout(stalled));
+
   let seenDrops = 0;
-  // Once the driver dies, the rest of the entries are recorded as not run, so results still land.
-  let driverGone = null;
-  let driverDeathCaptured = false;
   // Glasses that restarted show nothing until something draws again.
   let lensRestarted = false;
-  try {
-    if (platform === 'ios') pointAppAtBridge(app, bridgeUrl);
-    installFresh(platform, app, outDir, ports);
-    driverProcess = startDriver(platform, driverUrl, outDir, { runId, bridgeUrl, token: build.token });
-    const driverExit = driverProcess.exited.then((code) => {
-      throw new Error(`driver exited early with code ${code}; see ${driverProcess.logPath}`);
-    });
-    for (const entry of entries) {
-      let outcome;
-      if (driverGone === null) {
-        outcome = await Promise.race([runEntry(entry, platform, driver, evidence, { record, filtered: only !== null, heartbeats: matrix.heartbeats, heyEven }), driverExit])
-          .catch((error) => {
-            driverGone = error.message;
-            return { result: 'fail', error: driverGone, evidence: [] };
-          });
-      } else {
-        outcome = { result: 'fail', error: `not run: ${driverGone}`, evidence: [] };
-      }
-      lensRestarted ||= outcome.evidence.some((pointer) => pointer.startsWith('g2 firmware restart'));
+  for (const entry of entries) {
+    interrupt.check();
+    const plan = planFor(entry, platform, only !== null);
+    let outcome;
+    try {
+      outcome = await Promise.race([runEntry(entry, platform, driver, evidence, { record, filtered: only !== null, heartbeats: matrix.heartbeats, heyEven }), driverExit]);
+    } catch (error) {
+      outcome = { error: error.message, evidence: [] };
+    }
+    const driverGone = driverDied && outcome.error !== undefined;
+    lensRestarted ||= outcome.evidence.some((pointer) => pointer.startsWith('g2 firmware restart'));
+    const name = outcome.error === undefined ? entry.action : `fail-${entry.action}`;
+    try {
       if (platform === 'node') {
-        try {
-          outcome.lens = saveLens(outDir, entry.action, emulator, lensRestarted);
-        } catch (error) {
-          outcome.result = 'fail';
-          outcome.error ??= `lens: ${error.message}`;
-        }
-      } else if (driverGone === null) {
-        const attachment = outcome.result === 'fail' ? `fail-${entry.action}` : entry.action;
-        try {
-          const data = await Promise.race([driver.screenshot(attachment), driverExit]);
-          const png = platform === 'android'
-            ? readFileSync(join(outDir, 'device', `${attachment}.png`))
-            : Buffer.from(data, 'base64');
-          if (png.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new Error('Missing PNG');
-          outcome.attachment = platform === 'android' ? `device/${attachment}.png` : `${attachment}.png`;
-          if (platform === 'ios') writeFileSync(join(outDir, outcome.attachment), png, { mode: 0o600 });
-          writeFileSync(join(outDir, `${attachment}-state.json`), JSON.stringify(emulator.snapshot()), { mode: 0o600 });
-          outcome.lens = saveLens(outDir, attachment, emulator, lensRestarted);
-          outcome.workbench = await bridge.capture(attachment);
-        } catch (error) {
-          outcome.captureError = error.message;
-          outcome.result = 'fail';
-          outcome.error ??= `screenshot: ${error.message}`;
-        }
+        outcome.lens = saveLens(outDir, entry.action, emulator, lensRestarted);
+      } else if (!driverGone) {
+        const data = await Promise.race([driver.screenshot(name), driverExit]);
+        const png = platform === 'android'
+          ? readFileSync(join(outDir, 'device', `${name}.png`))
+          : Buffer.from(data, 'base64');
+        if (png.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new Error('Missing PNG');
+        outcome.attachment = platform === 'android' ? `device/${name}.png` : `${name}.png`;
+        if (platform === 'ios') writeFileSync(join(outDir, outcome.attachment), png, { mode: 0o600 });
+        writeFileSync(join(outDir, `${name}-state.json`), JSON.stringify(emulator.snapshot()), { mode: 0o600 });
+        outcome.lens = saveLens(outDir, name, emulator, lensRestarted);
+        outcome.workbench = await bridge.capture(name);
       }
-      // The bridge logs a reason only for a connection it lost, never for one the app closed.
-      const drops = bridge.drops?.() ?? [];
-      if (drops.length > seenDrops && faults['disconnect-after'] === undefined) {
-        outcome.result = 'fail';
-        outcome.error ??= `the bridge lost the app: ${drops.slice(seenDrops).join('; ')}`;
-      }
-      seenDrops = drops.length;
-      rows.push({ action: entry.action, platform, ...outcome });
-      const mark = NOT_FAILED.has(outcome.result) ? outcome.result : `FAIL ${outcome.error}`;
-      log(`${platform}: ${entry.action} -> ${mark}`);
-      if (!NOT_FAILED.has(outcome.result)) {
-        const name = `fail-${entry.action}`;
-        if (platform === 'android') {
-          if (driverGone === null || !driverDeathCaptured) {
-            captureAndroidFailure(outDir, name, outcome, evidence, emulator);
-            driverDeathCaptured = driverGone !== null;
-          }
-        } else if (platform === 'node' && driverGone === null) {
-          await Promise.race([driver.screenshot(name), driverProcess.exited]).catch(() => undefined);
-        }
+    } catch (error) {
+      if (platform !== 'node') outcome.captureError = error.message;
+      outcome.error ??= `${platform === 'node' ? 'lens' : 'screenshot'}: ${error.message}`;
+    }
+    // The bridge logs a reason only for a connection it lost, never for one the app closed.
+    const drops = bridge.drops?.() ?? [];
+    if (drops.length > seenDrops && faults['disconnect-after'] === undefined) {
+      outcome.error ??= `the bridge lost the app: ${drops.slice(seenDrops).join('; ')}`;
+    }
+    seenDrops = drops.length;
+    if (planted && entry.action === PLANTED_ACTION) {
+      if (outcome.error === undefined) outcome.error = 'planted failure was not detected: the brightness control passed';
+      else log(`${platform}: planted failure detected: ${outcome.error}`);
+    }
+    // A signal can break the entry before its handler has run; an interrupted entry stays not run.
+    await interrupt.settle();
+    interrupt.check();
+    const { error, ...seen } = outcome;
+    const detail = error ?? (plan.outcome === 'pass' ? null : `${plan.outcome}: ${plan.reason}`);
+    report.record(entry.action, error === undefined ? 'passed' : 'failed', detail, {
+      plan: plan.outcome, ...(plan.outcome === 'pass' ? {} : { reason: plan.reason }), ...seen,
+    });
+    log(`${platform}: ${entry.action} -> ${error === undefined ? 'passed' : `failed ${error}`}`);
+    if (error !== undefined) {
+      try {
+        if (platform === 'android') captureAndroidFailure(outDir, `fail-${entry.action}`, { error, ...seen }, evidence, emulator);
+        else if (platform === 'node' && !driverGone) await Promise.race([driver.screenshot(`fail-${entry.action}`), driverExit]);
+      } catch (captureError) {
+        log(`${platform}: could not capture the failure: ${captureError.message}`);
       }
     }
-  } catch (error) {
-    if (platform === 'android') {
-      captureAndroidFailure(outDir, 'fail-run', { error: error.message }, evidence, emulator);
+    if (driverGone) break;
+  }
+}
+
+/** Saves the run's evidence, then stops what `drive` started. Never throws. */
+async function teardown(platform, outDir, session, interrupted) {
+  const { bridge, relay, driver, driverProcess, evidence } = session;
+  const quietly = async (what, work) => {
+    try {
+      await work();
+    } catch (error) {
+      log(`${platform}: could not ${what}: ${error.message}`);
     }
-    throw error;
-  } finally {
-    if (driverProcess !== undefined && driverGone === null) await Promise.race([driver.done(), driverProcess.exited]);
-    // Results land first: a workbench that died cannot answer the dumps below.
-    counts = writeResults(outDir, platform, rows);
+  };
+  if (driverProcess !== undefined && !interrupted) await quietly('end the driver', () => Promise.race([driver.done(), driverProcess.exited]));
+  if (evidence !== undefined) {
     for (const [name, read] of [
       ['events', () => evidence.eventsSince(0)],
       ['bridge-commands', () => bridge.commands()],
-      ['snapshot', () => emulator.snapshot()],
+      ['snapshot', () => bridge.emulator.snapshot()],
     ]) {
-      try {
-        writeFileSync(join(outDir, `${name}.json`), `${JSON.stringify(read(), null, name === 'events' ? 0 : 2)}\n`);
-      } catch (error) {
-        log(`${platform}: could not save ${name}.json: ${error.message}`);
-      }
+      await quietly(`save ${name}.json`, () => writeFileSync(join(outDir, `${name}.json`), `${JSON.stringify(read(), null, name === 'events' ? 0 : 2)}\n`));
     }
-    // Close the bridge first: the Node driver keeps a websocket to it, so waiting for that
-    // process before closing the bridge burned the full exit timeout on every run.
-    await relay?.close();
-    await bridge.close();
-    driver.close();
-    if (driverProcess !== undefined) {
-      const exited = await Promise.race([
-        driverProcess.exited.then(() => true, () => true),
-        sleep(60_000).then(() => false),
-      ]);
-      if (!exited) driverProcess.child.kill();
-    }
-    cleanup();
-    process.off('exit', cleanup);
+  }
+  // Close the bridge first: the Node driver keeps a websocket to it, so waiting for that
+  // process before closing the bridge burned the full exit timeout on every run.
+  await quietly('close the fault relay', () => relay?.close());
+  await quietly('close the bridge', () => bridge?.close());
+  driver?.close();
+  if (driverProcess !== undefined) {
+    const { stopper } = driverProcess;
+    if (interrupted) stopper.signal();
+    let timer;
+    const exited = await Promise.race([
+      driverProcess.exited.then(() => true),
+      new Promise((resolveStall) => {
+        timer = setTimeout(() => resolveStall(false), 60_000);
+      }),
+    ]);
+    clearTimeout(timer);
+    if (!exited) stopper.signal('SIGKILL');
+    await quietly('stop what the driver started', () => stopper.killHelpers());
+  }
+  if (session.cleanDevice !== undefined) {
+    session.cleanDevice();
+    process.off('exit', session.cleanDevice);
+  }
+}
+
+/** Runs the matrix once and returns its exit code. */
+async function runMatrix({ platform, flags, planted, record, only, runId, device, faults, soakPath, interrupt }) {
+  const matrix = await loadMatrix();
+  const selected = only === null ? matrix.entries : await filterActions(only, matrix.entries);
+  if (selected.length === 0) throw new Error(`no actions match /${only}/`);
+  if (planted && !selected.some((entry) => entry.action === PLANTED_ACTION)) {
+    throw new Error(`--plant-failure needs ${PLANTED_ACTION} to be selected`);
   }
 
-  log(`${platform}: ${JSON.stringify(counts)} of ${rows.length} actions; results ${join(outDir, 'results.tsv')}`);
-  const failed = rows.filter((row) => !NOT_FAILED.has(row.result));
-  if (planted) {
-    const control = failed.find((row) => row.action === PLANTED_ACTION);
-    if (control === undefined) throw new Error('planted failure was not detected: the brightness control passed');
-    log(`${platform}: planted failure detected: ${control.error}`);
+  const root = resolve(process.env.MATRIX_OUT ?? join(appRoot, 'artifacts/action-matrix'));
+  const outDir = join(root, soakPath ?? '', outDirName(platform, device, planted));
+  rmSync(outDir, { recursive: true, force: true });
+  mkdirSync(outDir, { recursive: true });
+  log(`${platform}: run ${runId}${device === null ? '' : ` on ${device}`}, output ${outDir}`);
+  if (flags.includes('--build-only')) {
+    await prepareApp(platform, join(resolve(process.env.MATRIX_BUILD_DIR ?? root), `build-${platform}`), outDir, flags.includes('--reuse-build'), interrupt);
+    return 0;
   }
-  return failed.length === 0;
+
+  const entries = planted ? plantFailure(selected) : selected;
+  const reportPath = join(outDir, 'report.json');
+  const report = createReport(reportPath, {
+    scenario: { id: 'action-matrix', name: `Native action matrix (${platform})`, source: join(appRoot, 'e2e/action-matrix.mjs') },
+    steps: entries.map((entry) => ({ id: entry.action, op: planFor(entry, platform, only !== null).tap ? 'tap' : 'expect' })),
+    repro: reproCommand({}, [platform, ...flags]),
+    matrix: { platform, run_id: runId, device, only, planted, record, faults },
+  });
+
+  const context = { platform, flags, record, only, runId, faults, outDir, root, entries, matrix, report, interrupt, planted };
+  const session = {};
+  let stop = null;
+  try {
+    await Promise.race([drive(context, session), interrupt.stopped]);
+  } catch (error) {
+    await interrupt.settle();
+    if (interrupt.signal === null) {
+      stop = { couldNotRun: error.message };
+      log(`${platform}: could not run: ${error.stack}`);
+      if (platform === 'android' && session.evidence !== undefined) {
+        try {
+          captureAndroidFailure(outDir, 'fail-run', { error: error.message }, session.evidence, session.bridge.emulator);
+        } catch (captureError) {
+          log(`${platform}: could not capture the failure: ${captureError.message}`);
+        }
+      }
+    }
+  }
+  await interrupt.settle();
+  if (interrupt.signal !== null) stop = { interrupted: interrupt.signal };
+  const result = report.finish(stop);
+  await teardown(platform, outDir, session, interrupt.signal !== null);
+
+  const counts = {};
+  for (const step of result.steps) counts[step.outcome] = (counts[step.outcome] ?? 0) + 1;
+  log(`${platform}: ${result.verdict.toUpperCase()}${result.reason === null ? '' : ` (${result.reason})`} ${JSON.stringify(counts)} of ${result.steps.length} actions`);
+  log(`${platform}: report ${reportPath}`);
+  log(`${platform}: repro: ${result.repro}`);
+  return result.exit_code;
+}
+
+async function main() {
+  const platform = process.argv[2];
+  const flags = process.argv.slice(3);
+  if (!PLATFORMS.includes(platform)) {
+    throw new Error('usage: action-matrix.mjs <ios|android|node> [--reuse-build] [--plant-failure] [--only <regex>] [--record] [--capture-all] [--build-only] [--soak N] [--drop-every N] [--delay-ms N] [--disconnect-after N] [--battery N]');
+  }
+  if (flags.includes('--capture-all') && platform === 'node') throw new Error('--capture-all requires a native device');
+  const planted = flags.includes('--plant-failure');
+  const record = flags.includes('--record');
+  const onlyIndex = flags.indexOf('--only');
+  if (onlyIndex !== -1 && flags[onlyIndex + 1] === undefined) throw new Error('--only needs a regex');
+  const only = onlyIndex === -1 ? null : flags[onlyIndex + 1];
+  const faults = parseMatrixFaults(flags);
+  if (Object.keys(faults).length > 0 && platform !== 'android') {
+    throw new Error('fault and soak options require Android');
+  }
+  if (Object.keys(faults).length > 0 && (planted || flags.includes('--build-only'))) {
+    throw new Error('fault and soak options require a normal matrix run');
+  }
+  const interrupt = watchSignals();
+  const device = deviceFor(platform);
+  // The device lock fails fast naming the holder, before this run clears or writes anything.
+  const deviceLock = device === null || flags.includes('--build-only') ? null : claimDevice(platform, device);
+  const codes = [];
+  const planned = faults.soak ?? 1;
+  try {
+    const soakId = faults.soak === undefined ? null : newRunId({});
+    for (let iteration = 1; iteration <= planned; iteration++) {
+      codes.push(await runMatrix({
+        platform, flags: iteration === 1 ? flags : [...flags, '--reuse-build'],
+        planted, record, only, runId: soakId === null ? newRunId() : newRunId({}), device, faults,
+        soakPath: soakId === null ? null : join(`soak-${soakId}`, String(iteration)), interrupt,
+      }));
+      if (codes.at(-1) === 2 || interrupt.signal !== null) break;
+    }
+  } catch (error) {
+    await interrupt.settle();
+    if (interrupt.signal === null) throw error;
+  } finally {
+    deviceLock?.release();
+  }
+  await interrupt.settle();
+  process.exit(processExitCode(codes, planned, interrupt.signal));
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((error) => {
     process.stderr.write(`[action-matrix] FAIL: ${error instanceof LockHeldError ? error.message : error instanceof Error ? error.stack : String(error)}\n`);
-    process.exit(1);
+    process.exit(2);
   });
 }

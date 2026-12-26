@@ -54,13 +54,13 @@ export function claimDevice(platform, device) {
 
 /**
  * Takes the lock on a platform's generated native tree (`ios/` or `android/` in this checkout),
- * waiting its turn. `expo prebuild --clean` rewrites that tree, so hold the lock from the
+ * waiting its turn unless `wait` is false. `expo prebuild --clean` rewrites that tree, so hold the lock from the
  * prebuild until the last read of the tree or of its build output.
  */
-export function lockBuildTree(platform, appRoot) {
+export function lockBuildTree(platform, appRoot, { wait = true } = {}) {
   const checkout = createHash('sha1').update(appRoot).digest('hex').slice(0, 8);
   return acquireLock(`build-${platform}-${checkout}`, {
-    wait: true,
+    wait,
     log: (message) => process.stdout.write(`${message}\n`),
   });
 }

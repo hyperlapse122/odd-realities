@@ -12,7 +12,7 @@ import { join } from 'node:path';
  * Scripts that drive or check a built app. `native-evidence.mjs` is not one: it runs the prebuild,
  * xcodebuild and gradle, so its edits can change the build. A new script counts until listed here.
  */
-const HARNESS_SCRIPTS = ['action-matrix', 'build-record', 'child-group', 'devices', 'emulator-bridge-fixture', 'emulator-evidence', 'locks', 'matrix-faults', 'matrix-gpui', 'matrix-parallel', 'parity', 'run-context'];
+const HARNESS_SCRIPTS = ['action-matrix', 'build-record', 'child-group', 'devices', 'emulator-bridge-fixture', 'emulator-evidence', 'locks', 'matrix-faults', 'matrix-gpui', 'matrix-parallel', 'matrix-report', 'parity', 'run-context'];
 
 /**
  * What a Release build of the example app reads, as git pathspecs from the repository root: the
@@ -37,7 +37,6 @@ export const BUILD_INPUTS = [
   'pnpm-workspace.yaml',
   'package.json',
   'mise.toml',
-  'mise.lock',
 ];
 
 function git(repoRoot, args, env = {}) {

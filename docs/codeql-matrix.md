@@ -39,7 +39,8 @@ locations. Neither selects the program passed to spawnGroup.
 
 Previously the child environment's PATH selected Node and Bash. The helper now
 uses the current Node executable, system Bash (/bin/bash or the NixOS system
-profile) and /bin/sh for the shell test. It rejects other names and keeps shell
+profile) and /bin/sh for the shell test. The driver tools `pnpm`, `python3` and
+`xcodebuild` are still found on PATH. It rejects other names and keeps shell
 expansion off. The checkout and toolchain must still be trusted. The child-group
 tests exercise both production commands with an empty PATH, an unsupported
 absolute path, failed startup and process-group shutdown.
