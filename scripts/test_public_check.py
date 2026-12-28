@@ -70,7 +70,7 @@ class PublicCheckTest(unittest.TestCase):
         from unittest.mock import patch
 
         data = b'previous\0'
-        with patch.dict(checker.HISTORICAL, {'old.jar': hashlib.sha256(data).hexdigest()}):
+        with patch.dict(checker.HISTORICAL, {'old.jar': {hashlib.sha256(data).hexdigest()}}):
             self.assertFalse(checker.inspect('old.jar', data, historical=True))
             self.assertIn('unreviewed binary content', checker.inspect('old.jar', data))
             self.assertIn('unreviewed binary content', checker.inspect('other.jar', data, historical=True))

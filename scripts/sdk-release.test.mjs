@@ -9,7 +9,6 @@ import { test } from 'node:test';
 const root = join(import.meta.dirname, '..');
 const bin = createRequire(import.meta.url).resolve('@changesets/cli/bin.js');
 const protocol = '@hyperlapse122/odd-realities-protocol';
-const lynx = '@hyperlapse122/odd-realities-lynx';
 const native = '@hyperlapse122/odd-realities-react-native';
 const emulator = '@hyperlapse122/odd-realities-emulator';
 
@@ -46,7 +45,7 @@ function releaseFixture(t, { legacyEmulator = false } = {}) {
     return JSON.parse(run('python3', 'scripts/sdk_release.py', '--tag', name, '--published', 'published.txt'));
   }
 
-  for (const folder of ['.changeset', 'scripts', 'packages/protocol', 'packages/react-native', 'packages/lynx', 'apps/emulator']) {
+  for (const folder of ['.changeset', 'scripts', 'packages/protocol', 'packages/react-native', 'apps/emulator']) {
     mkdirSync(join(cwd, folder), { recursive: true });
   }
   for (const path of ['.changeset/config.json', 'pnpm-workspace.yaml', 'package.json', 'scripts/sdk_release.py']) {
@@ -54,7 +53,7 @@ function releaseFixture(t, { legacyEmulator = false } = {}) {
   }
   write('.gitignore', 'node_modules\n');
   symlinkSync(join(root, 'node_modules'), join(cwd, 'node_modules'), 'dir');
-  for (const pkg of ['protocol', 'react-native', 'lynx']) {
+  for (const pkg of ['protocol', 'react-native']) {
     const path = `packages/${pkg}/package.json`;
     const data = JSON.parse(readFileSync(join(root, path), 'utf8'));
     data.version = '0.0.1';
@@ -106,7 +105,7 @@ test('Changesets versions React Native alone, cascades the exact peer, and accep
 
   sdk.note({ [protocol]: 'patch' }, 'Fix protocol decoding.');
   assert.deepEqual(sdk.status(), {
-    [protocol]: '0.0.2', [native]: '0.0.3', [lynx]: '0.0.2', [emulator]: '0.0.2',
+    [protocol]: '0.0.2', [native]: '0.0.3', [emulator]: '0.0.2',
   });
   sdk.changeset('version');
   assert.equal(sdk.manifest('react-native').peerDependencies[protocol], '0.0.2');
@@ -120,7 +119,7 @@ test('Changesets versions React Native alone, cascades the exact peer, and accep
 
   sdk.note({ [protocol]: 'minor', [native]: 'patch' }, 'Add protocol support and adapt React Native.');
   assert.deepEqual(sdk.status(), {
-    [protocol]: '0.1.0', [native]: '0.0.4', [lynx]: '0.0.3', [emulator]: '0.0.3',
+    [protocol]: '0.1.0', [native]: '0.0.4', [emulator]: '0.0.3',
   });
   sdk.changeset('version');
   assert.equal(sdk.manifest('react-native').peerDependencies[protocol], '0.1.0');
@@ -180,16 +179,6 @@ test('A custom Changesets prerelease tag drives both release settings', (t) => {
   assert.equal(preview.prerelease, true);
   assert.equal(preview.packages.protocol.version, '0.0.2-beta.0');
   assert.equal(sdk.manifest('react-native').peerDependencies[protocol], '0.0.2-beta.0');
-});
-
-test('Lynx can be released without publishing the other SDKs', t => {
-  const sdk = releaseFixture(t);
-  sdk.note({ [lynx]: 'patch' }, 'Update the Lynx host bridge.');
-  sdk.changeset('version');
-  sdk.tag('v2026.12.26-1');
-  const plan = sdk.plan('v2026.12.26-1');
-  assert.deepEqual(Object.keys(plan.packages), ['lynx']);
-  assert.equal(plan.packages.lynx.version, '0.0.2');
 });
 
 test('The first public emulator preview versions and releases independently from the SDKs', t => {

@@ -1,6 +1,6 @@
 # Odd Realities
 
-Odd Realities is an independent React Native and Lynx SDK for Even Realities G2 glasses
+Odd Realities is an independent React Native SDK for Even Realities G2 glasses
 and the R1 ring. Use it to discover peripherals, open GATT links, exchange
 frames and decode notifications. The BLE path needs no account or server.
 The SDK is experimental. Hardware coverage varies by firmware.
@@ -10,50 +10,7 @@ owners and imply no endorsement.
 
 See the [Even 2.5.1 compatibility matrix and migration guide](knowledge/docs/analysis/release-251.md) for verified files and hardware limits.
 
-## Choose an adapter
-
-| Capability | React Native | Lynx Android | Lynx iOS |
-| --- | --- | --- | --- |
-| Protocol, sessions, G2 and R1 control | Shared | Shared | Shared |
-| BLE scan, connect, read, write, monitor, disconnect | BLE PLX | Android GATT | CoreBluetooth, unbuilt |
-| Explicit bonding | Android | Android | System managed |
-| Emulator WebSocket transport | Built in | OkHttp example host | URLSession example host |
-| Local network discovery | Expo module | Android NSD | Bonjour, unbuilt |
-| Example UI | Expo | Shared feature screens | Shared feature screens, unbuilt |
-| Hardware verification for this change | Pending | Pending | Pending |
-
-[React Native example](apps/example-react-native/README.md) ·
-[Lynx example](apps/example-lynx/README.md) · [Lynx SDK](packages/lynx/README.md)
-
-## Lynx quick start
-
-The preview uses ReactLynx 0.130.2 and custom Lynx 4.3.0 hosts. From the
-repository root, build the JavaScript bundle before compiling the host.
-
-```sh
-pnpm install --frozen-lockfile
-pnpm build
-pnpm --dir apps/example-lynx build
-(cd apps/example-lynx/android && ./gradlew :app:assembleDebug)
-```
-
-For iOS, follow the [XcodeGen and CocoaPods steps](apps/example-lynx/ios/README.md).
-To use the SDK in another project, [register OddBle](packages/lynx/README.md).
-Create the transport with `await createLynxTransport(NativeModules.OddBle)`
-and pass it to `new CompanionSession({ transport })`. Use a single active
-transport per Lynx runtime. No React Native or Expo installation is required.
-
-For local installation, run the following after the root build. Install the
-two resulting archives together with `npm install /path/to/protocol.tgz /path/to/lynx.tgz`,
-substituting the filenames printed by pnpm.
-
-```sh
-mkdir -p artifacts
-pnpm --dir packages/protocol pack --pack-destination "$PWD/artifacts"
-pnpm --dir packages/lynx pack --pack-destination "$PWD/artifacts"
-```
-
-## React Native quick start
+## Quick start
 
 Use an Expo 59.0.7 development build with React Native 0.89.1, React 19.3.1
 and Node 26. For GitHub Packages, use a personal access token (classic)
@@ -176,14 +133,6 @@ version support and verification limits.
 
 ## Development without devices
 
-Run `pnpm build`, then `pnpm --dir packages/lynx test` for the bridge
-contract and `bash scripts/lynx-consumer.sh` for an isolated archive install.
-With the [emulator prerequisites](apps/emulator/README.md) in place, run
-`cargo build --locked -p even-emulator-cli` and `node scripts/compare-adapters.mjs`.
-This connects both adapters to separate seeded emulator sessions and compares
-their GATT inventories and negotiated MTUs. It does not exercise native radios.
-
-
 Run `pnpm install --frozen-lockfile`, `pnpm build` and
 `cargo test --locked -p even-emulator-core -p even-emulator-bridge --lib`
 from the repository root. These tests need no firmware. See the emulator
@@ -200,5 +149,5 @@ For a Community CLI project, configure Expo Modules before installing the SDK.
 Use Expo 59.0.7, React Native 0.89.1 and expo-modules-core 59.0.6 together.
 Expo 58's Android toolchain cannot load the compiler plugin required by
 expo-modules-core 59. Install pods again on iOS.
-The React Native adapter requires Expo Modules. For a host without Expo, install only
+The native SDK requires Expo Modules. For a host without Expo, install only
 the protocol package and supply your own transport.

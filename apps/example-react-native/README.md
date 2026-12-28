@@ -11,7 +11,7 @@
 - Firmware: Info states that firmware is not bundled and is fetched on demand from the official pinned URLs. Nothing is downloaded at launch. The Firmware panel shows the connected versions separately from the G2 2.5.1.12 and R1 2.5.1.0007 packages. Hardware R1 DFU remains unavailable because signer authenticity and physical transfer have not been verified. The Terminal demo uses BLE. For remote access use the [official pairing flow](../../knowledge/docs/analysis/release-251.md).
 - Not used: EAS, `expo-updates`, Expo Go, Appium, Maestro, Detox, or any production mock connection.
 
-On Android 17 or later, allow local network access when connecting to a bridge. The [Lynx comparison guide](../example-lynx/README.md#compare-the-two-apps) uses the same targets and Library tasks.
+On Android 17 or later, allow local network access when connecting to a bridge.
 
 ## Navigation
 

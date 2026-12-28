@@ -37,12 +37,8 @@ def check(path):
         records = package_records()
         protocol = records['protocol']
         sdk = manifest['name'] == records['react-native']['name']
-        lynx = manifest['name'] == records['lynx']['name']
         emulator = manifest['name'] == records['emulator']['name']
         expected = next((record for record in records.values() if record['name'] == manifest['name']), None)
-        lynx_files = {'package/OddBle.podspec', 'package/ios/OddBle.h', 'package/ios/OddBle.m',
-                      'package/android/build.gradle', 'package/android/src/main/AndroidManifest.xml',
-                      'package/android/src/main/java/com/oddrealities/lynx/OddBleModule.java'}
         if expected is None:
             raise ValueError('unexpected package')
         emulator_assets = set()
@@ -55,7 +51,7 @@ def check(path):
         for member in tar:
             addon = emulator and member.name in prebuilds
             if not member.isfile() or not (re.fullmatch(common, member.name) or
-                                          sdk and re.fullmatch(native, member.name) or lynx and member.name in lynx_files
+                                          sdk and re.fullmatch(native, member.name)
                                           or addon or member.name in emulator_assets
                                           or emulator and member.name in emulator_docs):
                 raise ValueError(member.name)
@@ -71,7 +67,7 @@ def check(path):
             raise ValueError('dist-tag must come from the Changesets release state')
         if manifest['version'] != expected['version'] or Path(path).name != expected['archive']:
             raise ValueError('archive does not match its SDK package manifest')
-        if (sdk or lynx) and manifest['peerDependencies'][protocol['name']] != protocol['version']:
+        if sdk and manifest['peerDependencies'][protocol['name']] != protocol['version']:
             raise ValueError('protocol version mismatch')
         if emulator and manifest['dependencies'][protocol['name']] != f'^{protocol["version"]}':
             raise ValueError('emulator protocol dependency did not resolve from the workspace')
@@ -82,14 +78,12 @@ def check(path):
                              'package/ios/EvenDiscoveryModule.swift', 'package/android/build.gradle'])
             for name in ('EvenDiscovery', 'EvenBond'):
                 required.add(f'package/android/src/main/java/expo/modules/{name.lower()}/{name}Module.kt')
-        if lynx:
-            required.update(lynx_files)
         if emulator:
             required.update(prebuilds)
             required.update(emulator_assets)
             required.update(emulator_docs)
         entries = {'.', './testing', './bridge'} if emulator else {'.', './transport'}
-        if sdk or lynx:
+        if sdk:
             entries.update({'./session', './emulator'})
         if set(manifest['exports']) != entries:
             raise ValueError('unexpected package exports')

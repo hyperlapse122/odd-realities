@@ -3,16 +3,13 @@ import { HostAppleModelUnavailable, type ExampleProviders } from '../local-provi
 
 const HOST = 'http://127.0.0.1:17865';
 
-type HostResponse = Pick<Response, 'ok' | 'status' | 'json'>;
-type HostRequest = (url: string, init: RequestInit) => Promise<HostResponse>;
-
-export function createHostProviders(enabled: boolean, post: HostRequest = (url, init) => fetch(url, init)): ExampleProviders {
+export function createHostProviders(enabled: boolean): ExampleProviders {
   if (!enabled) return { mode: 'mock' };
 
   async function request(path: string, body: object, signal: AbortSignal): Promise<string> {
-    let response: HostResponse;
+    let response: Response;
     try {
-      response = await post(HOST + path, {
+      response = await fetch(HOST + path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
