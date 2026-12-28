@@ -337,7 +337,7 @@ export class CompanionSession<T extends SessionFeatureOwners<T> = NoSessionFeatu
 
   // ---- Bluetooth access ---------------------------------------------------
 
-  /** Requests Bluetooth permission if needed and records whether scanning can start, like Kotlin refreshSystemState. */
+  /** Requests Bluetooth permission if needed and records whether scanning can start. */
   async refreshBluetoothAccess(): Promise<void> {
     const transport = this.transport;
     if (this.getSnapshot().disposed || transport === null) return;

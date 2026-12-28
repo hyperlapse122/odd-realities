@@ -41,7 +41,7 @@ disconnected and `owner.dispose()` on teardown.
 ## Wired actions (52, `owner: g2-apps`)
 
 All use protocol packets, `G2Link` writes and scoped waiters where the protocol defines a response.
-Where a legacy app is an intentional write-only stream (for example teleprompt start/page, mock
+Where an app is an intentional write-only stream (for example teleprompt start/page, mock
 transcription, mock conversation, navigation start/ticks, terminal demo, dashboard/health/menu
 pushes), state is marked `sent` with an explicit "no protocol ACK" detail and never `confirmed`.
 
@@ -53,7 +53,7 @@ pushes), state is marked `sent` with an explicit "no protocol ACK" detail and ne
 | Teleprompt | `g2-teleprompt-present`, `g2-teleprompt-request-file-list`, `g2-teleprompt-control` (control status ACK; heartbeat loop stopped on close/cancel/dispose). |
 | Transcribe | `g2-transcribe-start`, `g2-transcribe-stop`, `g2-transcribe-control` (mock result stream for start; ACK waiter for control/stop). |
 | Conversate | `g2-conversate-start`, `g2-conversate-control` (mock transcript/tag stream; ACK waiter for control). |
-| Navigation | `g2-navigation-start`, `g2-navigation-stop`, `g2-navigation-arrive`, `g2-navigation-recalc`, `g2-navigation-switch-transport` (transport switch sent without ACK, as in Kotlin; tick loop writes basic info/compass/arrive and stops on stop/arrive/cancel/dispose; a start after an arrival waits until the glasses have closed the arrival page). |
+| Navigation | `g2-navigation-start`, `g2-navigation-stop`, `g2-navigation-arrive`, `g2-navigation-recalc`, `g2-navigation-switch-transport` (transport switch sent without waiting for an ACK; tick loop writes basic info/compass/arrive and stops on stop/arrive/cancel/dispose; a start after an arrival waits until the glasses have closed the arrival page). |
 | Terminal | `g2-terminal-open-demo`, `g2-terminal-ask`, `g2-terminal-close` (local demo answer stream; write-only protocol statuses documented as no ACK). The app waits for the glasses' display-state notify before it sends lines, answers new-session and session-switch requests from the glasses, and sends a heartbeat every 5 s while the terminal is open (see [communication](../../../../../knowledge/docs/protocols/communication.md)). |
 | Dashboard | `g2-push-dashboard-demo`, `g2-push-health-snapshot`, `g2-push-menu-info`, `g2-request-sync-info`, `g2-set-language-index`, `g2-set-dashboard-auto-close`, `g2-send-onboarding`, `g2-dashboard-ext-set-pos`, `g2-dashboard-ext-toggle-widget`, `g2-dashboard-ext-move-widget`, `g2-dashboard-ext-set-user-ext`, `g2-request-dashboard-ext-info`, `g2-preview-dashboard-ext-layout`, `g2-upload-dashboard-ext-layout` (sync info response waiter; DashboardExt file info response + upgrade/fragment/update flow; pushes are write-only). |
 | Image / EvenHub | `g2-even-hub-show-sample-image`, `g2-even-hub-show-bitmap`, `g2-even-hub-rebuild-image`, `g2-even-hub-set-imu`, `g2-even-hub-show-menu`, shared console `g2-even-hub-show` (text page) and `g2-even-hub-close` (ACK correlation on create/rebuild/fragment/text/shutdown/IMU/menu fields; image transfer requires ACK per 4096-byte fragment). |

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decodeUtf8, encodeUtf8 } from '../src/byte/utf8.js';
 import { decodeHex, encodeHex } from '../src/hex.js';
+import { R1HealthProtocol } from '../src/ring/r1-health-protocol.js';
 import {
   RingCmd,
   RingFlags,
@@ -363,5 +364,30 @@ describe('RingProtocolTest', () => {
     expect(RingProtocol.toFirmwareVariant(requireValue(legacy, 'legacy frame'))).toEqual(legacy);
     const short = Uint8Array.from([0x00, 0x11, 0x22]);
     expect(RingProtocol.toFirmwareVariant(short)).toEqual(short);
+  });
+
+  it('starts a sport run with a sequence above one byte', () => {
+    const packet = R1HealthProtocol.sportRunStart(262, Uint8Array.of(1, 2, 3, 4));
+    expect(encodeHex(packet).toLowerCase()).toBe('0045e1614d64036406010007001000576201020304');
+  });
+
+  it('requests one day of temperature with a little-endian day selector', () => {
+    const packet = R1HealthProtocol.temperatureDaily(260, R1HealthProtocol.daySelectorPayload(3));
+    expect(encodeHex(packet).toLowerCase()).toBe('00f7737055640264040100030110007c2e03000000');
+  });
+
+  it('syncs a fixed UTC time', () => {
+    expect(encodeHex(RingProtocol.timeSync(6699, 1765000123, 0)).toLowerCase()).toBe('0080bfe9516401642b1a0200051800621d0000bbc33369000000000000');
+  });
+
+  it('does not accept a frame as v2 when any model or payload byte changes', () => {
+    const packet = RingProtocol.timeSync(6699, 1765000123, 0);
+    const intact = requireValue(RingProtocol.decode(packet), 'intact frame');
+    expect([intact.v2, intact.crc32Ok, intact.crc16Ok]).toEqual([true, true, true]);
+    for (let index = 5; index < packet.length; index += 1) {
+      const damaged = packet.slice();
+      damaged[index]! ^= 0x01;
+      expect(RingProtocol.decode(damaged)?.v2, `byte ${index}`).not.toBe(true);
+    }
   });
 });

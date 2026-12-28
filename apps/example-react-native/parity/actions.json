@@ -1,2197 +1,928 @@
 {
-  "kotlinSourceSha256": "93fe30b571a2844ae53bfc06c47caad71225df058a238fbc1cffaebeaf1cbb4d",
   "actions": [
     {
       "id": "action.ai.g2-audio-start",
       "testID": "action-ai-g2-audio-start",
       "tab": "ai",
-      "legacyHandler": "g2AudioStart",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 312
-        }
-      ]
+      "handler": "g2AudioStart"
     },
     {
       "id": "action.ai.g2-audio-stop",
       "testID": "action-ai-g2-audio-stop",
       "tab": "ai",
-      "legacyHandler": "g2AudioStop",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 313
-        }
-      ]
+      "handler": "g2AudioStop"
     },
     {
       "id": "action.ai.g2-even-ai-ask-mock",
       "testID": "action-ai-g2-even-ai-ask-mock",
       "tab": "ai",
-      "legacyHandler": "g2EvenAiAskMock",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 269
-        }
-      ]
+      "handler": "g2EvenAiAskMock"
     },
     {
       "id": "action.ai.g2-even-ai-cancel-skill",
       "testID": "action-ai-g2-even-ai-cancel-skill",
       "tab": "ai",
-      "legacyHandler": "g2EvenAiCancelSkill",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 183
-        }
-      ]
+      "handler": "g2EvenAiCancelSkill"
     },
     {
       "id": "action.ai.g2-even-ai-confirm-skill",
       "testID": "action-ai-g2-even-ai-confirm-skill",
       "tab": "ai",
-      "legacyHandler": "g2EvenAiConfirmSkill",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 181
-        }
-      ]
+      "handler": "g2EvenAiConfirmSkill"
     },
     {
       "id": "action.ai.g2-even-ai-exit",
       "testID": "action-ai-g2-even-ai-exit",
       "tab": "ai",
-      "legacyHandler": "g2EvenAiExit",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 96
-        }
-      ]
+      "handler": "g2EvenAiExit"
     },
     {
       "id": "action.ai.g2-even-ai-home",
       "testID": "action-ai-g2-even-ai-home",
       "tab": "ai",
-      "legacyHandler": "g2EvenAiHome",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 135
-        }
-      ]
+      "handler": "g2EvenAiHome"
     },
     {
       "id": "action.ai.g2-even-ai-request-history",
       "testID": "action-ai-g2-even-ai-request-history",
       "tab": "ai",
-      "legacyHandler": "g2EvenAiRequestHistory",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 232
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 233
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 234
-        }
-      ]
+      "handler": "g2EvenAiRequestHistory"
     },
     {
       "id": "action.ai.g2-even-ai-select-agent",
       "testID": "action-ai-g2-even-ai-select-agent",
       "tab": "ai",
-      "legacyHandler": "g2EvenAiSelectAgent",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 128
-        }
-      ]
+      "handler": "g2EvenAiSelectAgent"
     },
     {
       "id": "action.ai.g2-even-ai-send-agent-menu",
       "testID": "action-ai-g2-even-ai-send-agent-menu",
       "tab": "ai",
-      "legacyHandler": "g2EvenAiSendAgentMenu",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 120
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 134
-        }
-      ]
+      "handler": "g2EvenAiSendAgentMenu"
     },
     {
       "id": "action.ai.g2-even-ai-send-demo-skill",
       "testID": "action-ai-g2-even-ai-send-demo-skill",
       "tab": "ai",
-      "legacyHandler": "g2EvenAiSendDemoSkill",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 204
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 205
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 206
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 207
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 208
-        }
-      ]
+      "handler": "g2EvenAiSendDemoSkill"
     },
     {
       "id": "action.ai.g2-even-ai-send-event",
       "testID": "action-ai-g2-even-ai-send-event",
       "tab": "ai",
-      "legacyHandler": "g2EvenAiSendEvent",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 100
-        }
-      ]
+      "handler": "g2EvenAiSendEvent"
     },
     {
       "id": "action.ai.g2-even-ai-serve-local-history",
       "testID": "action-ai-g2-even-ai-serve-local-history",
       "tab": "ai",
-      "legacyHandler": "g2EvenAiServeLocalHistory",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 235
-        }
-      ]
+      "handler": "g2EvenAiServeLocalHistory"
     },
     {
       "id": "action.ai.g2-even-ai-set-voice-wake",
       "testID": "action-ai-g2-even-ai-set-voice-wake",
       "tab": "ai",
-      "legacyHandler": "g2EvenAiSetVoiceWake",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 98
-        }
-      ]
+      "handler": "g2EvenAiSetVoiceWake"
     },
     {
       "id": "action.ai.g2-even-ai-simulate-hey-even",
       "testID": "action-ai-g2-even-ai-simulate-hey-even",
       "tab": "ai",
-      "legacyHandler": "g2EvenAiSimulateHeyEven",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 95
-        }
-      ]
+      "handler": "g2EvenAiSimulateHeyEven"
     },
     {
       "id": "action.ai.g2-even-ai-skill-timeout",
       "testID": "action-ai-g2-even-ai-skill-timeout",
       "tab": "ai",
-      "legacyHandler": "g2EvenAiSkillTimeout",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 184
-        }
-      ]
+      "handler": "g2EvenAiSkillTimeout"
     },
     {
       "id": "action.ai.g2-even-ai-suggestion-confirm",
       "testID": "action-ai-g2-even-ai-suggestion-confirm",
       "tab": "ai",
-      "legacyHandler": "g2EvenAiSuggestionConfirm",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 209
-        }
-      ]
+      "handler": "g2EvenAiSuggestionConfirm"
     },
     {
       "id": "action.ai.g2-reset-mic-pcm",
       "testID": "action-ai-g2-reset-mic-pcm",
       "tab": "ai",
-      "legacyHandler": "g2ResetMicPcm",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/AiScreen.kt",
-          "line": 314
-        }
-      ]
+      "handler": "g2ResetMicPcm"
     },
     {
       "id": "action.console.clear-logs",
       "testID": "action-console-clear-logs",
       "tab": "console",
-      "legacyHandler": "clearLogs",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ConsoleScreen.kt",
-          "line": 211
-        }
-      ]
+      "handler": "clearLogs"
     },
     {
       "id": "action.console.g2-even-hub-close",
       "testID": "action-console-g2-even-hub-close",
       "tab": "console",
-      "legacyHandler": "g2EvenHubClose",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ConsoleScreen.kt",
-          "line": 115
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 599
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 191
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 371
-        }
-      ]
+      "handler": "g2EvenHubClose"
     },
     {
       "id": "action.console.g2-even-hub-show",
       "testID": "action-console-g2-even-hub-show",
       "tab": "console",
-      "legacyHandler": "g2EvenHubShow",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ConsoleScreen.kt",
-          "line": 106
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 603
-        }
-      ]
+      "handler": "g2EvenHubShow"
     },
     {
       "id": "action.console.g2-even-hub-update",
       "testID": "action-console-g2-even-hub-update",
       "tab": "console",
-      "legacyHandler": "g2EvenHubUpdate",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ConsoleScreen.kt",
-          "line": 114
-        }
-      ]
+      "handler": "g2EvenHubUpdate"
     },
     {
       "id": "action.console.g2-refresh-config",
       "testID": "action-console-g2-refresh-config",
       "tab": "console",
-      "legacyHandler": "g2RefreshConfig",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ConsoleScreen.kt",
-          "line": 186
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DashboardScreen.kt",
-          "line": 178
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 322
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 478
-        }
-      ]
+      "handler": "g2RefreshConfig"
     },
     {
       "id": "action.console.g2-send-heartbeat-now",
       "testID": "action-console-g2-send-heartbeat-now",
       "tab": "console",
-      "legacyHandler": "g2SendHeartbeatNow",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ConsoleScreen.kt",
-          "line": 187
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DashboardScreen.kt",
-          "line": 180
-        }
-      ]
+      "handler": "g2SendHeartbeatNow"
     },
     {
       "id": "action.console.g2-send-raw",
       "testID": "action-console-g2-send-raw",
       "tab": "console",
-      "legacyHandler": "g2SendRaw",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ConsoleScreen.kt",
-          "line": 161
-        }
-      ]
+      "handler": "g2SendRaw"
     },
     {
       "id": "action.console.ring-bind-to-glasses",
       "testID": "action-console-ring-bind-to-glasses",
       "tab": "console",
-      "legacyHandler": "ringBindToGlasses",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ConsoleScreen.kt",
-          "line": 193
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DashboardScreen.kt",
-          "line": 232
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 487
-        }
-      ]
+      "handler": "ringBindToGlasses"
     },
     {
       "id": "action.console.ring-read-config",
       "testID": "action-console-ring-read-config",
       "tab": "console",
-      "legacyHandler": "ringReadConfig",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ConsoleScreen.kt",
-          "line": 191
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DashboardScreen.kt",
-          "line": 230
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 645
-        }
-      ]
+      "handler": "ringReadConfig"
     },
     {
       "id": "action.console.ring-send-raw",
       "testID": "action-console-ring-send-raw",
       "tab": "console",
-      "legacyHandler": "ringSendRaw",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ConsoleScreen.kt",
-          "line": 176
-        }
-      ]
+      "handler": "ringSendRaw"
     },
     {
       "id": "action.console.ring-start-hrv",
       "testID": "action-console-ring-start-hrv",
       "tab": "console",
-      "legacyHandler": "ringStartHrv",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ConsoleScreen.kt",
-          "line": 192
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DashboardScreen.kt",
-          "line": 231
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 646
-        }
-      ]
+      "handler": "ringStartHrv"
     },
     {
       "id": "action.console.ring-time-sync",
       "testID": "action-console-ring-time-sync",
       "tab": "console",
-      "legacyHandler": "ringTimeSync",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ConsoleScreen.kt",
-          "line": 190
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DashboardScreen.kt",
-          "line": 229
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 644
-        }
-      ]
+      "handler": "ringTimeSync"
     },
     {
       "id": "action.dashboard.disconnect-g2",
       "testID": "action-dashboard-disconnect-g2",
       "tab": "dashboard",
-      "legacyHandler": "disconnectG2",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DashboardScreen.kt",
-          "line": 181
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DevicesScreen.kt",
-          "line": 171
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DevicesScreen.kt",
-          "line": 276
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 477
-        }
-      ]
+      "handler": "disconnectG2"
     },
     {
       "id": "action.dashboard.disconnect-ring",
       "testID": "action-dashboard-disconnect-ring",
       "tab": "dashboard",
-      "legacyHandler": "disconnectRing",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DashboardScreen.kt",
-          "line": 233
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DevicesScreen.kt",
-          "line": 198
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DevicesScreen.kt",
-          "line": 270
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 488
-        }
-      ]
+      "handler": "disconnectRing"
     },
     {
       "id": "action.dashboard.g2-retry-auth",
       "testID": "action-dashboard-g2-retry-auth",
       "tab": "dashboard",
-      "legacyHandler": "g2RetryAuth",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DashboardScreen.kt",
-          "line": 187
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 475
-        }
-      ]
+      "handler": "g2RetryAuth"
     },
     {
       "id": "action.dashboard.g2-send-time-sync",
       "testID": "action-dashboard-g2-send-time-sync",
       "tab": "dashboard",
-      "legacyHandler": "g2SendTimeSync",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DashboardScreen.kt",
-          "line": 179
-        }
-      ]
+      "handler": "g2SendTimeSync"
     },
     {
       "id": "action.devices.cancel-offline-pairing",
       "testID": "action-devices-cancel-offline-pairing",
       "tab": "devices",
-      "legacyHandler": "cancelOfflinePairing",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DevicesScreen.kt",
-          "line": 136
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 452
-        }
-      ]
+      "handler": "cancelOfflinePairing"
     },
     {
       "id": "action.devices.connect-g2",
       "testID": "action-devices-connect-g2",
       "tab": "devices",
-      "legacyHandler": "connectG2",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DevicesScreen.kt",
-          "line": 279
-        }
-      ]
+      "handler": "connectG2"
     },
     {
       "id": "action.devices.connect-ring",
       "testID": "action-devices-connect-ring",
       "tab": "devices",
-      "legacyHandler": "connectRing",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DevicesScreen.kt",
-          "line": 273
-        }
-      ]
+      "handler": "connectRing"
     },
     {
       "id": "action.devices.refresh-system-state",
       "testID": "action-devices-refresh-system-state",
       "tab": "devices",
-      "legacyHandler": "refreshSystemState",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DevicesScreen.kt",
-          "line": 54
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DevicesScreen.kt",
-          "line": 57
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DevicesScreen.kt",
-          "line": 59
-        }
-      ]
+      "handler": "refreshSystemState"
     },
     {
       "id": "action.devices.required-permissions",
       "testID": "action-devices-required-permissions",
       "tab": "devices",
-      "legacyHandler": "requiredPermissions",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DevicesScreen.kt",
-          "line": 87
-        }
-      ]
+      "handler": "requiredPermissions"
     },
     {
       "id": "action.devices.start-offline-pairing",
       "testID": "action-devices-start-offline-pairing",
       "tab": "devices",
-      "legacyHandler": "startOfflinePairing",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DevicesScreen.kt",
-          "line": 133
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 451
-        }
-      ]
+      "handler": "startOfflinePairing"
     },
     {
       "id": "action.devices.start-scan",
       "testID": "action-devices-start-scan",
       "tab": "devices",
-      "legacyHandler": "startScan",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DevicesScreen.kt",
-          "line": 209
-        }
-      ]
+      "handler": "startScan"
     },
     {
       "id": "action.devices.stop-scan",
       "testID": "action-devices-stop-scan",
       "tab": "devices",
-      "legacyHandler": "stopScan",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/DevicesScreen.kt",
-          "line": 209
-        }
-      ]
+      "handler": "stopScan"
     },
     {
       "id": "action.glassapps.clear-ota-state",
       "testID": "action-glassapps-clear-ota-state",
       "tab": "glassapps",
-      "legacyHandler": "clearOtaState",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 836
-        }
-      ]
+      "handler": "clearOtaState"
     },
     {
       "id": "action.glassapps.g2-audio-report-start",
       "testID": "action-glassapps-g2-audio-report-start",
       "tab": "glassapps",
-      "legacyHandler": "g2AudioReportStart",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 774
-        }
-      ]
+      "handler": "g2AudioReportStart"
     },
     {
       "id": "action.glassapps.g2-audio-report-stop",
       "testID": "action-glassapps-g2-audio-report-stop",
       "tab": "glassapps",
-      "legacyHandler": "g2AudioReportStop",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 775
-        }
-      ]
+      "handler": "g2AudioReportStop"
     },
     {
       "id": "action.glassapps.g2-conversate-control",
       "testID": "action-glassapps-g2-conversate-control",
       "tab": "glassapps",
-      "legacyHandler": "g2ConversateControl",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 297
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 298
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 299
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 300
-        }
-      ]
+      "handler": "g2ConversateControl"
     },
     {
       "id": "action.glassapps.g2-conversate-start",
       "testID": "action-glassapps-g2-conversate-start",
       "tab": "glassapps",
-      "legacyHandler": "g2ConversateStart",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 296
-        }
-      ]
+      "handler": "g2ConversateStart"
     },
     {
       "id": "action.glassapps.g2-dashboard-ext-move-widget",
       "testID": "action-glassapps-g2-dashboard-ext-move-widget",
       "tab": "glassapps",
-      "legacyHandler": "g2DashboardExtMoveWidget",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 485
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 488
-        }
-      ]
+      "handler": "g2DashboardExtMoveWidget"
     },
     {
       "id": "action.glassapps.g2-dashboard-ext-set-pos",
       "testID": "action-glassapps-g2-dashboard-ext-set-pos",
       "tab": "glassapps",
-      "legacyHandler": "g2DashboardExtSetPos",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 449
-        }
-      ]
+      "handler": "g2DashboardExtSetPos"
     },
     {
       "id": "action.glassapps.g2-dashboard-ext-set-user-ext",
       "testID": "action-glassapps-g2-dashboard-ext-set-user-ext",
       "tab": "glassapps",
-      "legacyHandler": "g2DashboardExtSetUserExt",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 512
-        }
-      ]
+      "handler": "g2DashboardExtSetUserExt"
     },
     {
       "id": "action.glassapps.g2-dashboard-ext-toggle-widget",
       "testID": "action-glassapps-g2-dashboard-ext-toggle-widget",
       "tab": "glassapps",
-      "legacyHandler": "g2DashboardExtToggleWidget",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 466
-        }
-      ]
+      "handler": "g2DashboardExtToggleWidget"
     },
     {
       "id": "action.glassapps.g2-even-hub-rebuild-image",
       "testID": "action-glassapps-g2-even-hub-rebuild-image",
       "tab": "glassapps",
-      "legacyHandler": "g2EvenHubRebuildImage",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 598
-        }
-      ]
+      "handler": "g2EvenHubRebuildImage"
     },
     {
       "id": "action.glassapps.g2-even-hub-set-imu",
       "testID": "action-glassapps-g2-even-hub-set-imu",
       "tab": "glassapps",
-      "legacyHandler": "g2EvenHubSetImu",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 600
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 601
-        }
-      ]
+      "handler": "g2EvenHubSetImu"
     },
     {
       "id": "action.glassapps.g2-even-hub-show-bitmap",
       "testID": "action-glassapps-g2-even-hub-show-bitmap",
       "tab": "glassapps",
-      "legacyHandler": "g2EvenHubShowBitmap",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 578
-        }
-      ]
+      "handler": "g2EvenHubShowBitmap"
     },
     {
       "id": "action.glassapps.g2-even-hub-show-menu",
       "testID": "action-glassapps-g2-even-hub-show-menu",
       "tab": "glassapps",
-      "legacyHandler": "g2EvenHubShowMenu",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 602
-        }
-      ]
+      "handler": "g2EvenHubShowMenu"
     },
     {
       "id": "action.glassapps.g2-even-hub-show-sample-image",
       "testID": "action-glassapps-g2-even-hub-show-sample-image",
       "tab": "glassapps",
-      "legacyHandler": "g2EvenHubShowSampleImage",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 596
-        }
-      ]
+      "handler": "g2EvenHubShowSampleImage"
     },
     {
       "id": "action.glassapps.g2-firmware-update-latest",
       "testID": "action-glassapps-g2-firmware-update-latest",
       "tab": "glassapps",
-      "legacyHandler": "g2FirmwareUpdateLatest",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 826
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 827
-        }
-      ]
+      "handler": "g2FirmwareUpdateLatest"
     },
     {
       "id": "action.glassapps.g2-navigation-arrive",
       "testID": "action-glassapps-g2-navigation-arrive",
       "tab": "glassapps",
-      "legacyHandler": "g2NavigationArrive",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 338
-        }
-      ]
+      "handler": "g2NavigationArrive"
     },
     {
       "id": "action.glassapps.g2-navigation-recalc",
       "testID": "action-glassapps-g2-navigation-recalc",
       "tab": "glassapps",
-      "legacyHandler": "g2NavigationRecalc",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 337
-        }
-      ]
+      "handler": "g2NavigationRecalc"
     },
     {
       "id": "action.glassapps.g2-navigation-start",
       "testID": "action-glassapps-g2-navigation-start",
       "tab": "glassapps",
-      "legacyHandler": "g2NavigationStart",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 332
-        }
-      ]
+      "handler": "g2NavigationStart"
     },
     {
       "id": "action.glassapps.g2-navigation-stop",
       "testID": "action-glassapps-g2-navigation-stop",
       "tab": "glassapps",
-      "legacyHandler": "g2NavigationStop",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 342
-        }
-      ]
+      "handler": "g2NavigationStop"
     },
     {
       "id": "action.glassapps.g2-navigation-switch-transport",
       "testID": "action-glassapps-g2-navigation-switch-transport",
       "tab": "glassapps",
-      "legacyHandler": "g2NavigationSwitchTransport",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 339
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 340
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 341
-        }
-      ]
+      "handler": "g2NavigationSwitchTransport"
     },
     {
       "id": "action.glassapps.g2-note-close",
       "testID": "action-glassapps-g2-note-close",
       "tab": "glassapps",
-      "legacyHandler": "g2NoteClose",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 164
-        }
-      ]
+      "handler": "g2NoteClose"
     },
     {
       "id": "action.glassapps.g2-note-refresh",
       "testID": "action-glassapps-g2-note-refresh",
       "tab": "glassapps",
-      "legacyHandler": "g2NoteRefresh",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 165
-        }
-      ]
+      "handler": "g2NoteRefresh"
     },
     {
       "id": "action.glassapps.g2-note-simulate-detail-request",
       "testID": "action-glassapps-g2-note-simulate-detail-request",
       "tab": "glassapps",
-      "legacyHandler": "g2NoteSimulateDetailRequest",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 161
-        }
-      ]
+      "handler": "g2NoteSimulateDetailRequest"
     },
     {
       "id": "action.glassapps.g2-note-simulate-draft-save",
       "testID": "action-glassapps-g2-note-simulate-draft-save",
       "tab": "glassapps",
-      "legacyHandler": "g2NoteSimulateDraftSave",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 178
-        }
-      ]
+      "handler": "g2NoteSimulateDraftSave"
     },
     {
       "id": "action.glassapps.g2-note-simulate-list-request",
       "testID": "action-glassapps-g2-note-simulate-list-request",
       "tab": "glassapps",
-      "legacyHandler": "g2NoteSimulateListRequest",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 160
-        }
-      ]
+      "handler": "g2NoteSimulateListRequest"
     },
     {
       "id": "action.glassapps.g2-note-simulate-page-request",
       "testID": "action-glassapps-g2-note-simulate-page-request",
       "tab": "glassapps",
-      "legacyHandler": "g2NoteSimulatePageRequest",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 162
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 163
-        }
-      ]
+      "handler": "g2NoteSimulatePageRequest"
     },
     {
       "id": "action.glassapps.g2-preview-dashboard-ext-layout",
       "testID": "action-glassapps-g2-preview-dashboard-ext-layout",
       "tab": "glassapps",
-      "legacyHandler": "g2PreviewDashboardExtLayout",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 545
-        }
-      ]
+      "handler": "g2PreviewDashboardExtLayout"
     },
     {
       "id": "action.glassapps.g2-push-dashboard-demo",
       "testID": "action-glassapps-g2-push-dashboard-demo",
       "tab": "glassapps",
-      "legacyHandler": "g2PushDashboardDemo",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 402
-        }
-      ]
+      "handler": "g2PushDashboardDemo"
     },
     {
       "id": "action.glassapps.g2-push-health-snapshot",
       "testID": "action-glassapps-g2-push-health-snapshot",
       "tab": "glassapps",
-      "legacyHandler": "g2PushHealthSnapshot",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 403
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 643
-        }
-      ]
+      "handler": "g2PushHealthSnapshot"
     },
     {
       "id": "action.glassapps.g2-push-menu-info",
       "testID": "action-glassapps-g2-push-menu-info",
       "tab": "glassapps",
-      "legacyHandler": "g2PushMenuInfo",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 404
-        }
-      ]
+      "handler": "g2PushMenuInfo"
     },
     {
       "id": "action.glassapps.g2-push-notification-settings",
       "testID": "action-glassapps-g2-push-notification-settings",
       "tab": "glassapps",
-      "legacyHandler": "g2PushNotificationSettings",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 792
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 201
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 204
-        }
-      ]
+      "handler": "g2PushNotificationSettings"
     },
     {
       "id": "action.glassapps.g2-quicklist-add",
       "testID": "action-glassapps-g2-quicklist-add",
       "tab": "glassapps",
-      "legacyHandler": "g2QuicklistAdd",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 216
-        }
-      ]
+      "handler": "g2QuicklistAdd"
     },
     {
       "id": "action.glassapps.g2-quicklist-sync",
       "testID": "action-glassapps-g2-quicklist-sync",
       "tab": "glassapps",
-      "legacyHandler": "g2QuicklistSync",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 214
-        }
-      ]
+      "handler": "g2QuicklistSync"
     },
     {
       "id": "action.glassapps.g2-quicklist-toggle",
       "testID": "action-glassapps-g2-quicklist-toggle",
       "tab": "glassapps",
-      "legacyHandler": "g2QuicklistToggle",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 206
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 218
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 219
-        }
-      ]
+      "handler": "g2QuicklistToggle"
     },
     {
       "id": "action.glassapps.g2-request-dashboard-ext-info",
       "testID": "action-glassapps-g2-request-dashboard-ext-info",
       "tab": "glassapps",
-      "legacyHandler": "g2RequestDashboardExtInfo",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 542
-        }
-      ]
+      "handler": "g2RequestDashboardExtInfo"
     },
     {
       "id": "action.glassapps.g2-request-sync-info",
       "testID": "action-glassapps-g2-request-sync-info",
       "tab": "glassapps",
-      "legacyHandler": "g2RequestSyncInfo",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 405
-        }
-      ]
+      "handler": "g2RequestSyncInfo"
     },
     {
       "id": "action.glassapps.g2-retry-ring-bind",
       "testID": "action-glassapps-g2-retry-ring-bind",
       "tab": "glassapps",
-      "legacyHandler": "g2RetryRingBind",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 648
-        }
-      ]
+      "handler": "g2RetryRingBind"
     },
     {
       "id": "action.glassapps.g2-send-onboarding",
       "testID": "action-glassapps-g2-send-onboarding",
       "tab": "glassapps",
-      "legacyHandler": "g2SendOnboarding",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 416
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 417
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 418
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 419
-        }
-      ]
+      "handler": "g2SendOnboarding"
     },
     {
       "id": "action.glassapps.g2-set-dashboard-auto-close",
       "testID": "action-glassapps-g2-set-dashboard-auto-close",
       "tab": "glassapps",
-      "legacyHandler": "g2SetDashboardAutoClose",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 408
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 409
-        }
-      ]
+      "handler": "g2SetDashboardAutoClose"
     },
     {
       "id": "action.glassapps.g2-set-language-index",
       "testID": "action-glassapps-g2-set-language-index",
       "tab": "glassapps",
-      "legacyHandler": "g2SetLanguageIndex",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 406
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 407
-        }
-      ]
+      "handler": "g2SetLanguageIndex"
     },
     {
       "id": "action.glassapps.g2-set-whitelist-disabled",
       "testID": "action-glassapps-g2-set-whitelist-disabled",
       "tab": "glassapps",
-      "legacyHandler": "g2SetWhitelistDisabled",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 793
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 202
-        }
-      ]
+      "handler": "g2SetWhitelistDisabled"
     },
     {
       "id": "action.glassapps.g2-simulate-audio-report-end",
       "testID": "action-glassapps-g2-simulate-audio-report-end",
       "tab": "glassapps",
-      "legacyHandler": "g2SimulateAudioReportEnd",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 776
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 777
-        }
-      ]
+      "handler": "g2SimulateAudioReportEnd"
     },
     {
       "id": "action.glassapps.g2-teleprompt-control",
       "testID": "action-glassapps-g2-teleprompt-control",
       "tab": "glassapps",
-      "legacyHandler": "g2TelepromptControl",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 250
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 251
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 252
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 253
-        }
-      ]
+      "handler": "g2TelepromptControl"
     },
     {
       "id": "action.glassapps.g2-teleprompt-present",
       "testID": "action-glassapps-g2-teleprompt-present",
       "tab": "glassapps",
-      "legacyHandler": "g2TelepromptPresent",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 244
-        }
-      ]
+      "handler": "g2TelepromptPresent"
     },
     {
       "id": "action.glassapps.g2-teleprompt-request-file-list",
       "testID": "action-glassapps-g2-teleprompt-request-file-list",
       "tab": "glassapps",
-      "legacyHandler": "g2TelepromptRequestFileList",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 249
-        }
-      ]
+      "handler": "g2TelepromptRequestFileList"
     },
     {
       "id": "action.glassapps.g2-terminal-ask",
       "testID": "action-glassapps-g2-terminal-ask",
       "tab": "glassapps",
-      "legacyHandler": "g2TerminalAsk",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 372
-        }
-      ]
+      "handler": "g2TerminalAsk"
     },
     {
       "id": "action.glassapps.g2-terminal-close",
       "testID": "action-glassapps-g2-terminal-close",
       "tab": "glassapps",
-      "legacyHandler": "g2TerminalClose",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 364
-        }
-      ]
+      "handler": "g2TerminalClose"
     },
     {
       "id": "action.glassapps.g2-terminal-open-demo",
       "testID": "action-glassapps-g2-terminal-open-demo",
       "tab": "glassapps",
-      "legacyHandler": "g2TerminalOpenDemo",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 363
-        }
-      ]
+      "handler": "g2TerminalOpenDemo"
     },
     {
       "id": "action.glassapps.g2-transcribe-control",
       "testID": "action-glassapps-g2-transcribe-control",
       "tab": "glassapps",
-      "legacyHandler": "g2TranscribeControl",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 275
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 276
-        }
-      ]
+      "handler": "g2TranscribeControl"
     },
     {
       "id": "action.glassapps.g2-transcribe-start",
       "testID": "action-glassapps-g2-transcribe-start",
       "tab": "glassapps",
-      "legacyHandler": "g2TranscribeStart",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 273
-        }
-      ]
+      "handler": "g2TranscribeStart"
     },
     {
       "id": "action.glassapps.g2-transcribe-stop",
       "testID": "action-glassapps-g2-transcribe-stop",
       "tab": "glassapps",
-      "legacyHandler": "g2TranscribeStop",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 274
-        }
-      ]
+      "handler": "g2TranscribeStop"
     },
     {
       "id": "action.glassapps.g2-translate-control",
       "testID": "action-glassapps-g2-translate-control",
       "tab": "glassapps",
-      "legacyHandler": "g2TranslateControl",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 127
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 128
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 129
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 130
-        }
-      ]
+      "handler": "g2TranslateControl"
     },
     {
       "id": "action.glassapps.g2-translate-mode-switch",
       "testID": "action-glassapps-g2-translate-mode-switch",
       "tab": "glassapps",
-      "legacyHandler": "g2TranslateModeSwitch",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 131
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 132
-        }
-      ]
+      "handler": "g2TranslateModeSwitch"
     },
     {
       "id": "action.glassapps.g2-translate-send-result",
       "testID": "action-glassapps-g2-translate-send-result",
       "tab": "glassapps",
-      "legacyHandler": "g2TranslateSendResult",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 140
-        }
-      ]
+      "handler": "g2TranslateSendResult"
     },
     {
       "id": "action.glassapps.g2-translate-set-language-pair",
       "testID": "action-glassapps-g2-translate-set-language-pair",
       "tab": "glassapps",
-      "legacyHandler": "g2TranslateSetLanguagePair",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 121
-        }
-      ]
+      "handler": "g2TranslateSetLanguagePair"
     },
     {
       "id": "action.glassapps.g2-upload-dashboard-ext-layout",
       "testID": "action-glassapps-g2-upload-dashboard-ext-layout",
       "tab": "glassapps",
-      "legacyHandler": "g2UploadDashboardExtLayout",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 549
-        }
-      ]
+      "handler": "g2UploadDashboardExtLayout"
     },
     {
       "id": "action.glassapps.go-more-raw-clear",
       "testID": "action-glassapps-go-more-raw-clear",
       "tab": "glassapps",
-      "legacyHandler": "goMoreRawClear",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 757
-        }
-      ]
+      "handler": "goMoreRawClear"
     },
     {
       "id": "action.glassapps.go-more-raw-export",
       "testID": "action-glassapps-go-more-raw-export",
       "tab": "glassapps",
-      "legacyHandler": "goMoreRawExport",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 756
-        }
-      ]
+      "handler": "goMoreRawExport"
     },
     {
       "id": "action.glassapps.go-more-ready-export",
       "testID": "action-glassapps-go-more-ready-export",
       "tab": "glassapps",
-      "legacyHandler": "goMoreReadyExport",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 679
-        }
-      ]
+      "handler": "goMoreReadyExport"
     },
     {
       "id": "action.glassapps.r1-firmware-update-latest",
       "testID": "action-glassapps-r1-firmware-update-latest",
       "tab": "glassapps",
-      "legacyHandler": "r1FirmwareUpdateLatest",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 835
-        }
-      ]
+      "handler": "r1FirmwareUpdateLatest"
     },
     {
       "id": "action.glassapps.r1-health-analyze-raw",
       "testID": "action-glassapps-r1-health-analyze-raw",
       "tab": "glassapps",
-      "legacyHandler": "r1HealthAnalyzeRaw",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 681
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 755
-        }
-      ]
+      "handler": "r1HealthAnalyzeRaw"
     },
     {
       "id": "action.glassapps.r1-health-force-awake-sleep",
       "testID": "action-glassapps-r1-health-force-awake-sleep",
       "tab": "glassapps",
-      "legacyHandler": "r1HealthForceAwakeSleep",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 687
-        }
-      ]
+      "handler": "r1HealthForceAwakeSleep"
     },
     {
       "id": "action.glassapps.r1-health-heart-rate-stop",
       "testID": "action-glassapps-r1-health-heart-rate-stop",
       "tab": "glassapps",
-      "legacyHandler": "r1HealthHeartRateStop",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 683
-        }
-      ]
+      "handler": "r1HealthHeartRateStop"
     },
     {
       "id": "action.glassapps.r1-health-heart-rate-test",
       "testID": "action-glassapps-r1-health-heart-rate-test",
       "tab": "glassapps",
-      "legacyHandler": "r1HealthHeartRateTest",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 682
-        }
-      ]
+      "handler": "r1HealthHeartRateTest"
     },
     {
       "id": "action.glassapps.r1-health-hrv-test",
       "testID": "action-glassapps-r1-health-hrv-test",
       "tab": "glassapps",
-      "legacyHandler": "r1HealthHrvTest",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 685
-        }
-      ]
+      "handler": "r1HealthHrvTest"
     },
     {
       "id": "action.glassapps.r1-health-request-daily",
       "testID": "action-glassapps-r1-health-request-daily",
       "tab": "glassapps",
-      "legacyHandler": "r1HealthRequestDaily",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 680
-        }
-      ]
+      "handler": "r1HealthRequestDaily"
     },
     {
       "id": "action.glassapps.r1-health-spo2-test",
       "testID": "action-glassapps-r1-health-spo2-test",
       "tab": "glassapps",
-      "legacyHandler": "r1HealthSpo2Test",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 684
-        }
-      ]
+      "handler": "r1HealthSpo2Test"
     },
     {
       "id": "action.glassapps.r1-health-sport-start",
       "testID": "action-glassapps-r1-health-sport-start",
       "tab": "glassapps",
-      "legacyHandler": "r1HealthSportStart",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 688
-        }
-      ]
+      "handler": "r1HealthSportStart"
     },
     {
       "id": "action.glassapps.r1-health-sport-stop",
       "testID": "action-glassapps-r1-health-sport-stop",
       "tab": "glassapps",
-      "legacyHandler": "r1HealthSportStop",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 689
-        }
-      ]
+      "handler": "r1HealthSportStop"
     },
     {
       "id": "action.glassapps.r1-health-vivo-test",
       "testID": "action-glassapps-r1-health-vivo-test",
       "tab": "glassapps",
-      "legacyHandler": "r1HealthVivoTest",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 686
-        }
-      ]
+      "handler": "r1HealthVivoTest"
     },
     {
       "id": "action.glassapps.ring-activate-go-more-local",
       "testID": "action-glassapps-ring-activate-go-more-local",
       "tab": "glassapps",
-      "legacyHandler": "ringActivateGoMoreLocal",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 753
-        }
-      ]
+      "handler": "ringActivateGoMoreLocal"
     },
     {
       "id": "action.glassapps.ring-request-go-more-status",
       "testID": "action-glassapps-ring-request-go-more-status",
       "tab": "glassapps",
-      "legacyHandler": "ringRequestGoMoreStatus",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 754
-        }
-      ]
+      "handler": "ringRequestGoMoreStatus"
     },
     {
       "id": "action.glassapps.ring-send-offline-algo-key",
       "testID": "action-glassapps-ring-send-offline-algo-key",
       "tab": "glassapps",
-      "legacyHandler": "ringSendOfflineAlgoKey",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 647
-        }
-      ]
+      "handler": "ringSendOfflineAlgoKey"
     },
     {
       "id": "action.glassapps.ring-set-go-more-pkey",
       "testID": "action-glassapps-ring-set-go-more-pkey",
       "tab": "glassapps",
-      "legacyHandler": "ringSetGoMorePkey",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/GlassAppsScreen.kt",
-          "line": 758
-        }
-      ]
+      "handler": "ringSetGoMorePkey"
     },
     {
       "id": "action.settings.g2-quick-restart",
       "testID": "action-settings-g2-quick-restart",
       "tab": "settings",
-      "legacyHandler": "g2QuickRestart",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 348
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 525
-        }
-      ]
+      "handler": "g2QuickRestart"
     },
     {
       "id": "action.settings.g2-restore-factory",
       "testID": "action-settings-g2-restore-factory",
       "tab": "settings",
-      "legacyHandler": "g2RestoreFactory",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 349
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 523
-        }
-      ]
+      "handler": "g2RestoreFactory"
     },
     {
       "id": "action.settings.g2-send-ring-info",
       "testID": "action-settings-g2-send-ring-info",
       "tab": "settings",
-      "legacyHandler": "g2SendRingInfo",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 323
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 465
-        }
-      ]
+      "handler": "g2SendRingInfo"
     },
     {
       "id": "action.settings.g2-set-app-page",
       "testID": "action-settings-g2-set-app-page",
       "tab": "settings",
-      "legacyHandler": "g2SetAppPage",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 211
-        }
-      ]
+      "handler": "g2SetAppPage"
     },
     {
       "id": "action.settings.g2-set-auto-brightness",
       "testID": "action-settings-g2-set-auto-brightness",
       "tab": "settings",
-      "legacyHandler": "g2SetAutoBrightness",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 145
-        }
-      ]
+      "handler": "g2SetAutoBrightness"
     },
     {
       "id": "action.settings.g2-set-brightness",
       "testID": "action-settings-g2-set-brightness",
       "tab": "settings",
-      "legacyHandler": "g2SetBrightness",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 138
-        }
-      ]
+      "handler": "g2SetBrightness"
     },
     {
       "id": "action.settings.g2-set-dominant-hand",
       "testID": "action-settings-g2-set-dominant-hand",
       "tab": "settings",
-      "legacyHandler": "g2SetDominantHand",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 247
-        }
-      ]
+      "handler": "g2SetDominantHand"
     },
     {
       "id": "action.settings.g2-set-head-up",
       "testID": "action-settings-g2-set-head-up",
       "tab": "settings",
-      "legacyHandler": "g2SetHeadUp",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 172
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 180
-        }
-      ]
+      "handler": "g2SetHeadUp"
     },
     {
       "id": "action.settings.g2-set-head-up-calibration",
       "testID": "action-settings-g2-set-head-up-calibration",
       "tab": "settings",
-      "legacyHandler": "g2SetHeadUpCalibration",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 187
-        }
-      ]
+      "handler": "g2SetHeadUpCalibration"
     },
     {
       "id": "action.settings.g2-set-shortcut-glasses",
       "testID": "action-settings-g2-set-shortcut-glasses",
       "tab": "settings",
-      "legacyHandler": "g2SetShortcutGlasses",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 222
-        }
-      ]
+      "handler": "g2SetShortcutGlasses"
     },
     {
       "id": "action.settings.g2-set-shortcut-ring",
       "testID": "action-settings-g2-set-shortcut-ring",
       "tab": "settings",
-      "legacyHandler": "g2SetShortcutRing",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 231
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 238
-        }
-      ]
+      "handler": "g2SetShortcutRing"
     },
     {
       "id": "action.settings.g2-set-silent-mode",
       "testID": "action-settings-g2-set-silent-mode",
       "tab": "settings",
-      "legacyHandler": "g2SetSilentMode",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 155
-        }
-      ]
+      "handler": "g2SetSilentMode"
     },
     {
       "id": "action.settings.g2-set-universe",
       "testID": "action-settings-g2-set-universe",
       "tab": "settings",
-      "legacyHandler": "g2SetUniverse",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 259
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 273
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 287
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 301
-        }
-      ]
+      "handler": "g2SetUniverse"
     },
     {
       "id": "action.settings.g2-set-wear-detection",
       "testID": "action-settings-g2-set-wear-detection",
       "tab": "settings",
-      "legacyHandler": "g2SetWearDetection",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 162
-        }
-      ]
+      "handler": "g2SetWearDetection"
     },
     {
       "id": "action.settings.g2-set-x-coordinate",
       "testID": "action-settings-g2-set-x-coordinate",
       "tab": "settings",
-      "legacyHandler": "g2SetXCoordinate",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 197
-        }
-      ]
+      "handler": "g2SetXCoordinate"
     },
     {
       "id": "action.settings.g2-set-y-coordinate",
       "testID": "action-settings-g2-set-y-coordinate",
       "tab": "settings",
-      "legacyHandler": "g2SetYCoordinate",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 204
-        }
-      ]
+      "handler": "g2SetYCoordinate"
     },
     {
       "id": "action.settings.g2-unpair-glasses",
       "testID": "action-settings-g2-unpair-glasses",
       "tab": "settings",
-      "legacyHandler": "g2UnpairGlasses",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 350
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 524
-        }
-      ]
+      "handler": "g2UnpairGlasses"
     },
     {
       "id": "action.settings.ring-unpair",
       "testID": "action-settings-ring-unpair",
       "tab": "settings",
-      "legacyHandler": "ringUnpair",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/SettingsScreen.kt",
-          "line": 324
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 526
-        }
-      ]
+      "handler": "ringUnpair"
     },
     {
       "id": "action.tools.clear-recent-notifications",
       "testID": "action-tools-clear-recent-notifications",
       "tab": "tools",
-      "legacyHandler": "clearRecentNotifications",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 232
-        }
-      ]
+      "handler": "clearRecentNotifications"
     },
     {
       "id": "action.tools.dismiss-notification",
       "testID": "action-tools-dismiss-notification",
       "tab": "tools",
-      "legacyHandler": "dismissNotification",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 229
-        }
-      ]
+      "handler": "dismissNotification"
     },
     {
       "id": "action.tools.g2-reset-whitelist-apps",
       "testID": "action-tools-g2-reset-whitelist-apps",
       "tab": "tools",
-      "legacyHandler": "g2ResetWhitelistApps",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 203
-        }
-      ]
+      "handler": "g2ResetWhitelistApps"
     },
     {
       "id": "action.tools.g2-unpair-ring",
       "testID": "action-tools-g2-unpair-ring",
       "tab": "tools",
-      "legacyHandler": "g2UnpairRing",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 466
-        }
-      ]
+      "handler": "g2UnpairRing"
     },
     {
       "id": "action.tools.g2-whitelist-apps",
       "testID": "action-tools-g2-whitelist-apps",
       "tab": "tools",
-      "legacyHandler": "g2WhitelistApps",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 209
-        }
-      ]
+      "handler": "g2WhitelistApps"
     },
     {
       "id": "action.tools.is-notification-listener-enabled",
       "testID": "action-tools-is-notification-listener-enabled",
       "tab": "tools",
-      "legacyHandler": "isNotificationListenerEnabled",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 61
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 68
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 189
-        }
-      ]
+      "handler": "isNotificationListenerEnabled"
     },
     {
       "id": "action.tools.mock-add-note",
       "testID": "action-tools-mock-add-note",
       "tab": "tools",
-      "legacyHandler": "mockAddNote",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 285
-        }
-      ]
+      "handler": "mockAddNote"
     },
     {
       "id": "action.tools.mock-add-quick-item",
       "testID": "action-tools-mock-add-quick-item",
       "tab": "tools",
-      "legacyHandler": "mockAddQuickItem",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 322
-        }
-      ]
+      "handler": "mockAddQuickItem"
     },
     {
       "id": "action.tools.mock-delete-note",
       "testID": "action-tools-mock-delete-note",
       "tab": "tools",
-      "legacyHandler": "mockDeleteNote",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 302
-        }
-      ]
+      "handler": "mockDeleteNote"
     },
     {
       "id": "action.tools.mock-refresh-briefing",
       "testID": "action-tools-mock-refresh-briefing",
       "tab": "tools",
-      "legacyHandler": "mockRefreshBriefing",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 369
-        }
-      ]
+      "handler": "mockRefreshBriefing"
     },
     {
       "id": "action.tools.mock-show-briefing",
       "testID": "action-tools-mock-show-briefing",
       "tab": "tools",
-      "legacyHandler": "mockShowBriefing",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 370
-        }
-      ]
+      "handler": "mockShowBriefing"
     },
     {
       "id": "action.tools.mock-show-note",
       "testID": "action-tools-mock-show-note",
       "tab": "tools",
-      "legacyHandler": "mockShowNote",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 300
-        }
-      ]
+      "handler": "mockShowNote"
     },
     {
       "id": "action.tools.mock-show-quicklist",
       "testID": "action-tools-mock-show-quicklist",
       "tab": "tools",
-      "legacyHandler": "mockShowQuicklist",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 356
-        }
-      ]
+      "handler": "mockShowQuicklist"
     },
     {
       "id": "action.tools.mock-toggle-quick-item",
       "testID": "action-tools-mock-toggle-quick-item",
       "tab": "tools",
-      "legacyHandler": "mockToggleQuickItem",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 339
-        }
-      ]
+      "handler": "mockToggleQuickItem"
     },
     {
       "id": "action.tools.mock-translate",
       "testID": "action-tools-mock-translate",
       "tab": "tools",
-      "legacyHandler": "mockTranslate",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 250
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 251
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 252
-        }
-      ]
+      "handler": "mockTranslate"
     },
     {
       "id": "action.tools.send-sample-notification",
       "testID": "action-tools-send-sample-notification",
       "tab": "tools",
-      "legacyHandler": "sendSampleNotification",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 114
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 124
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 127
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 130
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 133
-        }
-      ]
+      "handler": "sendSampleNotification"
     },
     {
       "id": "action.tools.send-text-to-glasses",
       "testID": "action-tools-send-text-to-glasses",
       "tab": "tools",
-      "legacyHandler": "sendTextToGlasses",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 260
-        }
-      ]
+      "handler": "sendTextToGlasses"
     },
     {
       "id": "action.tools.start-ble-bridge",
       "testID": "action-tools-start-ble-bridge",
       "tab": "tools",
-      "legacyHandler": "startBleBridge",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 389
-        }
-      ]
+      "handler": "startBleBridge"
     },
     {
       "id": "action.tools.stop-ble-bridge",
       "testID": "action-tools-stop-ble-bridge",
       "tab": "tools",
-      "legacyHandler": "stopBleBridge",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 389
-        }
-      ]
+      "handler": "stopBleBridge"
     },
     {
       "id": "action.tools.update-notification-prefs",
       "testID": "action-tools-update-notification-prefs",
       "tab": "tools",
-      "legacyHandler": "updateNotificationPrefs",
-      "callers": [
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 145
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 151
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 157
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 165
-        },
-        {
-          "file": "examples/android/app/src/main/java/com/even/kotlin/ui/screens/ToolsScreen.kt",
-          "line": 179
-        }
-      ]
+      "handler": "updateNotificationPrefs"
     }
   ]
 }

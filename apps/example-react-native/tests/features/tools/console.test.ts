@@ -155,7 +155,7 @@ describe('EvenHub display and image sample flows', () => {
       expect(
         bytesEqual(
           payloads[3] ?? new Uint8Array(),
-          EvenHubProto.createPage('Even Kotlin', 'Fallback body', 4),
+          EvenHubProto.createPage('Odd Realities', 'Fallback body', 4),
         ),
       ).toBe(true);
       expect(harness.state().evenHub.pageOpen).toBe(true);

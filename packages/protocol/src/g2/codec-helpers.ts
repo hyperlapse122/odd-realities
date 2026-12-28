@@ -1,9 +1,10 @@
 import type { ProtoReader } from './proto.js';
 
-const KOTLIN_BLANK = /^[\u0009-\u000d\u001c-\u0020\u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]*$/;
+const BLANK = /^[\u0009-\u000d\u001c-\u0020\u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]*$/;
 
-export function isKotlinBlank(value: string): boolean {
-  return KOTLIN_BLANK.test(value);
+/** True for an empty string or one made only of the whitespace in `BLANK`, which leaves out U+00A0, U+2007, U+202F and U+FEFF. */
+export function isBlank(value: string): boolean {
+  return BLANK.test(value);
 }
 
 export type DeepPartial<T> = T extends Uint8Array

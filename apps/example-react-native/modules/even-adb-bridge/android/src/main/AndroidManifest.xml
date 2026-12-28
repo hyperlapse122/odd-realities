@@ -8,8 +8,8 @@
       android:permission="android.permission.DUMP"
       android:exported="true">
       <intent-filter>
-        <action android:name="com.even.kotlin.DEBUG_BLE_BRIDGE_START" />
-        <action android:name="com.even.kotlin.DEBUG_BLE_BRIDGE_STOP" />
+        <action android:name="com.oddrealities.example.DEBUG_BLE_BRIDGE_START" />
+        <action android:name="com.oddrealities.example.DEBUG_BLE_BRIDGE_STOP" />
       </intent-filter>
     </receiver>
   </application>

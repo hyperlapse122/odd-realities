@@ -12,7 +12,7 @@ import { presentToolsScreen } from './tools';
 
 /**
  * The Apps tab actions that Health/Firmware and Tools own, bound to those owners.
- * Mirrors the Kotlin controller: the ring offline algorithm key is the local GoMore
+ * The ring offline algorithm key is the local GoMore
  * activation, retrying the ring bind resends RING_INFO before linking R1 to G2, and
  * firmware updates pass the typed address for the owner to resolve.
  */

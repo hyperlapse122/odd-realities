@@ -148,7 +148,7 @@ export class GoMoreLocal {
   private constructor() {}
 
   static readonly LOCAL_KEY_PREFIX = 'gomore-local-v1';
-  /** Legacy Kotlin demo output mixes generated data and supplied frames. Use buildObservedHealth for measurements. */
+  /** Demo output mixes generated data and supplied frames. Use buildObservedHealth for measurements. */
   static readonly DATA_SOURCE = 'Built-in local data (no GoMore API)';
 
   static generateLocalKey(seed: string): string {

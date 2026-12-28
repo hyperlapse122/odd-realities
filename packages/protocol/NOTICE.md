@@ -5,7 +5,7 @@ This package contains no manufacturer firmware or application archives.
 
 ## OTA and protocol references
 
-The Kotlin firmware transfer helpers and corresponding protocol ports draw on
+The firmware transfer helpers and the corresponding protocol codecs draw on
 [evenRealities-webflasher](https://github.com/AM-Guru/evenRealities-webflasher/tree/946d619ddd25633956f41ffcfd81289a6746a8e8).
 The protocol catalog also uses [g2-kit-unofficial](https://github.com/Commute773/g2-kit-unofficial/tree/33da3a7ec2b905ca7148acad69f105a0986b3fb7).
 Their original terms follow.

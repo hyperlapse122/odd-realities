@@ -1,6 +1,6 @@
 # even-audio
 
-Local Expo module that captures the phone microphone as 16 kHz mono S16LE PCM. It has no Kotlin-example counterpart; the Even AI owner uses it for optional phone capture, separate from the glasses LC3 stream.
+Local Expo module that captures the phone microphone as 16 kHz mono S16LE PCM. The Even AI owner uses it for optional phone capture, separate from the glasses LC3 stream.
 
 ## API
 

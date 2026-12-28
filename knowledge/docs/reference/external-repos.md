@@ -21,7 +21,7 @@ This repository does **not vendor the public repositories below wholesale.** It 
 | blutter 3.11.5 | https://github.com/worawit/blutter (commit `4a60ac648bf448c5a7596437243bcd0b9376fdf0`) | Version/usage/pitfalls. Prebuilt `blutter_dartvm3.11.5_android_arm64` and Dart SDK are not included in the repository |
 | Ghidra 12.2 | https://github.com/NationalSecurityAgency/ghidra | Scripts/decompiled text. Ghidra installation is in the user environment |
 | llvm-objdump 21.1.8 | https://github.com/llvm/llvm-project/releases | Only ELF wrapper scripts/commands recorded |
-| Android SDK/NDK 28.2.13676358 | https://developer.android.com/studio | Example app Gradle settings and JNI build commands |
+| Android SDK/NDK 28.2.13676358 | https://developer.android.com/studio | Example app and liblc3 Android build |
 | Python 3.14 | https://www.python.org/ | Scripts using only the standard library |
 
 ## Public documents/captures referenced

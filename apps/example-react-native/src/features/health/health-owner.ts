@@ -690,7 +690,7 @@ export class R1HealthOwner implements R1FeatureOwner {
     });
   }
 
-  /** Kotlin `pkeyOverride ?: storedKey ?: generateLocalKey(uuid)`; a generated key is stored only once acked. */
+  /** The stored key, or one generated from the ring UUID or serial; a generated key is stored only once acked. */
   private localKey(): string {
     return this.storedKey ?? GoMoreLocal.localKeyForDevice(this.ringUuid, this.serial);
   }
@@ -704,7 +704,7 @@ export class R1HealthOwner implements R1FeatureOwner {
     }
   }
 
-  /** Kotlin refreshHealthAfterGoMore -> sendDailyHealthRequests: best effort, counts acks. */
+  /** Recomputes local health and requests the daily data. Best effort: it counts acks and does not fail. */
   private async refreshHealthAfterGoMore(active: ActiveLink): Promise<void> {
     this.refreshLocalHealth();
     let okCount = 0;
@@ -938,7 +938,7 @@ export class R1HealthOwner implements R1FeatureOwner {
     });
   }
 
-  /** Kotlin g2RetryRingBind. */
+  /** Resends RING_INFO to the glasses, then links R1 to G2. */
   async retryG2RingBind(sendRingInfo: () => Promise<void>): Promise<void> {
     if (!this.host.getSnapshot().r1.link.ready) {
       this.host.appendLog({ dir: 'SYS', tag: 'R1', label: 'R1_NOT_CONNECTED', summary: 'R1 is not connected' });

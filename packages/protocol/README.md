@@ -1,7 +1,6 @@
 # @hyperlapse122/odd-realities-protocol
 
-Pure TypeScript codecs and domain helpers migrated from the Kotlin protocol and
-app utilities. Modules in `src/` do not read the wall clock, the ambient time
+Pure TypeScript codecs and domain helpers for the G2 and R1 protocols. Modules in `src/` do not read the wall clock, the ambient time
 zone, the filesystem, or the network.
 
 ## Scope and distribution
@@ -25,14 +24,12 @@ pnpm --dir packages/protocol pack --pack-destination /tmp
 
 ## Provenance and verification
 
-The TypeScript implementation was migrated from this repository's Kotlin
-implementation. The golden test fixture was captured with
-`scripts/capture-kotlin-vectors.mjs` from the Kotlin code in `examples/android`.
-The fixture records the Kotlin source digest used by that process. Matching that
-implementation establishes parity for the captured cases, not independent
-proof of correctness or permission to redistribute upstream material. The
-origin and rights of underlying protocol constants, codecs, fixtures and their
-Kotlin predecessors require a separate provenance review before publication.
+This package is the reference implementation in this repository. It began as a
+port of an Android app that the repository held until commit `4de9a2e`, and that
+origin grants no permission to redistribute upstream material. The origin and
+rights of the underlying protocol constants, codecs and fixtures require a
+separate provenance review before publication. The expected bytes in `tests/`
+are written out in each test and need no other source.
 No manufacturer software or firmware is required to build this package. Some
 firmware integration tests are opt-in. Run `pnpm test:firmware` from this
 package after caching both official G2 bundles. From the repository root, run
@@ -53,10 +50,11 @@ The package does not choose local time or timestamps for callers.
   provider (`offsetMinutesAt(epochMs): number`, east-positive minutes). The
   controller supplies the device's current date and local offset for that
   instant, then passes the returned `unixSec` and `timezoneHours` to `timeSync`.
-  `timezoneHours` truncates toward zero like Kotlin's offset-millis division.
+  `timezoneHours` truncates toward zero, so UTC+5:30 is sent as 5 and UTC-3:30
+  as -3.
 - Civil date formatters (`formatDay`, `formatMonthDayTime`, `formatHourMinute`,
   `formatMonthDayWeekday`) take an explicit `offsetMinutes` argument, east of
-  UTC. The default is `0` (UTC) so tests and golden vectors stay deterministic;
+  UTC. The default is `0` (UTC) so tests stay deterministic;
   controllers pass the local offset for user-facing dates and times.
 - `GoMoreLocal.buildOfflineHealth(nowSec, seed, rawFrames, offsetMinutes)` takes
   an explicit current second and optional local offset. `GoMoreLocal.readyJson`
@@ -71,8 +69,7 @@ The package does not choose local time or timestamps for callers.
   formatting on the shortest JVM decimal representation. For example, `36.15`
   at one decimal is `36.2`, and `2.675` at two decimals is `2.68`, including
   negative ties. `readyJson` rejects non-finite decimal values with a
-  `RangeError` instead of writing invalid JSON tokens. Kotlin's formatter would
-  write `NaN` or `Infinity` into the JSON text.
+  `RangeError` instead of writing the invalid JSON tokens `NaN` or `Infinity`.
 - `formatJavaDouble` decodes IEEE-754 bits and uses exact `BigInt` rational
   comparisons. It selects the shortest decimal that round-trips, then selects
   the closest candidate with JVM tie rules. It covers every finite double,
@@ -80,8 +77,8 @@ The package does not choose local time or timestamps for callers.
   `4.9E-324`. The outer formatter handles signed zero, `NaN`, and infinities.
   Production formatting does not invoke Java or native code, and it does not
   derive digits from `String(number)`.
-- `isKotlinBlank` matches Kotlin `Char.isWhitespace`, including U+001C through
-  U+001F and the Unicode line and paragraph separators. U+00A0, U+2007,
+- `isBlank` treats U+0009 through U+000D, U+001C through U+0020 and the Unicode
+  space separators as blank, together with the Unicode line and paragraph separators. U+00A0, U+2007,
   U+202F, and U+FEFF are not blank.
 - `R1HealthFrameUi.epochMs`, `MockNote.id`, and `MockQuickItem.id` hold signed
   64-bit values as a safe `number` or a `bigint`. `GoMoreRawStore` parses and
@@ -104,14 +101,12 @@ Pass `--count N` to select a larger deterministic sample, up to 1,000,000.
 ## MiniJson notes
 
 `MiniJson` is a bridge helper, not a strict JSON validator. It accepts the
-ASCII digit forms used by the bridge (including Kotlin's lenient leading-zero
-and trailing-dot forms) and rejects non-ASCII digits everywhere. Kotlin's
-`Char.isDigit()` scanner admits some Unicode digit spellings for integers; this
-TypeScript port intentionally does not, so do not present it as full Kotlin
-`MiniJson` parity or as a general valid-JSON validator.
+ASCII digit forms used by the bridge, including leading zeros and a trailing
+dot, and rejects non-ASCII digits everywhere. Do not use it to decide whether a
+document is valid JSON.
 
 Integers stay in the signed 64-bit range, returned as a safe `number` or
-`bigint`. Parsed real numbers use Kotlin/Java `Double.toString` text on
+`bigint`. Parsed real numbers use Java `Double.toString` text on
 stringify: `1.0` stays `1.0`, `-0.0` stays `-0.0`, `1e+21` becomes `1.0E21`,
 `0.0001` becomes `1.0E-4`, and `2.5` stays a plain number and `2.5`. A real
 value that would otherwise be indistinguishable from an integer is returned as

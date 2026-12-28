@@ -40,6 +40,87 @@ function frame(input: FrameInput): R1HealthFrameUi {
   };
 }
 
+/** Heart rate, temperature, an ACK that must not count as a measurement, and a sport run. */
+const READY_JSON_FRAMES: R1HealthFrameUi[] = [
+  frame({
+    time: '12:00:00.000',
+    metric: 'heartRate',
+    summary: 'heartRate bpm=91',
+    hex: '5b',
+    values: { bpm: 91 },
+    epochMs: 1764999900000,
+    moduleWire: 2,
+    cmdWire: 1,
+    subWire: 2,
+  }),
+  frame({
+    time: '12:01:00.000',
+    metric: 'temperature',
+    summary: 'temperature 3682',
+    hex: '620e',
+    values: { temperature: 3682 },
+    epochMs: 1764999960000,
+    moduleWire: 2,
+    cmdWire: 3,
+    subWire: 1,
+  }),
+  frame({
+    time: '12:01:00.500',
+    metric: 'heartRate',
+    summary: 'ACK',
+    hex: 'ff',
+    values: { bpm: 200 },
+    epochMs: 1764999961000,
+    moduleWire: 2,
+    cmdWire: 1,
+    subWire: 2,
+    status: 1,
+  }),
+  frame({
+    time: '12:01:30.000',
+    metric: 'sportRunData',
+    summary: 'sport',
+    hex: '00',
+    values: { duration: 480, distance: 2100, calories: 140 },
+    epochMs: 1764999990000,
+    moduleWire: 3,
+    cmdWire: 8,
+  }),
+];
+
+const READY_JSON = `{
+  "source": "Built-in local data (no GoMore API)",
+  "generatedAtMs": 1765000123456,
+  "rawFrameCount": 4,
+  "rawApplied": 3,
+  "latest": {
+    "heartRateBpm": 91,
+    "hrvMs": 48,
+    "spo2Percent": 97,
+    "skinTempC": 36.82,
+    "steps": 7480
+  },
+  "sleepNights": [
+    {"date": "2025-11-30", "score": 76, "totalMin": 484, "deepMin": 100, "remMin": 97, "lightMin": 275, "wakeMin": 12, "hrAvg": 64, "hrvAvg": 44, "tempAvgC": 36.3},
+    {"date": "2025-12-01", "score": 83, "totalMin": 438, "deepMin": 69, "remMin": 104, "lightMin": 254, "wakeMin": 11, "hrAvg": 63, "hrvAvg": 46, "tempAvgC": 36.4},
+    {"date": "2025-12-02", "score": 78, "totalMin": 452, "deepMin": 100, "remMin": 83, "lightMin": 261, "wakeMin": 8, "hrAvg": 58, "hrvAvg": 45, "tempAvgC": 36.4},
+    {"date": "2025-12-03", "score": 77, "totalMin": 423, "deepMin": 69, "remMin": 90, "lightMin": 240, "wakeMin": 24, "hrAvg": 57, "hrvAvg": 42, "tempAvgC": 36.4},
+    {"date": "2025-12-04", "score": 80, "totalMin": 431, "deepMin": 70, "remMin": 97, "lightMin": 255, "wakeMin": 9, "hrAvg": 60, "hrvAvg": 58, "tempAvgC": 36.4},
+    {"date": "2025-12-05", "score": 79, "totalMin": 437, "deepMin": 73, "remMin": 104, "lightMin": 250, "wakeMin": 10, "hrAvg": 59, "hrvAvg": 42, "tempAvgC": 36.3},
+    {"date": "2025-12-06", "score": 82, "totalMin": 419, "deepMin": 94, "remMin": 87, "lightMin": 225, "wakeMin": 13, "hrAvg": 62, "hrvAvg": 58, "tempAvgC": 36.3}
+  ],
+  "sportSessions": [
+    {"startedAt": "12-06 03:46", "type": "Running", "durationSec": 1820, "distanceM": 5200, "calories": 310, "avgHr": 142, "state": "Local data"},
+    {"startedAt": "12-05 03:46", "type": "Walking", "durationSec": 2400, "distanceM": 3100, "calories": 160, "avgHr": 104, "state": "Local data"},
+    {"startedAt": "12-06 05:46", "type": "Sport (RAW)", "durationSec": 480, "distanceM": 2100, "calories": 140, "avgHr": 91, "state": "RAW"}
+  ],
+  "heartRateSeries": [{"at": "12-06 00:16", "value": 71}, {"at": "12-06 00:46", "value": 51}, {"at": "12-06 01:16", "value": 58}, {"at": "12-06 01:46", "value": 59}, {"at": "12-06 02:16", "value": 66}, {"at": "12-06 02:46", "value": 76}, {"at": "12-06 03:16", "value": 74}, {"at": "12-06 03:46", "value": 72}, {"at": "12-06 04:16", "value": 61}, {"at": "12-06 04:46", "value": 50}, {"at": "12-06 05:16", "value": 51}, {"at": "12-06 05:45", "value": 91}, {"at": "12-06 05:46", "value": 64}],
+  "hrvSeries": [{"at": "12-06 00:16", "value": 54}, {"at": "12-06 00:46", "value": 40}, {"at": "12-06 01:16", "value": 44}, {"at": "12-06 01:46", "value": 46}, {"at": "12-06 02:16", "value": 50}, {"at": "12-06 02:46", "value": 56}, {"at": "12-06 03:16", "value": 56}, {"at": "12-06 03:46", "value": 54}, {"at": "12-06 04:16", "value": 46}, {"at": "12-06 04:46", "value": 40}, {"at": "12-06 05:16", "value": 40}, {"at": "12-06 05:46", "value": 48}],
+  "spo2Series": [{"at": "12-06 00:16", "value": 98.00}, {"at": "12-06 00:46", "value": 96.60}, {"at": "12-06 01:16", "value": 97.00}, {"at": "12-06 01:46", "value": 97.20}, {"at": "12-06 02:16", "value": 97.60}, {"at": "12-06 02:46", "value": 98.20}, {"at": "12-06 03:16", "value": 98.20}, {"at": "12-06 03:46", "value": 98.00}, {"at": "12-06 04:16", "value": 97.20}, {"at": "12-06 04:46", "value": 96.60}, {"at": "12-06 05:16", "value": 96.60}, {"at": "12-06 05:46", "value": 97.40}],
+  "skinTempSeries": [{"at": "12-06 00:16", "value": 36.60}, {"at": "12-06 00:46", "value": 35.90}, {"at": "12-06 01:16", "value": 36.10}, {"at": "12-06 01:46", "value": 36.20}, {"at": "12-06 02:16", "value": 36.40}, {"at": "12-06 02:46", "value": 36.70}, {"at": "12-06 03:16", "value": 36.70}, {"at": "12-06 03:46", "value": 36.60}, {"at": "12-06 04:16", "value": 36.20}, {"at": "12-06 04:46", "value": 35.90}, {"at": "12-06 05:16", "value": 35.90}, {"at": "12-06 05:46", "value": 36.82}, {"at": "12-06 05:46", "value": 36.30}]
+}
+`;
+
 describe('GoMoreLocalTest', () => {
   it('localKeyIsDeterministic64HexWithoutApi', () => {
     const k1 = GoMoreLocal.generateLocalKey('uuid-a');
@@ -541,5 +622,24 @@ describe('GoMoreLocalTest', () => {
         }),
       ),
     ).toThrow(/safe integer/);
+  });
+
+  it('derives the local key from a trimmed UUID before the serial', () => {
+    expect(GoMoreLocal.localKeyForDevice('  ring-uuid-7F3A  ', 'serial-ignored')).toBe(
+      'eacf418eaaba64ec3f1f1c434ad11b54e2f45c081275f7fcbfc9a96fbf560704',
+    );
+  });
+
+  it('writes the complete ready JSON for a fixed time and seed', () => {
+    const health = GoMoreLocal.buildOfflineHealth(1765000000, 'ring-7f3a', READY_JSON_FRAMES, 0);
+    expect(GoMoreLocal.readyJson(health, 1765000123456)).toBe(READY_JSON);
+  });
+
+  it('changes the ready JSON when an acknowledged frame carries a measurement', () => {
+    const measured = READY_JSON_FRAMES.map((item) => ({ ...item, status: 0 }));
+    const health = GoMoreLocal.buildOfflineHealth(1765000000, 'ring-7f3a', measured, 0);
+    const json = GoMoreLocal.readyJson(health, 1765000123456);
+    expect(json).toContain('"rawApplied": 4');
+    expect(json).toContain('"heartRateBpm": 200');
   });
 });

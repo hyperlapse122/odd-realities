@@ -9,7 +9,7 @@ import {
 import { trafficSummary } from './adb-bridge-summary';
 
 /**
- * ADB BLE bridge protocol, ported from the Kotlin example's AdbBleBridge.
+ * ADB BLE bridge protocol. See knowledge/docs/protocols/adb-ble-bridge.md.
  *
  * Requests: {"id":1,"cmd":"..."}
  * Replies:  {"id":1,"ok":true,"result":...} or {"id":1,"ok":false,"code":"...","error":"..."}
@@ -102,7 +102,7 @@ const SERVICE_BY_CHARACTERISTIC: ReadonlyMap<string, string> = new Map([
   [GATT_UUIDS.R1_MAIN_NOTIFY, GATT_UUIDS.R1_MAIN_SERVICE],
 ]);
 
-/** Kotlin AdbBleBridge.hexToBytes: spaces, colons and dashes are ignored; null when not even-length hex. */
+/** Spaces, colons and dashes are ignored; null when not even-length hex. */
 export function bridgeHexToBytes(hex: string): Uint8Array | null {
   const clean = hex.trim().replace(/[ :-]/g, '');
   if (clean.length % 2 !== 0) return null;
@@ -149,7 +149,7 @@ function stringArg(request: Record<string, unknown>, key: string): string | null
   return typeof value === 'string' ? value : null;
 }
 
-/** Kotlin: (limit as Number).toLong() ?: 50, clamped to 1..300. */
+/** Truncates a numeric limit and clamps it to 1..300. Anything else means 50. */
 function logLimit(value: unknown): number {
   let limit = 50;
   if (typeof value === 'number') limit = Math.trunc(value);

@@ -26,8 +26,8 @@ import type {
 } from './verify';
 
 /**
- * Disconnects the session's own link for a role, as Kotlin calls
- * disconnectG2()/disconnectRing() before OTA/DFU. Supplied by session wiring.
+ * Disconnects the session's own link for a role before OTA or DFU
+ * opens its own connection. Supplied by session wiring.
  */
 export type ReleaseSessionRole = (role: ActiveRole) => Promise<void>;
 
@@ -328,7 +328,7 @@ export class G2OtaOwner implements G2FeatureOwner {
     await this.transfer.cancel();
   }
 
-  /** Cancels any run and returns the OTA state to idle, like Kotlin clearOtaState. */
+  /** Cancels any run and returns the OTA state to idle. */
   async reset(): Promise<void> {
     const runsBefore = this.runsStarted;
     const running = this.running;
@@ -548,7 +548,7 @@ export class R1DfuOwner implements R1FeatureOwner {
     await this.transfer.cancel();
   }
 
-  /** Cancels any run and returns the DFU state to idle, like Kotlin clearOtaState. */
+  /** Cancels any run and returns the DFU state to idle. */
   async reset(): Promise<void> {
     const runsBefore = this.runsStarted;
     const running = this.running;

@@ -166,7 +166,7 @@ export interface G2AppsOwnerOptions {
   readonly imageFragmentDelayMs?: number;
   readonly evenHubHeartbeatMs?: number;
   readonly navigationTickMs?: number;
-  /** Multiplies the Translate and Conversate stream delays (Kotlin's 900/600/80/500/3000 ms). */
+  /** Multiplies the Translate and Conversate stream delays (900, 600, 80, 500 and 3000 ms). */
   readonly streamTimeScale?: number;
   readonly telepromptHeartbeatMs?: number;
   readonly maxImageBytes?: number;
@@ -1015,7 +1015,7 @@ export class G2AppsOwner implements G2FeatureOwner {
   }
 
   /**
-   * Plays an app session the way the Kotlin jobs do: each step is written and followed by its
+   * Plays an app session: each step is written and followed by its
    * delay, a paused session sends a heartbeat every 500 ms, and a session that outlives its
    * steps sends a heartbeat every 3 s. It ends when the session goes inactive, is cancelled,
    * or the link changes.
@@ -1142,7 +1142,7 @@ export class G2AppsOwner implements G2FeatureOwner {
 
   // ---- Public G2 Apps actions -------------------------------------------
 
-  /** Changing the pair of an active session reopens it with the new pair, as Kotlin does. */
+  /** Changing the pair of an active session reopens it with the new pair. */
   g2TranslateSetLanguagePair(pair: string): Promise<void> {
     const normalized = pair.trim() || 'en-ja';
     this.update((state) => ({
@@ -3556,7 +3556,7 @@ export class G2AppsOwner implements G2FeatureOwner {
         evenHub: { ...state.evenHub, imageStatus: 'Creating text page', error: null, op: pendingOp('ack', operation) },
       }));
       await this.closeOpenEvenHubPage(ctx, operation);
-      const safeTitle = sanitizePersistableText(title.trim() || 'Even Kotlin', 120);
+      const safeTitle = sanitizePersistableText(title.trim() || 'Odd Realities', 120);
       const safeBody = sanitizePersistableText(body, MAX_NOTE_BODY_CHARS);
       const outcome = await this.sendAckCommand(ctx, {
         operation,
@@ -3803,7 +3803,7 @@ export class G2AppsOwner implements G2FeatureOwner {
     const operation = 'EvenHub rebuild image';
     const record = this.requireReady(operation, 'evenHub', 'ack');
     if (record === null) return Promise.resolve();
-    // The page stays open through a rebuild, so its heartbeat keeps running, as in Kotlin.
+    // The page stays open through a rebuild, so its heartbeat keeps running.
     this.stopEvenHubImageToken();
     return this.enqueueWithToken(record, operation, 'evenHub', 'ack', async (ctx) => {
       await this.transferImage(ctx, operation, image, 'rebuild');
@@ -4029,7 +4029,7 @@ export class G2AppsOwner implements G2FeatureOwner {
   g2EvenHubShowMenu(title: string, itemNames: readonly string[]): Promise<void> {
     const operation = 'EvenHub menu page';
     const names = itemNames.filter((name) => name.trim().length > 0).slice(0, 10);
-    const safeTitle = sanitizePersistableText(title.trim() || 'Even Kotlin', 120).slice(0, 14);
+    const safeTitle = sanitizePersistableText(title.trim() || 'Odd Realities', 120).slice(0, 14);
     const record = this.requireReady(operation, 'evenHub', 'ack');
     if (record === null) return Promise.resolve();
     return this.enqueueWithToken(record, operation, 'evenHub', 'ack', async (ctx) => {

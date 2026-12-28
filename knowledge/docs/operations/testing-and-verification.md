@@ -1,6 +1,6 @@
 # Testing and verification
 
-For SDK checks, see the [contributor guide](../../../CONTRIBUTING.md). This historical guide covers the legacy Kotlin app (`examples/android`) and the repository tools, the emulator procedure, and the checklist for items that can only be verified on physical hardware. Passing tests verifies logic, not hardware.
+For SDK checks, see the [contributor guide](../../../CONTRIBUTING.md). For the example app's build, tests and emulator runs, see the [example README](../../../apps/example-react-native/README.md). This guide covers the repository tools, the test suites, and the checklist for items that can only be verified on physical hardware. Passing tests verifies logic, not hardware.
 
 ## 1. Repository and asset verification
 
@@ -22,75 +22,42 @@ Verification items:
 - Presence of required documentation and tool files
 - Non-zero exit (exit 1) on failure, `OK ...` output on success
 
-## 2. Example app build and unit tests
+## 2. Protocol and app test suites
 
 ```bash
-cd examples/android
-export ANDROID_HOME="$HOME/.local/share/android-sdk"
-export GRADLE_USER_HOME="$HOME/.gradle"
-./gradlew --no-daemon testDebugUnitTest assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
+pnpm --dir packages/protocol test
+pnpm --dir packages/react-native test
+pnpm --dir packages/lc3 test
+pnpm --dir apps/example-react-native test
 ```
 
-Baseline results (2026-12-16, 2.5.0 baseline):
-
-- **84 tests, 0 failures**: 84 `@Test` methods across 19 test files. Gradle writes results to `app/build/test-results/testDebugUnitTest/*.xml`.
-- `assembleDebug` BUILD SUCCESSFUL, debug APK about 34 MB.
-- `./gradlew --no-daemon lintDebug` BUILD SUCCESSFUL: 0 errors, 33 warnings, 6 hints (baseline run).
-- Build environment: AGP 8.13.1 / Kotlin 2.2.20 / Compose BOM 2025.10.01 / Gradle 8.13 / compileSdk·targetSdk 36 / minSdk 28 / buildTools 36.0.0.
-
-Test files and verification scope:
+Every expected byte string is written in the test itself. Protocol suites, in `packages/protocol/tests`:
 
 | File | Verification |
 |---|---|
-| `Crc16Test` | CRC-16/CCITT-FALSE vectors |
-| `G2FrameTest` | AA header, fragmentation (231B → [2,229]), reassembly, CRC errors |
-| `G2ProtoTest` | protobuf negative varint, DevCfg Auth/TimeSync/Heartbeat, RingInfo/Unpair explicit 0, G2Setting Info/Report/Respond/echo |
-| `EvenHubTest` | Cmd 0..23, create/text/shutdown/heartbeat, input events, success codes, Audio/IMU/Menu fields |
-| `EvenHubImageTest` | 4bpp BMP header/palette/tiles/fragments/page layout |
-| `EvenAiProtoTest` | CTRL/ASK/ANALYSE/REPLY/EVENT/HEARTBEAT/CONFIG, code-point splitting, VAD/HOME/HISTORY/SKILL/agents |
-| `EvenServicesProtoTest` | Note direction, Quicklist, Health, Teleprompt/Terminal/Dashboard/Menu and other service packages |
-| `EvenProtocols` suite/EfsTransmitProtoTest | Translate/AudioReport/Notification/RingRelay, efs START 93B/chunks/responses, notification and whitelist JSON/CRC/UTC |
-| `EvenOtaTest` | custom CRC-32C vectors, full 2.5.0.14 EVENOTA verification from the external cache (skips with an absent-cache message), tamper rejection |
-| `G2OtaProtoTest` | CRC16 golden frame, 232B fragmentation, ACK fixture |
-| `R1DfuProtoTest` | DFU payload/response/SELECT parsing, 20B fragmentation |
-| `RingProtocolTest` | legacy capture vectors, v2 CRC/encoding/decoding/per-module cmdWire, GoMore 64B pkey, health push/firmware/serial/reversed MAC |
-| `GoMoreLocalTest` | local pkey determinism/priority, immediate health data, RAW merge/ACK exclusion/epoch ordering, ready JSON/control-character escaping, RAW save/export/reset |
-| `GoMoreDemoTest` | service demo / R1 v2 health commands and parsers |
-| `MockBackendTest` | translation/weather/schedule/note/quicklist/AI/dictation/conversation summary local mocks |
-| `DeviceClassifierTest` | G2/R1 name/side/pair key, G1 is UNKNOWN |
-| `G2MicCodecTest` | LC3 frame splitting/PCM state |
-| `DashboardExtLayoutTest` | DashboardExt layout protobuf (`widgetSeq` field 6)/hash/fragments |
-| `MiniJsonTest` | ADB BLE bridge JSON parsing/serialization/errors |
+| `crc16`, `crc32` | CRC-16/CCITT-FALSE, IEEE CRC-32 and custom CRC-32C vectors |
+| `g2-frame` | AA header, fragmentation (231B → [2,229]), reassembly, CRC errors |
+| `g2-proto` | protobuf negative varint, DevCfg Auth/TimeSync/Heartbeat, RingInfo/Unpair explicit 0, G2Setting Info/Report/Respond/echo |
+| `even-hub` | Cmd 0..23, create/text/shutdown/heartbeat, image and menu page bytes, input events, success codes, Audio/IMU/Menu fields |
+| `even-hub-image` | 4bpp BMP header/palette/tiles/fragments/page layout |
+| `even-ai-proto` | CTRL/ASK/ANALYSE/REPLY/EVENT/HEARTBEAT/CONFIG, code-point splitting, VAD/HOME/HISTORY/SKILL/agents |
+| `even-services-proto`, `even-protocols` | Note direction, Quicklist, Health, Teleprompt/Terminal/Dashboard/Menu, Translate/AudioReport/Notification/RingRelay |
+| `dashboard-ext-layout` | layout protobuf (`widgetSeq` field 6)/hash/fragments/firmware limits |
+| `efs-transmit-proto` | efs START 93B with the firmware's type, size and CRC, chunks/responses, notification and whitelist JSON/UTC |
+| `even-ota` | custom CRC-32C vectors, tamper rejection, full EVENOTA verification from the external cache (opt-in) |
+| `g2-ota-proto`, `r1-dfu-proto` | OTA golden frame, 232B fragmentation, ACK; DFU payload/response/SELECT parsing, 20B fragmentation |
+| `ring-protocol` | legacy capture vectors, v2 CRC/encoding/decoding/per-module cmdWire, GoMore 64B pkey, health push/firmware/serial/reversed MAC |
+| `gomore-local`, `gomore-demo` | local pkey determinism/priority, observed and demo health data, RAW merge/ACK exclusion/epoch ordering, complete ready JSON, RAW save/export/reset |
+| `mock-backend` | translation/weather/schedule/note/quicklist/AI/dictation/conversation summary local mocks |
+| `device-classifier` | G2/R1 name/side/pair key, G1 is UNKNOWN |
+| `g2-mic-codec` | microphone packet splitting |
+| `mini-json` | ADB BLE bridge JSON parsing/serialization/errors |
 
-## 3. Legacy JNI build
+The app suites cover the feature owners, the OTA and DFU runners, bridge commands and every screen action. LC3 decoding is tested in `packages/lc3`.
 
-The legacy Android example builds the JNI wrapper for arm64-v8a and x86_64
-from the same liblc3 C sources as the Expo audio module. See the
-[Android build guide](../../../examples/android/README.md) for the NDK
-and CMake versions. Do not check generated libraries into Git.
+## 3. ADB BLE bridge smoke test
 
-## 4. Emulator smoke test
-
-Because there is no BLE hardware, this verifies only UI, bridge, and state rendering. The baseline AVD name is `even_test` (API 36).
-
-```bash
-export ANDROID_HOME="$HOME/.local/share/android-sdk"
-ADB="$ANDROID_HOME/platform-tools/adb"
-setsid -f "$ANDROID_HOME/emulator/emulator" -avd even_test -no-window -no-audio \
-  -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save </dev/null >/tmp/even_emu.log 2>&1
-# Wait for boot completion
-until [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
-"$ADB" install -r examples/android/app/build/outputs/apk/debug/app-debug.apk
-"$ADB" shell am start -n com.even.kotlin/.MainActivity
-# Bottom tabs at y≈2270 on a 1080x2400 screen: Device x≈77, Status 231, AI 385, Apps 540, Tools 694, Settings 848, Console 1002, Info 1156
-"$ADB" shell input tap 540 2270   # Apps tab: verify 12 sections render
-"$ADB" shell input tap 694 2270   # Tools tab: no account UI, ADB bridge/mock tools present
-"$ADB" logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" || true
-"$ADB" emu kill
-```
-
-ADB BLE bridge protocol smoke test (shared BLE connections are empty on the emulator):
+Open the example app on a device or emulator, then run:
 
 ```bash
 python3 knowledge/tools/adb_ble_bridge.py start
@@ -102,18 +69,16 @@ python3 knowledge/tools/adb_ble_bridge.py send g2 aa...   # Check error codes su
 python3 knowledge/tools/adb_ble_bridge.py stop
 ```
 
-Baseline smoke checks: 8 tabs render, no FATAL, local data shown on the Health/Device tabs, no account card on the Tools tab, translation mock works, bridge ping/status/logs/error handling.
-
-## 5. Physical device checklist (not yet performed)
+## 4. Physical device checklist (not yet performed)
 
 This environment has no BLE adapter, so everything below requires a physical device. Each item maps to an HW/R1/G2 ID in [open-questions.md](../reference/open-questions.md).
 
 ### G2 + R1 connection
 
 - [ ] Grant Android permissions (12+: `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT`; 11 and below: `ACCESS_FINE_LOCATION`), Bluetooth ON.
-- [ ] Scan/classify G2 R/L and R1, automatic connection to the G2 L auxiliary GATT (`6450/6402`).
+- [ ] Scan/classify G2 R/L and R1, connection to the G2 L auxiliary GATT (`6450/6402`).
 - [ ] **Start G2+R1 offline pairing**: G2 DevCfg AUTH(cmd4/field3) → PIPE(5/4) → TIME(128/128) → CFG(2) ready.
-- [ ] Accept the R1 SMP bonding dialog → `awaitBond` succeeds → v2 pairAuth(system subWire 8, `01`) → settings status(subWire 14/15) → timeSync(subWire 5 SET) → hrv(subWire 4) → G2 RING_INFO + linkToGlasses(subWire 10) ×2.
+- [ ] Accept the R1 SMP bonding dialog → bonding completes → v2 pairAuth(system subWire 8, `01`) → settings status(subWire 14/15) → timeSync(subWire 5 SET) → hrv(subWire 4) → G2 RING_INFO + linkToGlasses(subWire 10) ×2.
 - [ ] G2 15-second DevCfg heartbeat, EvenHub 5-second heartbeat (`syncBoth=false` G2 heartbeat), L microphone standby.
 - [ ] Disconnect/unpair/factory reset does not break the other connection.
 
@@ -133,8 +98,6 @@ This environment has no BLE adapter, so everything below requires a physical dev
 - [ ] ADB BLE bridge: real G2/R1 shared connection, `monitor` TX/RX, `logs`, `send` raw write, list removal on disconnect.
 - [ ] On failure: save app logs (`logs --limit 300`) and bridge `traffic` hex, and feed them into test vectors/documents.
 
-## 6. Known verification limitations
+## 5. Known verification limitations
 
 - No physical-device verification of BLE/OTA/DFU/LC3/DashboardExt/GoMore responses.
-- `lintDebug` passes but leaves 33 warnings / 6 hints. Clean them up if any item is promoted to an error.
-- The emulator smoke test only shows UI crashes/rendering and the bridge JSON protocol. With no BLE radio, `connections` is empty.

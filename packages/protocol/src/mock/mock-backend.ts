@@ -81,7 +81,7 @@ export class MockBackend {
       {
         id: 1,
         title: 'Welcome',
-        body: 'This is a sample note from Even Kotlin. You can send it to the glasses screen.',
+        body: 'This is a sample note from Odd Realities. You can send it to the glasses screen.',
       },
     ];
   }

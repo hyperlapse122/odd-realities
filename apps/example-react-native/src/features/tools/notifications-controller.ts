@@ -404,7 +404,7 @@ export class NotificationsController {
     }
     const msgId = await this.dispatchNotification({
       externalKey: null,
-      appId: 'com.even.kotlin.sample',
+      appId: 'com.oddrealities.example.sample',
       appName: appName.trim().length > 0 ? appName : 'Message',
       title,
       subtitle,

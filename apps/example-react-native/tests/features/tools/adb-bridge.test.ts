@@ -148,7 +148,7 @@ async function runningBridge() {
 }
 
 describe('ADB BLE bridge lifecycle', () => {
-  it('starts on the default port, logs like Kotlin, and stops once', async () => {
+  it('starts on the default port, logs each change, and stops once', async () => {
     const { tools, native, state, labels, session } = await runningBridge();
     expect(native.startPorts).toEqual([8765]);
     expect(state()).toEqual({ running: true, port: 8765, clients: 0, error: null });
@@ -207,7 +207,7 @@ describe('ADB BLE bridge lifecycle', () => {
 });
 
 describe('ADB BLE bridge request framing', () => {
-  it('answers ping with the Kotlin reply line', async () => {
+  it('answers ping with one reply line', async () => {
     const { native } = await runningBridge();
     expect(await native.requestLine('{"id":1,"cmd":"ping"}')).toBe('{"id":1,"ok":true,"result":"pong"}');
   });
@@ -267,7 +267,7 @@ describe('ADB BLE bridge commands against the session', () => {
     expect(result.connections).toHaveLength(1);
   });
 
-  it('connections lists each live app link with its Kotlin role, aliases and UUIDs', async () => {
+  it('connections lists each live app link with its role, aliases and UUIDs', async () => {
     const harness = await runningBridge();
     expect(await harness.native.request({ id: 1, cmd: 'connections' })).toEqual({
       id: 1,
@@ -300,7 +300,7 @@ describe('ADB BLE bridge commands against the session', () => {
     });
   });
 
-  it('logs returns newest-first entries in the Kotlin shape and clamps limit to 1..300', async () => {
+  it('logs returns newest-first entries in the documented shape and clamps limit to 1..300', async () => {
     const harness = await runningBridge();
     const logs = async (limit?: unknown) => {
       const reply = await harness.native.request({ id: 1, cmd: 'logs', ...(limit === undefined ? {} : { limit }) });
@@ -318,7 +318,7 @@ describe('ADB BLE bridge commands against the session', () => {
     expect((await logs(100000)).length).toBe(Math.min(300, total));
   });
 
-  it('send writes raw bytes through the shared link and returns the Kotlin result', async () => {
+  it('send writes raw bytes through the shared link and returns the write result', async () => {
     const harness = await runningBridge();
     const g2 = await harness.connect('g2_r');
     g2.suppressResponses = true;
@@ -347,7 +347,7 @@ describe('ADB BLE bridge commands against the session', () => {
     });
   });
 
-  it('send rejects bad arguments with Kotlin error codes', async () => {
+  it('send rejects bad arguments with stable error codes', async () => {
     const harness = await runningBridge();
     await harness.connect('g2_r');
     const send = (args: Record<string, unknown>) => harness.native.request({ id: 1, cmd: 'send', ...args });
@@ -435,13 +435,13 @@ describe('ADB BLE bridge traffic events', () => {
   });
 });
 
-describe('ADB BLE bridge traffic summaries (Kotlin EvenBleController parity)', () => {
+describe('ADB BLE bridge traffic summaries', () => {
   const summaryOf = (role: ActiveRole, direction: 'tx' | 'rx', characteristic: string, data: Uint8Array) =>
     trafficSummary({ direction, role, address: null, characteristic, data });
   const payload = Uint8Array.of(1, 2, 3);
   const g2Frame = (notify: boolean) => G2FrameCodec.encode(0x0b, payload, 5, true, 1, 2, 247, notify)[0]!;
 
-  it('summarizes G2 writes like sendG2 (EvenBleController.kt:828) and falls back to raw (kt:1582)', () => {
+  it('summarizes G2 writes by frame header and falls back to raw', () => {
     expect(summaryOf('g2_r', 'tx', GATT_UUIDS.G2_CONTROL_WRITE, g2Frame(false))).toBe(
       'svc=0x0b sync=5 pkt=1/1 len=3 syncBoth=true',
     );

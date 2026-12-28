@@ -23,7 +23,7 @@ The cache root defaults to `$HOME/.cache/odd-realities/firmware` and can be chan
 
 ## 2. G2 EVENOTA bundle format
 
-Little-endian. `EvenOta.kt` validates the entire bundle before transmitting it.
+Little-endian. `even-ota.ts` validates the entire bundle before transmitting it.
 
 ```
 0x00  8B  magic = "EVENOTA\0"
@@ -87,7 +87,7 @@ Fixed order and topology (for 6 components):
 - After the main image is written, the glass reads the components (codec/ble/touch/box) from `/firmware/*.bin` and updates the peripherals. The main reboot occurs after the END ACK of the 6th component (`ota/s200_firmware_ota.bin`).
 - Evidence for new features in 2.5.0.14: Enterprise SDK Ed25519 authorization (`profile_esdk.c`/`esdk_auth.c`), Even AI agent menu (`evenai.agent`), Dashboard extension widget (`dashboard.uext.store`), AudioReport UI, sleep score (`HealthSleepDetail`).
 - Firmware EFS/ESDK function evidence: EFS packet builder `FUN_004fbcb4`, EFS transport reassembly/parser `FUN_004fb754` (AA/SID/CRC16), file CRC `FUN_0048a310` (custom CRC-32C), EFS service paths `FUN_00459040/0045b0d2/00458b56/0045a524`, ESDK authentication path `FUN_0057b7d4`..`FUN_0057be1e` (per Ghidra on the main firmware).
-- **EFS/ESDK details (2026-12-16)**: The 93B EFS START was confirmed in `FUN_00459040`, and firmware verification uses custom CRC-32C (`FUN_0048a310`, poly `0x1EDC6F41`, init 0). The example app sends IEEE CRC-32, which is a mismatch, and a `fileSize+2` verification difference was also confirmed. **The 1000B `pt_ota` log is a separate production/test path** (cmd 52..55, `FUN_0048a8fe`→`00490988`/`00490bf8`/`0049106c`/`00490d28`/`00491130`) and is unrelated to the BLE EVENOTA 4096B block. ESDK has a 32B public key at `0x79B628`, domain `"enterprise-sdk-license-v1\0"` at `0x7A8E8C`, message `prefix||BE32(app_id_len)||app_id||BE32(14)||SN14`, 64B base64 Ed25519 signature, and status 0..6; see sections 3–6 of [g2-ota-security.md](../firmware/g2-ota-security.md) for details (CryptoCell/OTP SN provisioning is unconfirmed).
+- **EFS/ESDK details (2026-12-16)**: The 93B EFS START was confirmed in `FUN_00459040`, and firmware verification uses custom CRC-32C (`FUN_0048a310`, poly `0x1EDC6F41`, init 0). The firmware compares the declared size with the received total, so the size must be exact. `EfsTransmitProto` sends both that way. **The 1000B `pt_ota` log is a separate production/test path** (cmd 52..55, `FUN_0048a8fe`→`00490988`/`00490bf8`/`0049106c`/`00490d28`/`00491130`) and is unrelated to the BLE EVENOTA 4096B block. ESDK has a 32B public key at `0x79B628`, domain `"enterprise-sdk-license-v1\0"` at `0x7A8E8C`, message `prefix||BE32(app_id_len)||app_id||BE32(14)||SN14`, 64B base64 Ed25519 signature, and status 0..6; see sections 3–6 of [g2-ota-security.md](../firmware/g2-ota-security.md) for details (CryptoCell/OTP SN provisioning is unconfirmed).
 - Error/verification log strings: `[efs.service]fileSize = %d, calc CRC = 0x%x`, `[WHITELIST] Write & verify OK`, `pt_ota_transmit_file: payload_len is not equal to 1000`, `pt_ota_transmit_file: crcCheck is not equal to recv_value[payload_len + 5]`, `timestamp is not equal to upgrade_file_timestamp`, `OTA watchdog ... abort stale session`.
 
 ## 3. Authentication without Even servers (offline)
@@ -102,7 +102,7 @@ Fixed order and topology (for 6 components):
 
 Analysis of the firmware (`application.bin` 2.5.0.0005):
 
-- The ring uses **actual BLE SMP bonding** based on Nordic Peer Manager. `pair auth: wait PM_EVT_CONN_SEC_SUCCEEDED`, `pair auth: link already encrypted, report success`, `factory reset: FDS area erase failed, bonds may persist`. On the Android side, the app requests SMP bonding with `BluetoothDevice.createBond()` and creates an encrypted link. The app uses `BleGattClient(bondOnConnect=true)` to start bonding automatically when connecting to R1 and shows SMP/offline authentication in the status log.
+- The ring uses **actual BLE SMP bonding** based on Nordic Peer Manager. `pair auth: wait PM_EVT_CONN_SEC_SUCCEEDED`, `pair auth: link already encrypted, report success`, `factory reset: FDS area erase failed, bonds may persist`. On the Android side, the app requests SMP bonding with `BluetoothDevice.createBond()` and creates an encrypted link. The app starts bonding automatically when connecting to R1 and shows SMP/offline authentication in the status log.
 - `pairAuth` is a local app-level handshake after SMP, not a server challenge. In 2.5.0 v2 it sends system module/cmd 0, subWire 8, and payload `01` (PHONE). The `cmd 0x08 sub 0x0D, payload 3f 01 01` from an older 15B capture is legacy.
 - The two authentication roles are separate: `AUTH_DEVICE_PHONE` and `AUTH_DEVICE_GLASSES`. Because the phone link does not automatically substitute for the glass link, G2 uses `DevCfg RING_INFO` (cmd6, field5) and R1 uses `linkToGlasses` (v2 system cmd0/subWire 10, reversed G2 R MAC 6B + reversed G2 L MAC 6B = 12B; legacy 15B `cmd 0x0A sub 0x12`) for separate binding.
 - **The Even server pkey is not authentication but a GoMore health algorithm license key** (`gomore pKey len is err`). In the 2.5.0 R1 v2 flow, `getAlgoKeyStatus` (system subWire 11, no payload) → response `[status u8][prefix u8][UUID]` → (the official app calls `GET /v2/g/health/get_pkey?uuid=`; this app generates a local pkey without a server or API) → `setAlgoKey` (system subWire 12, `[String.length][UTF-8 pkey]`, SET). **Measured on 2.5.0.0005 firmware**: because of a stub, `getAlgoKeyStatus` (`0x87FD4`) returns only 25 bytes of zero (status=0, empty UUID), and `setAlgoKey` (`0x88A40`) sends an immediate success ACK and then validates and stores exactly 64B in the asynchronous event `0x2004` worker (`0x3BFA0`→`0x72DD0`) (wrong lengths also ACK success and leave flash unchanged). `pKey.bin` is stored in FAL `device_flash+0xA000/0x1000` as `{len=0x40, CRC-32C}+64B`. The app automatically generates a 64-character local pkey from `SHA-256("gomore-local-v1|uuid")` without the GoMore server and attempts activation; it provides local built-in health data immediately at app start and permanently stores, merges, and exports R1 v2 RAW frames (RAW and local data remain usable even when activation is denied or R1 is disconnected). The old cmd 0x0B is kept only as legacy. Details are in [`gomore.md`](gomore.md) and [r1-protocol-handlers.md](../firmware/r1-protocol-handlers.md) section 5.
@@ -113,14 +113,14 @@ Analysis of the firmware (`application.bin` 2.5.0.0005):
 ### 3.3 Fully offline pairing procedure (app implementation)
 
 1. Press the **Start G2 + R1 offline pairing** button on the [Devices] tab or the [Tools] tab. The app starts a BLE scan (no EVEN app or account, no prior sign-in).
-2. When the scan results contain the G2 right (R) lens (`Even G2_…_R_…` or `_R`) and R1 (`EVEN R1_…`/`B210…`; excluding `DfuTarg`), the app stops scanning and starts both GATT connections. If the L lens is also visible, it automatically establishes the L auxiliary connection (6450/6402) as well.
+2. When the scan results contain the G2 right (R) lens (`Even G2_…_R_…` or `_R`) and R1 (`EVEN R1_…`/`B210…`; excluding `DfuTarg`), the app stops scanning and starts both GATT connections. The L auxiliary connection (6450/6402) is opened from the Devices screen.
 3. G2: `DevCfg AUTHENTICATION(secAuth=1, phoneType=4)` → `PIPE_ROLE_CHANGE(RIGHT)` → `TIME_SYNC` → `CFG_REQ` → G2 ready. No Even cloud or key.
-4. R1: request Android SMP bonding and wait for system pairing to complete with `awaitBond(25s)` (the user accepts the OS pairing confirmation prompt), then pairAuth (v2 system subWire 8, payload `01`; legacy capture `080d 3f0101`) → health/system settings status → timeSync → HRV → G2 ready. When G2 is ready, send `RING_INFO` to G2 and `linkToGlasses(reversed G2 R MAC 6B + reversed G2 L MAC 6B = 12B)` twice to R1 → `linkedToGlasses=true`.
+4. R1: request Android SMP bonding and wait for system pairing to complete for up to 25 s (the user accepts the OS pairing confirmation prompt), then pairAuth (v2 system subWire 8, payload `01`; legacy capture `080d 3f0101`) → health/system settings status → timeSync → HRV → G2 ready. When G2 is ready, send `RING_INFO` to G2 and `linkToGlasses(reversed G2 R MAC 6B + reversed G2 L MAC 6B = 12B)` twice to R1 → `linkedToGlasses=true`.
 5. When both are ready, the status shows "Complete: G2 + R1 offline pairing/binding". If only one device is found, the app reports partial completion after 45 seconds, and the user can scan or try again.
 6. **Unpairing**: For G2, DevCfg `UNPAIR(GLASSES)` + remove local storage/OS bonding; for R1, `removeBond()` + delete stored address/name + send `UNPAIR(RING, reversed MAC)` to G2. Factory reset is G2 `RESTORE_FACTORY`. All of this is offline.
 7. **Even without any internet or account**, translation, weather, schedule, notes, quick list, AI, and ASR run against the in-app MockBackend, and BLE authentication uses only the local handshakes above.
 
-## 4. G2 BLE OTA (`G2OtaProto.kt`, `G2OtaUpdater` in `FirmwareUpdater.kt`)
+## 4. G2 BLE OTA (`g2-ota-proto.ts`, `G2OtaTransfer` in the example app)
 
 ### 4.1 Channels and framing
 
@@ -163,7 +163,7 @@ Analysis of the firmware (`application.bin` 2.5.0.0005):
 
 The 1000B `pt_ota` log is a separate production/PTP path (cmd 52..55) and is unrelated to BLE EVENOTA. BLE OTA writes 4,096B C1 blocks directly to littlefs, with no separate 1000B conversion point. For 2.5.0.14, the archive has hardwareValidated=false.
 
-## 5. R1 Nordic Secure DFU (`R1DfuProto.kt`, `FirmwareUpdater.kt`)
+## 5. R1 Nordic Secure DFU (`r1-dfu-proto.ts`, `r1-dfu.ts` in the example app)
 
 The 2.5.0 procedure and handler addresses below are the historical baseline. The [2.5.1.0007 package](../../specs/firmware/README.md#r1-2510007) has been checked offline and also contains only an application BIN and DAT. A matching digest does not establish signer authenticity or physical-device compatibility.
 
@@ -203,7 +203,7 @@ The 2.5.0 procedure and handler addresses below are the historical baseline. The
 
 - For 2.5.0.14, the EVENOTA crc32c/internal CRC has been verified by implementation and tests, but physical device OTA hardware validation has not been performed (archive `hardwareValidated:false`).
 - The 1000B `pt_ota` was confirmed as a separate production/test path (cmd 52..55) and separated from the BLE EVENOTA 4096B block. However, its internal timestamp/file verification details and some transport reply status/timeout constants remain unconfirmed ([g2-ota-security.md](../firmware/g2-ota-security.md) sections 7–8).
-- The 93B G2 EFS START was cross-checked in firmware at `FUN_00459040`. Firmware verification uses custom CRC-32C, which differs from the example app's IEEE CRC-32 (including the `fileSize+2` difference, ISSUES). [g2-ota-security.md](../firmware/g2-ota-security.md) section 4.
+- The 93B G2 EFS START was cross-checked in firmware at `FUN_00459040`. The firmware needs the custom CRC-32C and the exact file size, which `EfsTransmitProto` sends. Physical display of a sent file is unverified. [g2-ota-security.md](../firmware/g2-ota-security.md) section 4.
 - The R1 package lacks the bootloader and a trusted verification key. Signature authenticity and physical installation remain unverified.
 - The ESDK public key (32B @`0x79B628`)/signature message/status were confirmed, but 14B OTP SN provisioning, the selftest message, and whether consumer use requires it remain unconfirmed ([g2-ota-security.md](../firmware/g2-ota-security.md) section 6).
 - The G2 `HealthSleepSegment.state` was confirmed as the schema enum `eHealthSleepState{0 UNKNOWN, 1 AWAKE, 2 ASLEEP}`. Comparing the R1 sleep payload against the app layout and firmware builder found differences such as `[4..7]` stage ratios/`[10..11]` timezone/time in seconds/score initial value 0; the official app's sleep score formula, score writer, and stage encoding remain unconfirmed ([r1-health.md](r1-health.md) sections 2.5 and 7).

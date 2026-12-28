@@ -220,14 +220,14 @@ export class ConsoleController {
       const pageOpen = this.core.state.evenHub.pageOpen;
       const payload = pageOpen
         ? EvenHubProto.textUpdate(body, magic)
-        : EvenHubProto.createPage('Even Kotlin', body, magic);
+        : EvenHubProto.createPage('Odd Realities', body, magic);
       const label = pageOpen ? 'G2_EVENHUB_TEXT_TX' : 'G2_EVENHUB_CREATE_TX';
       const outcome = await this.core.writeG2(record, G2Sid.UI_EVENHUB, payload, {
         syncBoth: true,
         label,
         summary: pageOpen
           ? `EvenHub textUpdate body=${body.length}B magic=${magic}`
-          : `EvenHub createPage fallback title="Even Kotlin" body=${body.length}B magic=${magic}`,
+          : `EvenHub createPage fallback title="Odd Realities" body=${body.length}B magic=${magic}`,
       });
       if (!this.core.isCurrent(record)) return okOutcome(undefined);
       if (!outcome.ok) {

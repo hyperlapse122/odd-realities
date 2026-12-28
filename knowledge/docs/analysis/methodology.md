@@ -19,7 +19,7 @@ This document records the full procedure for extracting protocol knowledge from 
 | blutter | 3.11.5 ([worawit/blutter](https://github.com/worawit/blutter), commit `4a60ac648bf448c5a7596437243bcd0b9376fdf0` at analysis time; Dart 3.11.5 snapshot `78da37fed6bf1489361a312568249f3f`) | `libapp.so` Dart AOT asm/pp/objs | `knowledge/specs/proto/` schemas, `parse_proto.py`, reproduction commands. The prebuilt `blutter_dartvm3.11.5_android_arm64` is not stored in the repository; regenerate it for the same Dart version |
 | Ghidra | 12.2 headless ([NSA/ghidra](https://github.com/NationalSecurityAgency/ghidra)), OpenJDK 25 | Decompile native `.so` and R1 firmware | External working directory, `knowledge/tools/ghidra/` scripts |
 | llvm-objdump | LLVM 21.1.8 ([llvm/llvm-project](https://github.com/llvm/llvm-project/releases), `--triple=thumbv7-none-eabi`) | Cross-disassemble R1 firmware | ELF wrapper script, key function addresses |
-| Android SDK/NDK | compileSdk 36, NDK 28.2.13676358 ([Android Studio](https://developer.android.com/studio)) | Example app build/liblc3 JNI | `examples/android`, build commands |
+| Android SDK/NDK | compileSdk 36, NDK 28.2.13676358 ([Android Studio](https://developer.android.com/studio)) | Example app and liblc3 build | [`apps/example-react-native`](../../../apps/example-react-native/README.md), [`packages/lc3`](../../../packages/lc3/README.md) |
 | Python | 3.14 standard library | Schema parsing/diff/verification/bridge CLI | `knowledge/tools/` |
 | Public firmware archive | `AM-Guru/evenRealities-webflasher` `946d619d…` | G2/R1 firmware and metadata | Source URLs, hashes, metadata (firmware binaries are downloaded on demand into the external cache) |
 | Public protocol references | `g2-kit-unofficial` `33da3a7e…`, `G2CC` `a401fc38…`, and others | Cross-check captures and hardware observations | [external-repos.md](../reference/external-repos.md) |
@@ -102,13 +102,13 @@ analyzeHeadless /tmp/ghidra/even-proj evenlib \
 - `libehpk.so` (Rust): `unpack` package unpacker. Unrelated to BLE.
 - `libmmkv.so` (Tencent MMKV): registers `com/tencent/mmkv/MMKV` in `JNI_OnLoad`. It is only a settings store and contains no protocol logic.
 - `libeven.so` (30MB): ONNX Runtime + BERT/speech/translation pipeline. Full automatic analysis times out at the 420-second limit, so it is faster to import with `-noanalysis` and decompile only the selected symbols (`bert_load_model`, `speech_processor_set_config/process`, `EvenProcess::put/start/router_task_/scheduler_process_/output_process_/post_result_`, `ProdScoreProcessor`).
-- Result: BLE/settings protocol logic is not in `libeven.so`. This is the basis for using local mocks for AI/ASR in the example app (`examples/android/`).
+- Result: BLE/settings protocol logic is not in `libeven.so`. This is the basis for using local mocks for AI/ASR in the example app.
 
 Keep full logs and decompiled text outside the repository. Reusable scripts are in `knowledge/tools/ghidra/`.
 
 ### 3.5 Firmware
 
-- **G2 EVENOTA bundle**: metadata in `knowledge/specs/firmware/` and chapter 2 of [firmware-ota.md](../protocols/firmware-ota.md). `EvenOta.kt` verifies the magic/TOC/128B component header/custom CRC-32C/internal preamble.
+- **G2 EVENOTA bundle**: metadata in `knowledge/specs/firmware/` and chapter 2 of [firmware-ota.md](../protocols/firmware-ota.md). `even-ota.ts` verifies the magic/TOC/128B component header/custom CRC-32C/internal preamble.
 - **R1 `application.bin`**: raw ARM Cortex-M + Thumb. The base address, ADR scan, ELF wrapper, and `llvm-objdump` procedure are documented separately in [r1-firmware.md](r1-firmware.md).
 - Firmware strings are often missed by Ghidra string search alone. In R1 the compiler computes string addresses directly with **Thumb `ADR`**, so an ADR operand scan cross-checked with `llvm-objdump` is required.
 

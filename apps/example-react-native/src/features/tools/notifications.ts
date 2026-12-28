@@ -5,7 +5,7 @@ export const DEFAULT_IGNORED_PACKAGES: ReadonlySet<string> = new Set([
   'com.android.systemui',
   'com.google.android.as',
   'com.android.vending',
-  'com.even.kotlin',
+  'com.oddrealities.example',
 ]);
 
 export const MAX_WHITELIST_APPS = 60;

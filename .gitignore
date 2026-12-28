@@ -22,9 +22,6 @@ knowledge/tools/jadx/
 *.xapk
 *.apk
 
-# Third-party firmware stays in the external cache (never commit or bundle it)
-examples/android/app/src/main/assets/firmware/
-
 # Node.js
 node_modules/
 

@@ -171,7 +171,7 @@ describe('R1HealthOwner local GoMore and offline data', () => {
     expect(health.operations['activateLocalGoMore']?.status).toBe('idle');
   });
 
-  it('formats deterministic Kotlin-style values in the presenter', async () => {
+  it('formats deterministic values in the presenter', async () => {
     const { host, owner, connection } = await setup();
     host.apply((current) => current);
     connection.emitPacket({

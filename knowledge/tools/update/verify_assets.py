@@ -75,7 +75,6 @@ NEW_R1_HASHES = {
     '9dc8c79fdfb6ecd3d1dbad937b72a35f9b13cf60ae527440efe269a264e7eeae': 'R1 2.5.1.0007 application.dat',
 }
 FORBIDDEN_FIRMWARE_SIZES = {4591169, 619252, 141, 625483, 624852}
-FORBIDDEN_FIRMWARE_DIR = 'examples/android/app/src/main/assets/firmware'
 REQUIRED = [
     'README.md', 'knowledge/docs/README.md', 'knowledge/docs/protocols/communication.md', 'knowledge/docs/protocols/r1-health.md',
     'knowledge/docs/protocols/gomore.md',
@@ -102,7 +101,6 @@ REQUIRED = [
     'knowledge/tools/analysis/parse_proto.py', 'knowledge/tools/analysis/extract_enums.py',
     'knowledge/tools/update/schema_diff.py', 'knowledge/tools/update/verify_assets.py',
     'knowledge/tools/r1/raw_to_elf.py', 'knowledge/tools/adb_ble_bridge.py',
-    'examples/android/README.md', 'examples/android/app/build.gradle.kts',
 ]
 LINK_RE = re.compile(r'\[[^\]]*\]\(([^)]+)\)')
 HANGUL_RE = re.compile(
@@ -117,8 +115,6 @@ PUBLIC_DOC_FORBIDDEN = {
 }
 REQUIRED_PUBLIC_NOTICES = {
     'README.md': ('not affiliated with', 'interoperability research', 'No license to third-party materials is granted'),
-    'examples/android/README.md': ('not the official app', 'not affiliated with'),
-    'examples/android/THIRD_PARTY_NOTICES.md': ('no license granted',),
     'knowledge/specs/firmware/README.md': ('No license is granted',),
     'knowledge/docs/reference/cloud-api.md': ('not an API contract',),
     'knowledge/specs/app/README.md': ('not an API contract',),
@@ -400,9 +396,6 @@ def main():
     tracked = tracked_files(root)
     if tracked is not None:
         for rel in tracked:
-            if rel == FORBIDDEN_FIRMWARE_DIR or rel.startswith(FORBIDDEN_FIRMWARE_DIR + '/'):
-                errors.append(f'forbidden firmware asset tracked: {rel}')
-                continue
             p = root / rel
             try:
                 if p.stat().st_size not in FORBIDDEN_FIRMWARE_SIZES:
@@ -413,12 +406,6 @@ def main():
             if digest in (EXPECTED_FIRMWARE_HASHES | NEW_R1_HASHES):
                 label = (EXPECTED_FIRMWARE_HASHES | NEW_R1_HASHES)[digest]
                 errors.append(f'forbidden firmware binary tracked: {rel} ({label})')
-    else:
-        legacy = root / FORBIDDEN_FIRMWARE_DIR
-        if legacy.exists():
-            for p in legacy.rglob('*'):
-                if p.is_file():
-                    errors.append(f'forbidden firmware asset present: {p.relative_to(root)}')
 
     if args.research_dir:
         hey_even_path = research_root / 'knowledge/specs/firmware/g2-hey-even.json'

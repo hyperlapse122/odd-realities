@@ -3016,7 +3016,7 @@ export class EvenAiOwner implements G2FeatureOwner {
       for (const listener of capture.speechListeners) listener.append(result.pcm);
     }
     this.micUnpublished = { result, micGeneration: capture.micGeneration };
-    // As in Kotlin, a packet means the stream is on, unless the app stopped it after the packet came in.
+    // A packet means the stream is on, unless the app stopped it after the packet came in.
     const streaming = capture.micStops === this.micStops ? true : undefined;
     const due = this.micPublishedAtMs === null || receivedAtMs - this.micPublishedAtMs >= MIC_STATS_PUBLISH_INTERVAL_MS;
     if ((streaming === true && !previous.mic.streaming) || due) {

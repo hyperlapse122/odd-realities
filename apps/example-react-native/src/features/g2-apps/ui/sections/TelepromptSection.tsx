@@ -7,7 +7,7 @@ import { ActionGroup, InfoRow, OpLine, SectionAction, SectionActionVariant, type
 
 const SECTION = G2_APPS_SECTIONS[3];
 const DEFAULT_SCRIPT =
-  'Hello. This is Even Kotlin teleprompt.\nThis is the second line.\nThis is the third line.\nThis is the fourth line.\nThis is the fifth line.\nThis is the sixth line.';
+  'Hello. This is Odd Realities teleprompt.\nThis is the second line.\nThis is the third line.\nThis is the fourth line.\nThis is the fifth line.\nThis is the sixth line.';
 
 export function TelepromptSection({ state, g2Ready, presenter }: AppsSectionProps) {
   const tp = state.teleprompt;

@@ -6,13 +6,12 @@ import android.content.Intent
 import android.util.Log
 
 /**
- * Controls the ADB BLE bridge without touching the UI, with the action names of
- * the Kotlin example:
+ * Controls the ADB BLE bridge without touching the UI:
  *
  *   adb shell am broadcast -n com.oddrealities.example/expo.modules.evenadbbridge.BleBridgeControlReceiver \
- *       -a com.even.kotlin.DEBUG_BLE_BRIDGE_START --ei port 8765
+ *       -a com.oddrealities.example.DEBUG_BLE_BRIDGE_START --ei port 8765
  *   adb shell am broadcast -n com.oddrealities.example/expo.modules.evenadbbridge.BleBridgeControlReceiver \
- *       -a com.even.kotlin.DEBUG_BLE_BRIDGE_STOP
+ *       -a com.oddrealities.example.DEBUG_BLE_BRIDGE_STOP
  *
  * Commands run in JS against the app session, so the app must be open.
  */
@@ -32,8 +31,8 @@ class BleBridgeControlReceiver : BroadcastReceiver() {
   }
 
   companion object {
-    const val ACTION_START = "com.even.kotlin.DEBUG_BLE_BRIDGE_START"
-    const val ACTION_STOP = "com.even.kotlin.DEBUG_BLE_BRIDGE_STOP"
+    const val ACTION_START = "com.oddrealities.example.DEBUG_BLE_BRIDGE_START"
+    const val ACTION_STOP = "com.oddrealities.example.DEBUG_BLE_BRIDGE_STOP"
     const val EXTRA_PORT = "port"
   }
 }

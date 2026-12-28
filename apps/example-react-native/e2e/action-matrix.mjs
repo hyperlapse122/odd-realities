@@ -611,7 +611,7 @@ const tools = [
     tab: 'tools',
     tap: false,
     reason: 'A display-only list of whitelisted apps, not a control; it must show the default entries.',
-    expect: [quiet(), ui('action-tools-g2-whitelist-apps', 'com.even.kotlin.sample')],
+    expect: [quiet(), ui('action-tools-g2-whitelist-apps', 'com.oddrealities.example.sample')],
   },
   {
     action: 'action-tools-is-notification-listener-enabled',

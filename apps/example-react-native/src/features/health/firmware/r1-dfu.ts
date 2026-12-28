@@ -45,7 +45,7 @@ export const DEFAULT_R1_DFU_TIMING: R1DfuTiming = {
   packetProgressEvery: 64,
 };
 
-/** FirmwareUpdater.kt:402 uses this when SELECT(DATA) reports maxSize <= 0. */
+/** Used when SELECT(DATA) reports maxSize <= 0. */
 const DEFAULT_DATA_OBJECT_SIZE = 4096;
 
 export class R1DfuError extends Error {
@@ -335,10 +335,9 @@ export class R1DfuTransfer {
   /**
    * A ring in application mode exposes FE59 with the buttonless characteristic;
    * its bootloader exposes FE59 without it. Only that discovery result means the
-   * ring already runs the bootloader. Kotlin FirmwareUpdater collapses every
-   * probe failure into one boolean and tries the bootloader anyway, so a timeout
-   * or out-of-range ring there fails later at the bootloader connect; this port
-   * fails at the probe instead, with the probe's own error.
+   * ring already runs the bootloader. A timeout or an out-of-range ring fails
+   * here with the probe's own error instead of being taken for a bootloader and
+   * failing later at the bootloader connect.
    */
   private async enterBootloaderAndConnect(device: ScannedDevice, signal: AbortSignal): Promise<void> {
     this.transition('connecting', 'buttonless', 'R1 DFU application-mode buttonless entry', {

@@ -462,7 +462,7 @@ describe('firmware owners guards, cancellation, and failure surfaces', () => {
     expect(slot(r1.host).firmware.r1Dfu.status).toBe('cancelled');
   });
 
-  it('releases the session link before connecting, like Kotlin disconnectG2/disconnectRing', async () => {
+  it('releases the session link before connecting', async () => {
     const g2 = await setup();
     await g2.feature.firmware.g2Owner.start('RIGHT');
     expect(g2.released).toEqual([

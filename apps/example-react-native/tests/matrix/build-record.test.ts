@@ -36,7 +36,7 @@ beforeEach(() => {
   write('packages/react-native/index.ts', 'export {};\n');
   write('packages/protocol/index.ts', 'export {};\n');
   write('packages/protocol/tests/codec.test.ts', 'test\n');
-  write('packages/protocol/scripts/capture-kotlin-vectors.mjs', 'export {};\n');
+  write('packages/protocol/scripts/test-firmware.mjs', 'export {};\n');
   write('pnpm-lock.yaml', 'lockfileVersion: 9\n');
   write('pnpm-workspace.yaml', 'catalog:\n  react-native: "0.88.2"\n');
   write('package.json', '{ "packageManager": "pnpm@12.29.0" }\n');
@@ -121,7 +121,7 @@ describe('a kept Release build', () => {
     write('apps/example-react-native/e2e/android/smoke.py', 'print(1)\n');
     write('apps/example-react-native/parity/actions.json', '[{}]\n');
     write('packages/protocol/tests/codec.test.ts', 'changed\n');
-    write('packages/protocol/scripts/capture-kotlin-vectors.mjs', 'export const changed = 1;\n');
+    write('packages/protocol/scripts/test-firmware.mjs', 'export const changed = 1;\n');
     expect(reusableBuild(recordPath, sourceFingerprint(repo))).not.toBeNull();
   });
 

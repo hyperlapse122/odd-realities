@@ -37,10 +37,8 @@ For current hashes and version scope see the [2.5.1 review](release-251.md) and 
 | Ghidra | 12.2 headless, OpenJDK 25 |
 | llvm-objdump | LLVM 21.1.8 |
 | Android SDK | compileSdk/targetSdk 36, minSdk 28, buildTools 36.0.0 |
-| Gradle / AGP / Kotlin | Gradle 8.13 / AGP 8.13.1 / Kotlin 2.2.20 |
-| Compose BOM | 2025.10.01 |
 | NDK | 28.2.13676358 (liblc3 JNI build) |
-| Example app baseline tests | 84 tests, 0 failures (19 test files, `testDebugUnitTest`), `lintDebug` 0 errors (33 warnings/6 hints) |
+| Protocol tests | `packages/protocol/tests`, run with `pnpm --dir packages/protocol test` |
 
 ## 3. Confidence by area
 
@@ -48,10 +46,10 @@ For current hashes and version scope see the [2.5.1 review](release-251.md) and 
 |---|---|---|---|
 | G2 GATT UUID/name/MTU | Official app asm/jadx + public captures (G2CC/g2-kit) match | Confirmed | Official 2.x writes everything to 5401. Firmware 2.5.0.14 answers file writes on 7402 and OTA writes on 0002 |
 | G2 AA frame/CRC-16 | Official asm + test vector `08 0c 10 4f 72 00`→`0xCC79` | Confirmed | Fragmentation rule 231B→[2,229] tested |
-| DevCfg commands/fields | `DevCfgDataPackage` schema + `G2Proto.kt` + tests + all 22 values in objs.txt | Implementation basis | AUTH/PIPE/TIME not hardware-validated on a physical device |
+| DevCfg commands/fields | `DevCfgDataPackage` schema + `g2-proto.ts` + tests + all 22 values in objs.txt | Implementation basis | AUTH/PIPE/TIME not hardware-validated on a physical device |
 | G2Setting Info/Report | `g2_setting_schema.txt` + asm + explicit-0 tests | Implementation basis | Some 0/false presence rules need confirmation on a physical device |
 | EvenHub 27 fields/Cmd 0..23/ack codes | `EvenHub.pb.dart` asm + G2CC/g2-kit captures | Confirmed | External caveats such as image warmup and name limits are in [field-notes.md](../reference/field-notes.md) |
-| EvenHub image 4bpp BMP/tile/fragment | Official app + tests (`EvenHubImageTest`) | Implementation basis | Rendering not validated on a physical device |
+| EvenHub image 4bpp BMP/tile/fragment | Official app + tests (`even-hub-image.test.ts`) | Implementation basis | Rendering not validated on a physical device |
 | Even AI protocol/agents/HISTORY/SKILL | `even_ai.pb.dart` (44 messages) + asm + tests | Implementation basis | Some enum values are missing from pp; server responses are mocks |
 | G2 Hey Even call structure | `codec.bin` keyword table + main log strings + official app asm + NationalChip documentation | Confirmed (local GX8002 KWS, two keywords, hashes) / Unconfirmed (FRR/FAR on a physical device, interpretation of `word`) | [hey-even-wake-word.md](hey-even-wake-word.md), `$RESEARCH_DIR/knowledge/specs/firmware/g2-hey-even.json`; keyword table values verified identical from 2.0.1.14 to 2.5.0.14 |
 | G2 microphone LC3→PCM | Left lens `6450/6402` + liblc3 JNI + tests | Implementation basis | Actual stream/audio quality not validated; ASR is a mock |
@@ -59,9 +57,9 @@ For current hashes and version scope see the [2.5.1 review](release-251.md) and 
 | Official app cloud API surface | 229 path literals in `pp.txt` + asm method hints (199 paths/200 operations, 30 paths unknown) + auth/header asm strings | Confirmed (path existence, methods for 199 paths) / Unconfirmed (methods for 30 paths, schemas, signatures) | [cloud-api.md](../reference/cloud-api.md), cloud-api.openapi.json (external research input), `$RESEARCH_DIR/knowledge/specs/app/cloud-methods.json`; query/batch_query_window corrected to GET based on asm |
 | Official app health architecture | Drift SQL, cache, Health Connect/Apple Health/Sleep score/CSV export strings in `pp.txt`/asm | Implementation basis (observation) | [gomore.md](../protocols/gomore.md) 3.1; the example app substitutes local mocks / ready JSON |
 | Terminal PC/agent API | `ToPcService`, Hark/Muse direct client asm strings | Confirmed (paths) / some class attribution Unconfirmed / Unconfirmed (protocol) | `/api/*` 17 paths, ToPcService `/api/messages/history` misattribution corrected (2026-12-16), base URL/authentication depend on external implementations |
-| efs_transmit(0xC4/C5/C6) notification | Official app asm + G2CC START 93B capture + tests + firmware `FUN_00459040`/custom CRC-32C `FUN_0048a310` | Implementation basis / Confirmed (framing, CRC) | Firmware uses custom CRC-32C while the example app uses IEEE CRC-32, a mismatch (ISSUES, `fileSize+2` difference) |
+| efs_transmit(0xC4/C5/C6) notification | Official app asm + G2CC START 93B capture + tests + firmware `FUN_00459040`/custom CRC-32C `FUN_0048a310` | Implementation basis / Confirmed (framing, CRC) | The firmware needs the custom CRC-32C and the exact file size, which `EfsTransmitProto` sends |
 | G2 OTA envelope/procedure | Public webflasher (hardware-validated procedure) + firmware logs + Ghidra functions (`0x4475c4`, `0x448f88`, `0x449c60`, `0x42e1b0`, `0x42dfe8`) + golden tests | Implementation basis | 2.5.0.14 hardwareValidated=false; 1000B `pt_ota` confirmed as a separate production path |
-| EVENOTA bundle/CRC-32C | Actual 2.5.0.14 bundle verification + `EvenOtaTest` | Confirmed (format) | Custom CRC vector `"123456789"`→`0xC052A8C8` |
+| EVENOTA bundle/CRC-32C | Actual 2.5.0.14 bundle verification + `even-ota.test.ts` | Confirmed (format) | Custom CRC vector `"123456789"`→`0xC052A8C8` |
 | R1 GATT/SMP | Firmware Peer Manager logs + asm + public references | Implementation basis | Pairing not validated on a physical device |
 | R1 v2 frame/CRC/cmdWire/subWire | blutter asm control flow + CRC vectors + round-trip tests + firmware `pb.tran` `FUN_0002eb48`/parser `FUN_00086c74` | Implementation basis (app) / Confirmed (firmware) | **ISSUES**: firmware outer is CRC-32C LE (`0x1EDC6F41`, init 0), while the app uses IEEE CRC-32 BE. Firmware parser does not verify CRC16/declared length. No comparison against real R1 captures |
 | R1 v2 health/sport | asm `BleRing1*Health*` + `R1HealthProtocol` parsing + firmware tables `0x9EE74`(19)/`0x9EFF0`(1) | Implementation basis / Confirmed (handlers) | App layout in [r1-health.md](../protocols/r1-health.md), firmware handlers/gates in [r1-protocol-handlers.md](../firmware/r1-protocol-handlers.md). No handler for temperature cmd3 or sport cmd7/8; test-open/force-awake require status `0x02` (app uses `0x00`); sleep builder fields/score writer/time unit differences are ISSUES |
@@ -92,7 +90,7 @@ This environment has no BLE adapter, so none of the following is verified yet. W
 
 ## 5. What the tests prove and do not prove
 
-- The 84 unit tests verify **pure logic in encoders/decoders/parsers/validators/state machines** and fixed vectors. Examples: AA CRC/fragmentation, protobuf round trip/explicit 0, EvenHub/image, EvenAI, R1 v2 CRC/cmdWire/subWire, EVENOTA CRC/bundle, G2 OTA golden frame, R1 DFU packets, GoMore local/RAW/ready JSON, LC3 frame size, DashboardExt layout (including `widgetSeq` field 6).
+- The protocol unit tests verify **pure logic in encoders/decoders/parsers/validators/state machines** and fixed vectors. Examples: AA CRC/fragmentation, protobuf round trip/explicit 0, EvenHub/image, EvenAI, R1 v2 CRC/cmdWire/subWire, EVENOTA CRC/bundle, G2 OTA golden frame, R1 DFU packets, GoMore local/RAW/ready JSON, LC3 frame size, DashboardExt layout (including `widgetSeq` field 6).
 - `verify_assets.py` checks the G1/G2 schema subset and hashes (362 messages/1,320 fields/135 enums/891 values) as well as firmware metadata provenance, that firmware binaries are not tracked in git, the G2 Hey Even extracted JSON keyword values (`hey_even` 567/100/1, `hi_even` 460/101/1), component hashes, the `parse_proto.py` tag-extraction regression (`widgetSeq=6`, repeated enum order 3/5/4, `aInt64`/`pPS` tags), the cloud API catalog 229 paths/counts by category and SHA-256, method hints 195 paths, OpenAPI 3.1 229 paths/200 operations/30 unknown, operationId uniqueness, response presence, and relative Markdown links in the docs. `extract_cloud_endpoints.py`, `extract_cloud_methods.py`, and `build_cloud_openapi.py` deterministically regenerate the three artifacts from `pp.txt`/`asm`.
-- The emulator smoke test (AVD `even_test`, API 36) verifies APK installation, rendering of 8 tabs/12 sections, no crashes, and ADB bridge commands.
+- The emulator action matrix runs every app action on Android and iOS and checks each on raw bridge evidence from the original firmware. It has no radio and no OS bonding.
 - Neither proves **whether hardware/firmware actually accepts those bytes**. Add vectors to the tests when physical-device captures become available.

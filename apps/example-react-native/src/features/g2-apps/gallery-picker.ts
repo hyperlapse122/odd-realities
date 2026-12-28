@@ -6,8 +6,8 @@ import { EVENHUB_IMAGE_MAX_HEIGHT, EVENHUB_IMAGE_MAX_WIDTH, type RawImageInput }
 
 /**
  * Opens the system photo picker and returns the chosen image as a PNG that fits the lens, or null
- * when the user cancels. The OS decodes the source (JPEG, HEIC, WebP, PNG, GIF), as Kotlin's
- * `BitmapFactory.decodeStream` did, so the feature's PNG decoder only sees a small PNG.
+ * when the user cancels. The OS decodes the source (JPEG, HEIC, WebP, PNG, GIF), so
+ * the feature's PNG decoder only sees a small PNG.
  */
 export async function pickGalleryImage(): Promise<RawImageInput | null> {
   const picked = await launchImageLibraryAsync({ mediaTypes: 'images', quality: 1 });

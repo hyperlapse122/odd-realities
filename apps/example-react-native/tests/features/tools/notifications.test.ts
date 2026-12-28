@@ -359,7 +359,7 @@ describe('sample and captured notification lifecycle', () => {
       expect(parsed.android_notification).toMatchObject({
         msg_id: 2,
         action: 0,
-        app_identifier: 'com.even.kotlin.sample',
+        app_identifier: 'com.oddrealities.example.sample',
         title: 'Hello',
         subtitle: 'Subtitle',
         message: 'Line one|Line two',
