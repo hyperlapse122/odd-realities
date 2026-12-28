@@ -24,11 +24,21 @@ DENIED = re.compile(r'\.(?:apk|xapk|ipa|aab|elf|hex|bin|so|dylib|dll|exe)$', re.
 DECOMPILED = re.compile(r'(?:^|/)(?:[^/]*(?:decompiled|disassembled)[^/]*\.(?:log|txt)|(?:ghidra|jadx)[^/]*/[^/]*\.(?:log|txt))$', re.I)
 
 
-def inspect(path, data):
+# Gradle 8.13 wrappers remain in Git history after the 9.9.4 upgrade.
+OLD_WRAPPER = '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f'
+HISTORICAL = {
+    'apps/example-lynx/android/gradle/wrapper/gradle-wrapper.jar': OLD_WRAPPER,
+    'examples/android/gradle/wrapper/gradle-wrapper.jar': OLD_WRAPPER,
+}
+
+
+def inspect(path, data, *, historical=False):
     """Return findings without printing credentials or file content."""
     reasons = []
     digest = hashlib.sha256(data).hexdigest()
-    if b'\0' in data[:8192] and BASELINE.get(path) != digest:
+    if b'\0' in data[:8192] and BASELINE.get(path) != digest and not (
+        historical and HISTORICAL.get(path) == digest
+    ):
         reasons.append('unreviewed binary content')
     if Path(path).name in {'wire.json', 'proto_schema_raw.json', 'proto_enums.json'}:
         reasons.append('external schema input')
@@ -96,7 +106,7 @@ def history():
                 raise RuntimeError('git cat-file returned an incomplete object')
             if header[1] not in (b'blob', b'commit', b'tag'):
                 continue
-            for reason in inspect(path, data):
+            for reason in inspect(path, data, historical=True):
                 print(f'{oid.decode()} {path or "(commit)"}: {reason}')
                 findings += 1
     finally:
