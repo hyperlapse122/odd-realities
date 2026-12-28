@@ -1,0 +1,39 @@
+name: Native build cache
+description: Reuse Gradle and CocoaPods downloads and opt into Xcode compilation caching for SDK builds
+inputs:
+  platform:
+    description: android or ios
+    required: true
+  app:
+    description: consumer, example or codeql
+    required: true
+runs:
+  using: composite
+  steps:
+    - if: inputs.platform == 'android'
+      uses: gradle/actions/setup-gradle@v6
+      with:
+        cache-read-only: ${{ github.ref != 'refs/heads/main' || github.event_name != 'push' }}
+    - if: inputs.platform == 'ios'
+      id: toolchain
+      shell: bash
+      run: |
+        echo "version=$(xcodebuild -version | awk '/Build version/ {print $3}')-$(pod --version)" >> "$GITHUB_OUTPUT"
+    - if: inputs.platform == 'ios'
+      uses: actions/cache@v6
+      with:
+        path: ~/Library/Caches/CocoaPods
+        key: pods-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: |
+          pods-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-
+    - if: inputs.platform == 'ios' && inputs.app != 'codeql'
+      shell: bash
+      run: |
+        echo "XCODE_XCCONFIG_FILE=$GITHUB_ACTION_PATH/cache.xcconfig" >> "$GITHUB_ENV"
+    - if: inputs.platform == 'ios' && inputs.app != 'codeql'
+      uses: actions/cache@v6
+      with:
+        path: ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+        key: xcode-cas-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-${{ inputs.app }}-${{ hashFiles('pnpm-lock.yaml', 'packages/**/ios/**', 'packages/**/cpp/**', 'packages/**/*.podspec', 'apps/example-react-native/modules/**/ios/**') }}
+        restore-keys: |
+          xcode-cas-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-${{ inputs.app }}-

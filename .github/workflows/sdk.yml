@@ -109,6 +109,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - uses: ./.github/actions/native-cache
+        with:
+          platform: ${{ matrix.platform }}
+          app: ${{ matrix.app }}
       - run: df -h .
       - if: matrix.app == 'consumer'
         env:
@@ -123,8 +127,8 @@ jobs:
         run: |
           pnpm exec expo prebuild --platform android --no-install
           cd android
-          ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64 --max-workers=2
-          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2
+          ./gradlew --build-cache :app:assembleDebug -PreactNativeArchitectures=x86_64 --max-workers=2
+          ./gradlew --build-cache :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2
           aapt="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)"
           test -x "$aapt"
           release_badging="$("$aapt" dump badging app/build/outputs/apk/release/app-release.apk)"
