@@ -1,4 +1,3 @@
-import { scheduleMicrotask } from '../microtask.js';
 import {
   parseServerMessage,
   type Advertisement,
@@ -501,7 +500,7 @@ export class EmulatorGattSocketClient {
         errorReason = safeSocketReason(readSocketErrorMessage(event));
         // React Native dispatches a reasonless error immediately before its reason-bearing close.
         this.pendingErrorSocket = socket;
-        scheduleMicrotask(() => {
+        queueMicrotask(() => {
           if (this.pendingErrorSocket !== socket) return;
           this.pendingErrorSocket = null;
           finishSocketError(errorReason || 'WebSocket error event');
