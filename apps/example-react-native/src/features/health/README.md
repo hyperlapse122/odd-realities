@@ -208,7 +208,7 @@ satisfies `FirmwareTransportPort`: each `connectFirmware` opens a fresh connecti
 and characteristic discovery, separate from the session's R1/G2 links.
 
 The profile names the service set the link must discover, as Kotlin `FirmwareGatt.connectConfigured`
-does (`packages/shared/firmware-profiles.ts`); the role's application services are not required.
+does (`packages/react-native/src/firmware-profiles.ts`); the role's application services are not required.
 A missing service fails with `service_not_found`, a missing characteristic with
 `characteristic_not_found`, and the link is closed.
 

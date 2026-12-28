@@ -29,8 +29,6 @@ export const BUILD_INPUTS = [
   ':(exclude)apps/example-react-native/modules/even-lc3/scripts',
   ...HARNESS_SCRIPTS.map((name) => `:(exclude,glob)apps/example-react-native/scripts/${name}.*`),
   'packages/react-native',
-  'packages/shared',
-  'scripts/build-adapter.mjs',
   'packages/protocol',
   ':(exclude)packages/protocol/tests',
   ':(exclude)packages/protocol/scripts',

@@ -111,7 +111,7 @@ export async function visit(role: 'g2_l' | 'g2_r' | 'r1', signal: AbortSignal,
 ```
 
 A GATT connection alone does not authenticate a session. See the
-[session implementation](packages/shared/session) for G2 left/right
+[session implementation](packages/react-native/src/session) for G2 left/right
 coordination and R1 pairing. No physical-device compatibility is claimed
 for this release. Check the [version matrix](knowledge/compatibility.json)
 before testing a particular firmware.

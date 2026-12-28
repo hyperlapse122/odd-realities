@@ -51,5 +51,3 @@ agents.lock
 wire.json
 proto_schema_raw.json
 proto_enums.json
-
-/packages/*/.adapter-*/
