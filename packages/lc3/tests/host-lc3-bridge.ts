@@ -21,7 +21,7 @@ function compileHostBridge(): string {
   const result = spawnSync(
     process.env.CC ?? 'clang',
     [
-      '-O2',
+      '-O2', '-ffp-contract=off', '-U__ARM_NEON',
       '-Wall',
       '-Wextra',
       '-I',

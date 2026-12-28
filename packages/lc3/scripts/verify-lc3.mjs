@@ -262,7 +262,7 @@ function runHostProbe(fixtures) {
     run(
       process.env.CC ?? 'clang',
       [
-        '-O2',
+        '-O2', '-ffp-contract=off', '-U__ARM_NEON',
         '-Wall',
         '-Wextra',
         '-I',
@@ -339,7 +339,7 @@ function compileIosProbe(sdk, targetTriple, outputPath, logFile, link = true) {
           clang[1],
           clang[2],
           clang[3],
-          '-O2',
+          '-O2', '-ffp-contract=off', '-U__ARM_NEON',
           '-target',
           targetTriple,
           '-isysroot',

@@ -100,6 +100,10 @@ Follow the [synthetic speech capture procedure](https://github.com/hyperlapse122
 EVEN_G2_SPEECH_PACKETS="$work/wire-packets.bin" EVEN_G2_DECODED_SHA256="$host_hash" node packages/lc3/scripts/verify-lc3.mjs android
 ```
 
+## Reproducible PCM
+
+The native builds and probes use `-ffp-contract=off -U__ARM_NEON`. This selects the portable liblc3 transform and prevents fused multiply-add rounding from changing individual PCM samples across architectures.
+
 ## Evidence limits
 
-The fixtures pin the decoder output for a synthetic input. They cannot establish speech quality. The host and Android emulator produced identical PCM for a nine-word synthetic phrase sent through the dual G2 firmware. For 205-byte notifications from that firmware, the sequence counter is the final byte. [iOS validation](https://github.com/hyperlapse122/odd-realities/issues/38) remains incomplete. No physical G2 microphone stream has been tested. [Hardware validation](https://github.com/hyperlapse122/intelligence/issues/227) tracks that work.
+The fixtures pin the decoder output for a synthetic input. They cannot establish speech quality. The host, Android emulator and iOS simulator produced identical PCM for a nine-word synthetic phrase sent through the dual G2 firmware. For 205-byte notifications from that firmware, the sequence counter is the final byte. See [iOS verification results](https://github.com/hyperlapse122/odd-realities/issues/38). No physical G2 microphone stream has been tested. [Hardware validation](https://github.com/hyperlapse122/intelligence/issues/227) tracks that work.

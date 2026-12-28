@@ -29,4 +29,5 @@ target_include_directories(even_lc3 PRIVATE
   "${LC3_DIR}"
 )
 
+target_compile_options(even_lc3 PRIVATE -ffp-contract=off -U__ARM_NEON)
 target_link_libraries(even_lc3 m)

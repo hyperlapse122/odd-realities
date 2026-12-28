@@ -71,7 +71,7 @@ function main() {
       .map((name) => join(lc3Root, name));
     const generator = join(workDir, 'lc3_fixture_gen');
     run('clang', [
-      '-O2',
+      '-O2', '-ffp-contract=off', '-U__ARM_NEON',
       '-I',
       lc3Root,
       join(moduleRoot, 'tools/lc3_fixture_gen.c'),

@@ -29,7 +29,8 @@ def decode(packets: Path) -> bytes:
         binary = Path(work) / "decode"
         subprocess.run(
             [
-                os.getenv("CC", "cc"), "-std=c11", "-O2", "-pthread", "-I", core, "-I", codec,
+                os.getenv("CC", "cc"), "-std=c11", "-O2", "-ffp-contract=off", "-U__ARM_NEON",
+                "-pthread", "-I", core, "-I", codec,
                 scripts / "lc3-speech-decode.c", core / "even_lc3.c",
                 *sorted(codec.glob("*.c")), "-lm", "-o", binary,
             ],

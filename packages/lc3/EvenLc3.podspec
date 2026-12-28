@@ -25,6 +25,7 @@ Pod::Spec.new do |s|
   s.private_header_files = 'cpp/liblc3/**/*.h'
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
+    'OTHER_CFLAGS' => '$(inherited) -ffp-contract=off -U__ARM_NEON',
     'HEADER_SEARCH_PATHS' => "$(inherited) \"${PODS_TARGET_SRCROOT}/cpp\" \"${PODS_TARGET_SRCROOT}/cpp/liblc3\""
   }
 end
