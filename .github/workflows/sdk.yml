@@ -110,9 +110,11 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/workspace
       - run: pnpm build
-      - run: pnpm --filter @odd-realities/emulator typecheck
+      - run: pnpm --filter @hyperlapse122/odd-realities-emulator typecheck
       - run: cargo test --locked -p even-emulator-core -p even-emulator-bridge --lib
       - run: cargo test --locked -p even-emulator-core --test independent_schema
+  emulator-prebuilds:
+    uses: ./.github/workflows/emulator-prebuilds.yml
   native:
     name: ${{ matrix.platform }} / ${{ matrix.app }}
     strategy:

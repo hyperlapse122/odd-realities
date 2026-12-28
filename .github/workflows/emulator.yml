@@ -93,7 +93,7 @@ jobs:
       - uses: ./.github/actions/workspace
       - uses: ./.github/actions/renode
       - run: pnpm build
-      - run: pnpm --filter @odd-realities/emulator build
+      - run: pnpm --filter @hyperlapse122/odd-realities-emulator build
       - name: Test
         timeout-minutes: 45
         shell: bash
@@ -102,7 +102,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/report"
           read -ra args <<< "$TEST_ARGS"
-          pnpm --filter @odd-realities/emulator test "${args[@]}" --reporter=verbose 2>&1 | python3 scripts/ci-redact.py | tee "$RUNNER_TEMP/report/vitest.log"
+          pnpm --filter @hyperlapse122/odd-realities-emulator test "${args[@]}" --reporter=verbose 2>&1 | python3 scripts/ci-redact.py | tee "$RUNNER_TEMP/report/vitest.log"
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

@@ -7,28 +7,22 @@ concurrency:
   group: release-sdk
   cancel-in-progress: false
 jobs:
-  publish:
+  prepare:
     if: github.repository == 'hyperlapse122/odd-realities' && startsWith(github.ref, 'refs/tags/v') && !github.event.repository.private
-    environment: release
     runs-on: ubuntu-latest
     permissions:
       actions: read
-      contents: write
-      packages: write
+      contents: read
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+      emulator: ${{ steps.plan.outputs.emulator }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          registry-url: https://npm.pkg.github.com
-          scope: '@hyperlapse122'
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 12.31.0
       - name: Require tested main commit and select release packages
+        id: plan
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -38,19 +32,61 @@ jobs:
           python3 scripts/public-check.py --history
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == false) | .tag_name' > "$RUNNER_TEMP/published"
           python3 scripts/sdk_release.py --tag "$GITHUB_REF_NAME" --published "$RUNNER_TEMP/published" | tee "$RUNNER_TEMP/sdk-release.json"
+          jq -r '"plan=" + tojson, "emulator=" + (.packages | has("emulator") | tostring)' "$RUNNER_TEMP/sdk-release.json" >> "$GITHUB_OUTPUT"
+  emulator-prebuilds:
+    needs: prepare
+    if: needs.prepare.outputs.emulator == 'true'
+    uses: ./.github/workflows/emulator-prebuilds.yml
+    with:
+      upload: true
+  publish:
+    needs: [prepare, emulator-prebuilds]
+    if: >-
+      ${{ !cancelled() && needs.prepare.result == 'success' &&
+      (needs.prepare.outputs.emulator == 'false' || needs.emulator-prebuilds.result == 'success') }}
+    environment: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          registry-url: https://npm.pkg.github.com
+          scope: '@hyperlapse122'
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.31.0
+      - if: needs.prepare.outputs.emulator == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: emulator-addon-linux-x64-gnu
+          path: apps/emulator/prebuilds/linux-x64-gnu
+      - if: needs.prepare.outputs.emulator == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: emulator-addon-darwin-arm64
+          path: apps/emulator/prebuilds/darwin-arm64
       - run: pnpm install --frozen-lockfile
       - name: Build and inspect archives
+        env:
+          SDK_RELEASE_PLAN: ${{ needs.prepare.outputs.plan }}
         run: |
           set -euo pipefail
           mkdir artifacts
           plan="$RUNNER_TEMP/sdk-release.json"
+          printf '%s\n' "$SDK_RELEASE_PLAN" > "$plan"
           if ! jq -e '.packages.protocol' "$plan" >/dev/null; then
             pnpm --dir packages/protocol build
           fi
-          while IFS=$'\t' read -r pkg archive; do
-            pnpm --dir "packages/$pkg" pack --pack-destination "$PWD/artifacts"
+          while IFS=$'\t' read -r directory archive; do
+            pnpm --dir "$directory" pack --pack-destination "$PWD/artifacts"
             test -f "artifacts/$archive"
-          done < <(jq -r '.packages | to_entries[] | [.key, .value.archive] | @tsv' "$plan")
+          done < <(jq -r '.packages[] | [.directory, .archive] | @tsv' "$plan")
           cd artifacts
           python3 ../scripts/check-pack.py ./*.tgz
           sha256sum ./*.tgz >SHA256SUMS

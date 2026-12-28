@@ -405,7 +405,7 @@ impl R1ExecutorAdapter {
     }
 
     fn script(&mut self) -> Result<String> {
-        let dir = super::assets_root().join("r1");
+        let dir = super::configured_assets_root(self.config.renode_assets.as_deref()).join("r1");
         for name in ["R1_Board.cs", "R1_Shim.cs", "r1_nrf52840.repl"] {
             let p = dir.join(name);
             if !p.is_file() {

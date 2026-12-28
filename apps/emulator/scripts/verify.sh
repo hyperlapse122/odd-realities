@@ -107,8 +107,8 @@ pnpm --dir apps/emulator test:bun
 
 if [ "$require_renode" = "1" ]; then
   echo "== package self-import under Node and Bun =="
-  (cd apps/emulator && node --input-type=module -e "import { openEmulator } from '@odd-realities/emulator'; const e = openEmulator(); if (e.status().backend !== 'renode') process.exit(1); e.close(); console.log('node package import ok');")
-  (cd apps/emulator && bun -e "import { openEmulator } from '@odd-realities/emulator'; const e = openEmulator(); if (e.status().backend !== 'renode') process.exit(1); e.close(); console.log('bun package import ok');")
+  (cd apps/emulator && node --input-type=module -e "import { openEmulator } from '@hyperlapse122/odd-realities-emulator'; const e = openEmulator(); if (e.status().backend !== 'renode') process.exit(1); e.close(); console.log('node package import ok');")
+  (cd apps/emulator && bun -e "import { openEmulator } from '@hyperlapse122/odd-realities-emulator'; const e = openEmulator(); if (e.status().backend !== 'renode') process.exit(1); e.close(); console.log('bun package import ok');")
 fi
 
 echo "== gpui workbench build =="

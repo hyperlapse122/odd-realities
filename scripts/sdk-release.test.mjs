@@ -11,14 +11,15 @@ const bin = createRequire(import.meta.url).resolve('@changesets/cli/bin.js');
 const protocol = '@hyperlapse122/odd-realities-protocol';
 const lynx = '@hyperlapse122/odd-realities-lynx';
 const native = '@hyperlapse122/odd-realities-react-native';
+const emulator = '@hyperlapse122/odd-realities-emulator';
 
-function releaseFixture(t) {
+function releaseFixture(t, { legacyEmulator = false } = {}) {
   const cwd = mkdtempSync(join(tmpdir(), 'odd-sdk-release-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const run = (cmd, ...args) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
   const read = (path) => readFileSync(join(cwd, path), 'utf8');
   const write = (path, data) => writeFileSync(join(cwd, path), data);
-  const manifest = (pkg) => JSON.parse(read(`packages/${pkg}/package.json`));
+  const manifest = (pkg) => JSON.parse(read(`${pkg === 'emulator' ? 'apps' : 'packages'}/${pkg}/package.json`));
   const changelog = (pkg) => read(`packages/${pkg}/CHANGELOG.md`);
   const git = (...args) => run('git', ...args);
   const changeset = (...args) => run(process.execPath, bin, ...args);
@@ -36,14 +37,16 @@ function releaseFixture(t) {
   function status() {
     changeset('status', '--output', join(cwd, '.git', 'plan.json'));
     const { releases } = JSON.parse(read('.git/plan.json'));
-    return Object.fromEntries(releases.map(({ name, newVersion }) => [name, newVersion]));
+    return Object.fromEntries(releases
+      .filter(({ type }) => type !== 'none')
+      .map(({ name, newVersion }) => [name, newVersion]));
   }
   function plan(name, published = git('tag')) {
     write('published.txt', published);
     return JSON.parse(run('python3', 'scripts/sdk_release.py', '--tag', name, '--published', 'published.txt'));
   }
 
-  for (const folder of ['.changeset', 'scripts', 'packages/protocol', 'packages/react-native', 'packages/lynx']) {
+  for (const folder of ['.changeset', 'scripts', 'packages/protocol', 'packages/react-native', 'packages/lynx', 'apps/emulator']) {
     mkdirSync(join(cwd, folder), { recursive: true });
   }
   for (const path of ['.changeset/config.json', 'pnpm-workspace.yaml', 'package.json', 'scripts/sdk_release.py']) {
@@ -59,6 +62,12 @@ function releaseFixture(t) {
     write(path, JSON.stringify(data, null, 2) + '\n');
     write(`packages/${pkg}/CHANGELOG.md`, `# ${data.name}\n\n## 0.0.1\n\n- Initial preview.\n`);
   }
+  const emulatorPath = 'apps/emulator/package.json';
+  const emulatorManifest = JSON.parse(readFileSync(join(root, emulatorPath), 'utf8'));
+  emulatorManifest.version = '0.0.1';
+  write(emulatorPath, JSON.stringify(legacyEmulator
+    ? { ...emulatorManifest, name: '@odd-realities/emulator', private: true }
+    : emulatorManifest));
   git('init', '-b', 'main');
   git('config', 'user.name', 'SDK release fixture');
   git('config', 'user.email', 'fixture@example.test');
@@ -66,7 +75,7 @@ function releaseFixture(t) {
   const initial = git('commit-tree', git('write-tree'), '-m', 'Initial SDK preview');
   git('update-ref', 'refs/heads/main', initial);
   git('update-ref', 'refs/tags/v0.0.1', initial);
-  return { changeset, changelog, git, manifest, note, plan, read, status, tag, write };
+  return { changeset, changelog, emulatorManifest, emulatorPath, git, manifest, note, plan, read, status, tag, write };
 }
 
 test('Changesets versions React Native alone, cascades the exact peer, and accepts different bumps', (t) => {
@@ -84,7 +93,10 @@ test('Changesets versions React Native alone, cascades the exact peer, and accep
     distTag: 'latest',
     prerelease: false,
     packages: {
-      'react-native': { name: native, version: '0.0.2', archive: 'hyperlapse122-odd-realities-react-native-0.0.2.tgz' },
+      'react-native': {
+        name: native, version: '0.0.2', directory: 'packages/react-native',
+        archive: 'hyperlapse122-odd-realities-react-native-0.0.2.tgz',
+      },
     },
   });
   sdk.git('update-ref', 'refs/tags/v2026.12.24-2', 'HEAD');
@@ -93,7 +105,9 @@ test('Changesets versions React Native alone, cascades the exact peer, and accep
   sdk.git('update-ref', '-d', 'refs/tags/v2026.12.24-2');
 
   sdk.note({ [protocol]: 'patch' }, 'Fix protocol decoding.');
-  assert.deepEqual(sdk.status(), { [protocol]: '0.0.2', [native]: '0.0.3', [lynx]: '0.0.2' });
+  assert.deepEqual(sdk.status(), {
+    [protocol]: '0.0.2', [native]: '0.0.3', [lynx]: '0.0.2', [emulator]: '0.0.2',
+  });
   sdk.changeset('version');
   assert.equal(sdk.manifest('react-native').peerDependencies[protocol], '0.0.2');
   assert.match(sdk.changelog('react-native'), /## 0\.0\.3[\s\S]*odd-realities-protocol@0\.0\.2/);
@@ -102,9 +116,12 @@ test('Changesets versions React Native alone, cascades the exact peer, and accep
   assert.equal(cascade.previousTag, 'v2026.12.24-1');
   assert.equal(cascade.packages.protocol.version, '0.0.2');
   assert.equal(cascade.packages['react-native'].version, '0.0.3');
+  assert.equal(cascade.packages.emulator.version, '0.0.2');
 
   sdk.note({ [protocol]: 'minor', [native]: 'patch' }, 'Add protocol support and adapt React Native.');
-  assert.deepEqual(sdk.status(), { [protocol]: '0.1.0', [native]: '0.0.4', [lynx]: '0.0.3' });
+  assert.deepEqual(sdk.status(), {
+    [protocol]: '0.1.0', [native]: '0.0.4', [lynx]: '0.0.3', [emulator]: '0.0.3',
+  });
   sdk.changeset('version');
   assert.equal(sdk.manifest('react-native').peerDependencies[protocol], '0.1.0');
   for (const [pkg, version] of [['protocol', '0.1.0'], ['react-native', '0.0.4']]) {
@@ -173,4 +190,33 @@ test('Lynx can be released without publishing the other SDKs', t => {
   const plan = sdk.plan('v2026.12.26-1');
   assert.deepEqual(Object.keys(plan.packages), ['lynx']);
   assert.equal(plan.packages.lynx.version, '0.0.2');
+});
+
+test('The first public emulator preview versions and releases independently from the SDKs', t => {
+  const sdk = releaseFixture(t, { legacyEmulator: true });
+  sdk.changeset('pre', 'enter', 'next');
+  sdk.write(sdk.emulatorPath, JSON.stringify(sdk.emulatorManifest));
+  sdk.note({ [emulator]: 'patch' }, 'Publish the headless emulator.');
+  assert.deepEqual(sdk.status(), { [emulator]: '0.0.2-next.0' });
+  sdk.changeset('version');
+  assert.equal(sdk.manifest('emulator').dependencies[protocol], 'workspace:^');
+  assert.equal(sdk.manifest('protocol').version, '0.0.1');
+  sdk.tag('v2026.12.28-1');
+  assert.deepEqual(sdk.plan('v2026.12.28-1'), {
+    previousTag: 'v0.0.1',
+    distTag: 'next',
+    prerelease: true,
+    packages: {
+      emulator: {
+        name: emulator, version: '0.0.2-next.0', directory: 'apps/emulator',
+        archive: 'hyperlapse122-odd-realities-emulator-0.0.2-next.0.tgz',
+      },
+    },
+  });
+
+  sdk.note({ [emulator]: 'patch' }, 'Update the emulator bridge.');
+  sdk.changeset('version');
+  sdk.tag('v2026.12.28-2');
+  assert.deepEqual(Object.keys(sdk.plan('v2026.12.28-2').packages), ['emulator']);
+  assert.equal(sdk.manifest('emulator').version, '0.0.2-next.1');
 });

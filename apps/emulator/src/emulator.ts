@@ -1,4 +1,4 @@
-import { NativeEmulator, type NativeEmulator as NativeEmulatorInstance } from './native.ts';
+import { openNativeEmulator, type NativeEmulator } from './native.ts';
 import {
   parseEvents,
   parseG2SendResult,
@@ -282,12 +282,12 @@ export class EvenR1 {
 
 /** One live emulator session shared by G2, R1, protocol, scenario and screenshot APIs. */
 export class Emulator {
-  private readonly native: NativeEmulatorInstance;
+  private readonly native: NativeEmulator;
   readonly g2: EvenG2;
   readonly r1: EvenR1;
 
   constructor(options: EmulatorOptions) {
-    this.native = new NativeEmulator(options);
+    this.native = openNativeEmulator(options);
     this.g2 = new EvenG2(this);
     this.r1 = new EvenR1(this);
   }
@@ -447,7 +447,7 @@ export class Emulator {
 }
 
 /** The addon session behind `emulator`, for the in-process raw-GATT bridge. */
-export function nativeEmulatorOf(emulator: Emulator): NativeEmulatorInstance {
+export function nativeEmulatorOf(emulator: Emulator): NativeEmulator {
   return emulator['native'];
 }
 

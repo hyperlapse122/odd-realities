@@ -1,5 +1,13 @@
 # @hyperlapse122/odd-realities-protocol
 
+## 0.1.0-next.1
+
+### Patch Changes
+
+- 84dd1ed: Add a Lynx adapter and expose the shared emulator transport from both SDKs.
+
+  Bound 64-bit varint encoding to ten bytes for signed notification checksums.
+
 ## 0.1.0-next.0
 
 ### Minor Changes

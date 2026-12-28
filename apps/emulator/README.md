@@ -8,6 +8,8 @@ firmware on Renode-emulated boards. One session core powers:
 - a headed native workbench built with `gpui` and `longbridge/gpui-kit`;
 - the local browser workbench kept for headless/remote workflows.
 
+[Install the npm package and test the SDK without hardware](docs/consumer.md).
+
 The [firmware support table](docs/features.md#firmware-support) lists what the firmware covers for binding, audio and updates. Renode runs one G2 board with a modeled UART peer by default. Set `EVEN_G2_DUAL_FIRMWARE=1` to run [both lenses](docs/renode-g2.md#optional-dual-firmware) in separate processes linked over UART0. This exposes left-lens firmware microphone notifications at the wire boundary.
 
 The emulator package itself stores, fetches, and bundles no firmware. Official Even
@@ -125,7 +127,7 @@ pnpm --dir apps/emulator build
 ```
 
 ```ts
-import { openEmulator } from '@odd-realities/emulator';
+import { openEmulator } from '@hyperlapse122/odd-realities-emulator';
 
 const emulator = openEmulator(); // cached firmware, or pass g2Bundle, r1App and r1Dat
 emulator.g2.auth();
@@ -137,7 +139,7 @@ emulator.r1.setHeartRate(78);
 emulator.close();
 ```
 
-`createEmulatorTestFixture` and `withEmulator` in `@odd-realities/emulator/testing`
+`createEmulatorTestFixture` and `withEmulator` in `@hyperlapse122/odd-realities-emulator/testing`
 provide Vitest/Bun lifecycle helpers. See [`docs/node-sdk.md`](docs/node-sdk.md) for the
 full API, raw-wire escape hatches, and examples.
 

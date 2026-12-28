@@ -211,7 +211,7 @@ importers:
   apps/emulator:
     dependencies:
       '@hyperlapse122/odd-realities-protocol':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../../packages/protocol
       ws:
         specifier: ^8.23.4

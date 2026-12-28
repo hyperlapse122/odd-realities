@@ -3,11 +3,15 @@ set -euo pipefail
 root=$(pwd)
 dest=$(mktemp -d)
 echo "Consumer directory $dest"
-python3 scripts/sdk_release.py >"$dest/packages.json"
+python3 scripts/sdk_release.py | node --input-type=module -e '
+  import { readFileSync } from "node:fs";
+  const { protocol, "react-native": reactNative } = JSON.parse(readFileSync(0, "utf8"));
+  console.log(JSON.stringify({ protocol, "react-native": reactNative }));
+' >"$dest/packages.json"
 if [[ ${FROM_REGISTRY:-0} != 1 ]]; then
-  while read -r pkg; do
-    pnpm --dir "packages/$pkg" pack --pack-destination "$dest" >"$dest/$pkg.log"
-  done < <(node -p "Object.keys(require(process.argv[1])).join('\n')" "$dest/packages.json")
+  while read -r directory; do
+    pnpm --dir "$directory" pack --pack-destination "$dest"
+  done < <(node -p "Object.values(require(process.argv[1])).map(p => p.directory).join('\n')" "$dest/packages.json")
   python3 "$root/scripts/check-pack.py" "$dest"/*.tgz
 fi
 cd "$dest"
@@ -32,7 +36,6 @@ node <<'JS'
 const fs = require('node:fs');
 const consumer = require('./package.json');
 for (const {name, version, archive} of Object.values(require('./packages.json'))) {
-  if (name.endsWith("-lynx")) continue;
   consumer.dependencies[name] = process.env.FROM_REGISTRY === '1' ? version : `file:${archive}`;
 }
 fs.writeFileSync('package.json', JSON.stringify(consumer, null, 2) + '\n');

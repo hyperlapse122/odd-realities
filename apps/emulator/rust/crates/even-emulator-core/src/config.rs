@@ -82,6 +82,7 @@ pub struct EmulatorConfig {
     pub r1_app: Option<PathBuf>,
     pub r1_dat: Option<PathBuf>,
     pub renode: Option<PathBuf>,
+    pub renode_assets: Option<PathBuf>,
     pub storage_dir: Option<PathBuf>,
     pub host: String,
     pub port: u16,
@@ -108,6 +109,7 @@ impl Default for EmulatorConfig {
             r1_app: None,
             r1_dat: None,
             renode: None,
+            renode_assets: None,
             storage_dir: None,
             host: DEFAULT_HOST.to_string(),
             port: DEFAULT_PORT,
@@ -223,6 +225,9 @@ impl EmulatorConfig {
         }
         if let Some(v) = path("renode") {
             config.renode = Some(v);
+        }
+        if let Some(v) = path("renodeAssets") {
+            config.renode_assets = Some(v);
         }
         if let Some(v) = path("storageDir").or_else(|| path("storage_dir")) {
             config.storage_dir = Some(v);

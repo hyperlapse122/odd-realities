@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-12-26",
+  "updated": "2026-12-28",
   "records": [
     {
       "component": "official-app",
@@ -85,6 +85,41 @@
       "evidence": "packages/lynx/CHANGELOG.md",
       "status": "unverified",
       "notes": "Android example built and launched. Physical BLE compatibility and the iOS host remain unverified."
+    },
+    {
+      "component": "sdk-emulator",
+      "version": "0.2.0",
+      "evidence": "scripts/emulator-consumer.sh",
+      "status": "emulator-partial",
+      "notes": "The Linux x64 package ran the React Native SDK's R1 connection test in Vitest and Bun against Renode."
+    },
+    {
+      "component": "sdk-protocol",
+      "version": "0.1.0-next.1",
+      "evidence": "packages/protocol/CHANGELOG.md",
+      "status": "unverified",
+      "notes": "Preview release. Physical device compatibility remains unverified."
+    },
+    {
+      "component": "sdk-react-native",
+      "version": "0.1.0-next.1",
+      "evidence": "packages/react-native/CHANGELOG.md",
+      "status": "unverified",
+      "notes": "Preview release. Physical device compatibility remains unverified."
+    },
+    {
+      "component": "sdk-lynx",
+      "version": "0.1.0-next.1",
+      "evidence": "packages/lynx/CHANGELOG.md",
+      "status": "unverified",
+      "notes": "Preview release. Physical device compatibility remains unverified."
+    },
+    {
+      "component": "sdk-emulator",
+      "version": "0.2.1-next.0",
+      "evidence": "apps/emulator/CHANGELOG.md",
+      "status": "unverified",
+      "notes": "Preview release. Physical device compatibility remains unverified."
     }
   ]
 }

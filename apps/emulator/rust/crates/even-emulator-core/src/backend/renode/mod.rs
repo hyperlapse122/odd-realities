@@ -29,9 +29,16 @@ static RUN_COUNTER: AtomicU64 = AtomicU64::new(1);
 /// The Renode board models and scripts: `$EVEN_RENODE_ASSETS`, else the checkout's
 /// `apps/emulator/renode_assets`. Always absolute, because Renode runs in the run directory.
 pub fn assets_root() -> PathBuf {
+    configured_assets_root(None)
+}
+
+fn configured_assets_root(package: Option<&Path>) -> PathBuf {
+    let cwd = std::env::current_dir().unwrap_or_default();
     if let Some(dir) = std::env::var_os("EVEN_RENODE_ASSETS").filter(|v| !v.is_empty()) {
-        let cwd = std::env::current_dir().unwrap_or_default();
         return resolve_assets_dir(&dir, &cwd);
+    }
+    if let Some(dir) = package {
+        return resolve_assets_dir(dir.as_os_str(), &cwd);
     }
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let candidate = manifest.join("../../../renode_assets");
