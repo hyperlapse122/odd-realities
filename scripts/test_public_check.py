@@ -65,6 +65,16 @@ class PublicCheckTest(unittest.TestCase):
             finally:
                 checker.ROOT = original_root
 
+    def test_previous_binary_is_allowed_only_in_history_at_its_original_path(self):
+        import hashlib
+        from unittest.mock import patch
+
+        data = b'previous\0'
+        with patch.dict(checker.HISTORICAL, {'old.jar': hashlib.sha256(data).hexdigest()}):
+            self.assertFalse(checker.inspect('old.jar', data, historical=True))
+            self.assertIn('unreviewed binary content', checker.inspect('old.jar', data))
+            self.assertIn('unreviewed binary content', checker.inspect('other.jar', data, historical=True))
+
     def test_binary_inventory_is_bound_to_content_and_path(self):
         path = next(iter(checker.BASELINE))
         self.assertIn('unreviewed binary content', checker.inspect(path, b'changed\0'))
