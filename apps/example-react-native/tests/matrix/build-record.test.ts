@@ -34,8 +34,6 @@ beforeEach(() => {
   write('apps/example-react-native/App.tsx', 'export const brightness = 37;\n');
   write('apps/example-react-native/tests/app.test.ts', 'test\n');
   write('packages/react-native/index.ts', 'export {};\n');
-  write('packages/shared/index.ts', 'export {};');
-  write('scripts/build-adapter.mjs', 'export {};');
   write('packages/protocol/index.ts', 'export {};\n');
   write('packages/protocol/tests/codec.test.ts', 'test\n');
   write('packages/protocol/scripts/capture-kotlin-vectors.mjs', 'export {};\n');

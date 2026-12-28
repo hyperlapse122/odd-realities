@@ -42,8 +42,8 @@ const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = resolve(appRoot, '../..');
 const emulatorRoot = join(repoRoot, 'apps/emulator');
 const mounted = process.env.MATRIX_MOUNTED;
-if (mounted && !['lynx', 'rn'].includes(mounted)) throw Error('Unknown mounted target');
-const bundleIdentifier = mounted === 'lynx' ? 'com.oddrealities.example.lynx.matrix' : mounted === 'rn' ? 'com.oddrealities.example.matrix' : 'com.oddrealities.example';
+if (mounted && mounted !== 'rn') throw Error('Unknown mounted target');
+const bundleIdentifier = mounted ? 'com.oddrealities.example.matrix' : 'com.oddrealities.example';
 const iosSimUdid = deviceFor('ios');
 const androidSerial = deviceFor('android');
 const BAKED_BRIDGE_PORT = 47_811;
@@ -1202,7 +1202,7 @@ async function drive(context, session) {
     driver.pickPhoto = async () => run('python3', ['e2e/mounted/photo.py', androidSerial, dir]);
     driver.launch = url => {
       device('reverse', 'tcp:48271', 'tcp:' + new URL(url).port);
-      if (mounted === 'rn') device('shell', 'pm', 'grant', bundleIdentifier, 'android.permission.ACCESS_LOCAL_NETWORK');
+      device('shell', 'pm', 'grant', bundleIdentifier, 'android.permission.ACCESS_LOCAL_NETWORK');
       device('shell', 'am', 'start', '-W', '-n', bundleIdentifier + '/com.oddrealities.example.MainActivity');
     };
     const send = driver.send.bind(driver);
@@ -1224,13 +1224,13 @@ async function drive(context, session) {
           const [left, top, width, height] = result.rect.map(v => Math.round(v * 1.5));
           let x = Math.round(left + width / 2);
           let y = Math.round(top + height / 2);
-          if (mounted === 'rn' && process.env.MATRIX_UIA === '1') {
+          if (process.env.MATRIX_UIA === '1') {
             const xml = join(dir, target + '.xml');
             [x, y] = JSON.parse(run('python3', ['e2e/mounted/locate.py', androidSerial, xml, target]).stdout);
             previous = y;
           }
           if (previous == null || Math.abs(previous - y) > 3) { previous = y; await sleep(100); continue; }
-          if (y < 90 || y > (mounted === 'rn' && process.env.MATRIX_UIA !== '1' ? 2990 : 3100)) {
+          if (y < 90 || y > (process.env.MATRIX_UIA !== '1' ? 2990 : 3100)) {
             const delta = Math.max(-1800, Math.min(1800, (y - 1600) * 0.68));
             device('shell','input','swipe','355',String(1600 + Math.round(delta/2)),'355',String(1600 - Math.round(delta/2)),'720');
             previous = null;
@@ -1238,12 +1238,6 @@ async function drive(context, session) {
           }
           if (!(x > 0 && x < 720)) throw Error('Invalid touch x ' + x);
           await driver.screenshot('before-' + target);
-          if (mounted === 'lynx') {
-            const final = await send({op:'bounds',target});
-            if (!final.ok || !final.rect?.[2]) continue;
-            const [l,t,w,h] = final.rect;
-            if (Math.abs((l + w/2)*1.5 - x) > 3 || Math.abs((t + h/2)*1.5 - y) > 3) continue;
-          }
           device('shell','input','tap',String(x),String(y));
           const end = Date.now() + 3500;
           let receipt;

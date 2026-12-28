@@ -80,13 +80,6 @@
       "notes": "GitHub Packages preview for Even 2.5.1. Physical device compatibility remains unverified."
     },
     {
-      "component": "sdk-lynx",
-      "version": "0.1.0-next.0",
-      "evidence": "packages/lynx/CHANGELOG.md",
-      "status": "unverified",
-      "notes": "Android example built and launched. Physical BLE compatibility and the iOS host remain unverified."
-    },
-    {
       "component": "sdk-emulator",
       "version": "0.2.0",
       "evidence": "scripts/emulator-consumer.sh",
@@ -104,13 +97,6 @@
       "component": "sdk-react-native",
       "version": "0.1.0-next.1",
       "evidence": "packages/react-native/CHANGELOG.md",
-      "status": "unverified",
-      "notes": "Preview release. Physical device compatibility remains unverified."
-    },
-    {
-      "component": "sdk-lynx",
-      "version": "0.1.0-next.1",
-      "evidence": "packages/lynx/CHANGELOG.md",
       "status": "unverified",
       "notes": "Preview release. Physical device compatibility remains unverified."
     },

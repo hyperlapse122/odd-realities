@@ -24,11 +24,13 @@ DENIED = re.compile(r'\.(?:apk|xapk|ipa|aab|elf|hex|bin|so|dylib|dll|exe)$', re.
 DECOMPILED = re.compile(r'(?:^|/)(?:[^/]*(?:decompiled|disassembled)[^/]*\.(?:log|txt)|(?:ghidra|jadx)[^/]*/[^/]*\.(?:log|txt))$', re.I)
 
 
-# Gradle 8.13 wrappers remain in Git history after the 9.9.4 upgrade.
+# The Gradle 8.13 wrappers and the removed Lynx example's 9.9.4 wrapper remain in Git history.
 OLD_WRAPPER = '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f'
 HISTORICAL = {
-    'apps/example-lynx/android/gradle/wrapper/gradle-wrapper.jar': OLD_WRAPPER,
-    'examples/android/gradle/wrapper/gradle-wrapper.jar': OLD_WRAPPER,
+    'apps/example-lynx/android/gradle/wrapper/gradle-wrapper.jar': {
+        OLD_WRAPPER, '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8',
+    },
+    'examples/android/gradle/wrapper/gradle-wrapper.jar': {OLD_WRAPPER},
 }
 
 
@@ -37,7 +39,7 @@ def inspect(path, data, *, historical=False):
     reasons = []
     digest = hashlib.sha256(data).hexdigest()
     if b'\0' in data[:8192] and BASELINE.get(path) != digest and not (
-        historical and HISTORICAL.get(path) == digest
+        historical and digest in HISTORICAL.get(path, ())
     ):
         reasons.append('unreviewed binary content')
     if Path(path).name in {'wire.json', 'proto_schema_raw.json', 'proto_enums.json'}:

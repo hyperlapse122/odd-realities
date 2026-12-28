@@ -1,9 +1,8 @@
-# Android action checks for both examples
+# Android action checks
 
 The mounted driver runs the example's ScreenContent inside a test-only Android
-entry. It uses the actual React Native or ReactLynx renderer, app session,
-native modules and SDK. Both packages use the same Renode matrix, device
-clock and Android assertions. The driver selects a tab, expands sections,
+entry. It uses the actual React Native renderer, app session, native modules
+and SDK, with the Renode matrix, device clock and Android assertions. The driver selects a tab, expands sections,
 invokes the mounted control's callback and reads the rendered component props.
 It refuses disabled or missing controls. The picker fields use the shared
 option list in place of the platform picker. ADB captures each screen, and
@@ -24,17 +23,14 @@ Generate the Expo Android tree if absent. From apps/example-react-native run
 
 ```sh
 pnpm --dir ../emulator build:native
-bash e2e/mounted/build.sh rn
-bash e2e/mounted/build.sh lynx
+bash e2e/mounted/build.sh
 export MATRIX_ANDROID_REVERSE=1
 export ANDROID_SERIAL=emulator-5554
-for target in rn lynx; do
-  export MATRIX_MOUNTED=$target
-  export MATRIX_APK="$PWD/artifacts/mounted/$target.apk"
-  node e2e/mounted/batch.mjs "artifacts/$target" \
-    0-14 15-18 19-26 27-47 48-69 70-97 98-116 117-142 143-148 149-153
-done
-node e2e/mounted/report.mjs artifacts/results artifacts/rn artifacts/lynx
+export MATRIX_MOUNTED=rn
+export MATRIX_APK="$PWD/artifacts/mounted/rn.apk"
+node e2e/mounted/batch.mjs artifacts/rn \
+  0-14 15-18 19-26 27-47 48-69 70-97 98-116 117-142 143-148 149-153
+node e2e/mounted/report.mjs artifacts/results artifacts/rn
 ```
 
 Each range is inclusive and zero-based in e2e/action-matrix.mjs. The host
@@ -42,17 +38,17 @@ starts a fresh firmware instance and reinstalls only the selected matrix
 app per range. It uses the normal filtered prerequisites. Keep ports 47811
 and 48271 free on the device. Test APKs trust the local test host and must
 never be distributed. The regular Android example builds use different IDs.
-Run the two builds separately from production builds.
+Run this build separately from production builds.
 
 For a retry, give the batch command a new output directory and only the
 affected range. Pass every result directory to report.mjs in chronological
-order. The TSV shows the last result per action and framework. The JSON keeps
+order. The TSV shows the last result per action. The JSON keeps
 the history, evidence pointers and screenshot paths. The report command exits
 nonzero if any action is missing or its last attempt did not pass.
 
 ## Android touchscreen mode
 
-Build both matrix APKs as above. Before running the batch and report commands,
+Build the matrix APK as above. Before running the batch and report commands,
 configure a disposable portrait emulator and enable strict touch checks.
 
 ```sh

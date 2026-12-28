@@ -43,9 +43,6 @@ jobs:
           pnpm exec expo prebuild --platform android --no-install
           cd android
           ./gradlew :app:compileDebugKotlin --no-daemon --no-build-cache -PreactNativeArchitectures=x86_64 --max-workers=2
-      - if: matrix.language == 'java-kotlin'
-        working-directory: apps/example-lynx/android
-        run: ./gradlew :app:compileDebugJavaWithJavac --no-daemon --no-build-cache
       - if: matrix.language == 'swift'
         working-directory: apps/example-react-native
         run: |

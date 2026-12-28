@@ -1,4 +1,3 @@
-import { scheduleMicrotask } from '../microtask.js';
 import type { G2Message, RingPacket } from '@hyperlapse122/odd-realities-protocol';
 
 import type {
@@ -126,7 +125,7 @@ export class SessionFeatures<T extends SessionFeatureOwners<T>> {
    */
   scheduleReady(record: ActiveLink): void {
     if (record.role === 'g2_l') return;
-    scheduleMicrotask(() => {
+    queueMicrotask(() => {
       for (const [name, owner] of this.entries) {
         if (!this.isReady(record)) return;
         const hook = record.role === 'g2_r' ? owner.onG2Ready : owner.onR1Ready;
