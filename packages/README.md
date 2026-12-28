@@ -8,6 +8,10 @@ Android/iOS DNS-SD. Keeping the bindings together gives a host one autolinking
 target. A separate portable entry point lets unit tests inject a manager
 without loading the platform runtime.
 
+The optional [LC3 package](lc3/README.md) decodes G2 microphone packets to
+16 kHz mono PCM16. Only apps that install it compile liblc3. The React Native
+adapter has no dependency on the decoder.
+
 The SDK session owns multi-device snapshots, authentication, pairing, time sync,
 retries and event delivery. The example owns target selection, storage,
 UI, audio, notifications and optional local providers. The emulator

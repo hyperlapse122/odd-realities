@@ -17,6 +17,7 @@ import { verifyEmulatorEvidenceFile } from './emulator-evidence.mjs';
 import { claimDevice, deviceFor, lockBuildTree, newRunId, outDirName } from './run-context.mjs';
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const lc3Version = JSON.parse(readFileSync(join(appRoot, 'node_modules/@hyperlapse122/odd-realities-lc3/package.json'), 'utf8')).version;
 const evidenceRoot = resolve(process.env.EVIDENCE_DIR ?? join(appRoot, 'artifacts'));
 const iosSimUdid = deviceFor('ios');
 const androidSerial = deviceFor('android');
@@ -442,8 +443,8 @@ async function runIosOn(plantFailure) {
       'iOS Podfile.lock missing react-native-ble-plx 3.5.1',
     );
     assert(
-      podfileLock.includes('EvenLc3 (0.1.0)'),
-      'iOS Podfile.lock missing local EvenLc3 module',
+      podfileLock.includes(`EvenLc3 (${lc3Version})`),
+      'iOS Podfile.lock missing the workspace EvenLc3 version',
     );
     const appExecutable = join(appPath, info.CFBundleExecutable);
     assertFile(appExecutable, 'iOS app executable');

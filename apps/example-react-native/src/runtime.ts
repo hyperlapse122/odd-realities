@@ -8,7 +8,7 @@ import {
   createBlePlxTransport,
 } from '@hyperlapse122/odd-realities-react-native';
 import { evenAudio } from '../modules/even-audio';
-import { evenLc3 } from '../modules/even-lc3';
+import { evenLc3 } from '@hyperlapse122/odd-realities-lc3';
 import { evenNotifications } from '../modules/even-notifications';
 import { createAppCompanionSession } from './app-session';
 import { probeEmulatorBridge } from './connection/probe';

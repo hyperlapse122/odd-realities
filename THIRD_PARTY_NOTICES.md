@@ -1,13 +1,13 @@
 # Third-party material and licensing status
 
 The SDK uses Expo, React Native, React and react-native-ble-plx as host
-dependencies. No native third-party library is copied into the SDK archives.
+dependencies. The optional LC3 archive includes Google liblc3.
 Review the installed dependency metadata with `pnpm -r licenses list`.
 Preserve applicable copyright, license and attribution notices in redistributions.
 
-- [Example audio codec](apps/example-react-native/THIRD_PARTY_NOTICES.md) contains Google liblc3
+- [G2 audio decoder](packages/lc3/NOTICE.md) contains Google liblc3
   sources under Apache-2.0. The [legacy Android build](examples/android/THIRD_PARTY_NOTICES.md)
-  uses the same sources. The 31 vendored source files match the revision identified in the example notices.
+  uses the same sources. The 31 vendored source files match the revision identified in the decoder notices.
 - [Emulator notices](apps/emulator/NOTICE.md) cover Renode, g2emu and Rust components.
   Review font conversion and the OFL files in the
   [font directory](apps/emulator/rust/crates/even-emulator-core/fonts) before distribution.

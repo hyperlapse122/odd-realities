@@ -10,6 +10,9 @@ owners and imply no endorsement.
 
 See the [Even 2.5.1 compatibility matrix and migration guide](knowledge/docs/analysis/release-251.md) for verified files and hardware limits.
 
+For G2 microphone audio in Expo, install the optional
+[LC3 decoder](packages/lc3/README.md) alongside the React Native adapter.
+
 ## Quick start
 
 Use an Expo 59.0.7 development build with React Native 0.89.1, React 19.3.1

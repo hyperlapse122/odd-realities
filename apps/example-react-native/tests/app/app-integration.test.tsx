@@ -5,7 +5,7 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 import { G2Reassembler, G2SettingProto, G2Sid, ModuleConfigProto, R1HealthProtocol, RingProtocol, RingV2, type RingPacket } from '@hyperlapse122/odd-realities-protocol';
 import { GATT_UUIDS } from '@hyperlapse122/odd-realities-protocol/transport';
 
-import { createEvenLc3 } from '../../modules/even-lc3/src/even-lc3';
+import { createEvenLc3 } from '@hyperlapse122/odd-realities-lc3/pure';
 import { SettingsScreen } from '../../src/screens/SettingsScreen';
 import { createAppCompanionSession } from '../../src/app-session';
 import type { AppFeatureOwners } from '../../src/features/app-features';

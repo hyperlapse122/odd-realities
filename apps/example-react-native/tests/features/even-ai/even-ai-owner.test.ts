@@ -21,7 +21,7 @@ import {
   type EvenAiSkillInfo,
 } from '@hyperlapse122/odd-realities-protocol';
 
-import { createEvenLc3, type EvenLc3Api } from '../../../modules/even-lc3/src/even-lc3';
+import { createEvenLc3, type EvenLc3Api } from '@hyperlapse122/odd-realities-lc3/pure';
 import { createAiScreenPresenter } from '../../../src/features/even-ai/presenter';
 import { createStubActions } from './presenter-fixture';
 import {
@@ -31,12 +31,12 @@ import {
   makeAutoHubTimings,
   type HarnessOptions,
 } from './harness';
-import { createHostLc3Native, type HostLc3Native } from './host-lc3-bridge';
+import { createHostLc3Native, type HostLc3Native } from '../../../../../packages/lc3/tests/host-lc3-bridge';
 import type { EvenAiTimings } from '../../../src/features/even-ai/owner';
 import { drawAcrossWraparound, holdEveryMagic } from '../../session/magic-fixtures';
 import { waitFor } from '../../support/wait';
 
-const fixtureRoot = resolve(__dirname, '../../../modules/even-lc3/fixtures');
+const fixtureRoot = resolve(__dirname, '../../../../../packages/lc3/fixtures');
 const valid204Fixture = JSON.parse(readFileSync(join(fixtureRoot, 'valid-packet-204.json'), 'utf8'));
 const valid205Fixture = JSON.parse(readFileSync(join(fixtureRoot, 'valid-packet-205.json'), 'utf8'));
 const expectedDecode = JSON.parse(readFileSync(join(fixtureRoot, 'expected-decode.json'), 'utf8'));

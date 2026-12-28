@@ -37,7 +37,7 @@ describe('a matrix run with --reuse-build', () => {
     sourceRoot = mkdtempSync(join(tmpdir(), 'matrix-sources-'));
     buildDir = join(sourceRoot, 'build');
     execFileSync('git', ['init', '--quiet'], { cwd: sourceRoot });
-    for (const dir of ['apps/example-react-native', 'packages/protocol', 'packages/react-native']) {
+    for (const dir of ['apps/example-react-native', 'packages/lc3', 'packages/protocol', 'packages/react-native']) {
       mkdirSync(join(sourceRoot, dir), { recursive: true });
       writeFileSync(join(sourceRoot, dir, 'index.ts'), 'export {};');
     }

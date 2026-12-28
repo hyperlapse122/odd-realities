@@ -30,7 +30,7 @@ import {
 import { GATT_UUIDS } from '@hyperlapse122/odd-realities-protocol/transport';
 
 import type { EvenAudioApi } from '../../../modules/even-audio/src/even-audio';
-import type { EvenLc3Api } from '../../../modules/even-lc3/src/even-lc3';
+import type { EvenLc3Api } from '@hyperlapse122/odd-realities-lc3/pure';
 import type { Outcome } from '@hyperlapse122/odd-realities-react-native/transport';
 import {
   failOutcome,

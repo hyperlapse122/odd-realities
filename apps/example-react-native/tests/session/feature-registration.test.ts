@@ -14,7 +14,7 @@ import {
 import { GATT_UUIDS } from '@hyperlapse122/odd-realities-protocol/transport';
 
 import { createEvenAudio } from '../../modules/even-audio/src/even-audio';
-import { createEvenLc3 } from '../../modules/even-lc3/src/even-lc3';
+import { createEvenLc3 } from '@hyperlapse122/odd-realities-lc3/pure';
 import { createAppFeatureFactories, type AppFeatureOwners } from '../../src/features/app-features';
 import { createDocumentStorage } from '../../src/storage/document-storage';
 import { FakeDocumentFileSystem } from '../storage/fake-document-file-system';

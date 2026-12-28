@@ -14,7 +14,7 @@ Construct the owner with the shared link, the LC3 decoder, and the phone audio m
 
 ```ts
 import { evenAudio } from '../modules/even-audio';
-import { evenLc3 } from '../modules/even-lc3';
+import { evenLc3 } from '@hyperlapse122/odd-realities-lc3';
 import { EvenAiOwner } from './features/even-ai';
 
 const aiOwner = new EvenAiOwner(host, link, { decoder: evenLc3, audio: evenAudio });

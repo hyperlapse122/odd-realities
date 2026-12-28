@@ -1,4 +1,4 @@
-import { decodeBase64Strict } from '../../even-lc3/src/even-lc3';
+import { decodeBase64Strict } from '@hyperlapse122/odd-realities-lc3/pure';
 
 export const PHONE_MIC_SAMPLE_RATE = 16_000;
 export const PHONE_MIC_CHANNELS = 1;

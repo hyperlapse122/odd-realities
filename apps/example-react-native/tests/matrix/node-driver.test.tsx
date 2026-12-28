@@ -3,7 +3,7 @@ import { request } from 'node:http';
 import { describe, it, vi } from 'vitest';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
-import { createEvenLc3 } from '../../modules/even-lc3/src/even-lc3';
+import { createEvenLc3 } from '@hyperlapse122/odd-realities-lc3/pure';
 import { createAppCompanionSession } from '../../src/app-session';
 import type { FirmwareCachePort } from '../../src/features/health';
 import { createDocumentStorage } from '../../src/storage/document-storage';

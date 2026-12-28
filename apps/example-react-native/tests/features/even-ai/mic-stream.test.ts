@@ -3,11 +3,11 @@ import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sha256Hex } from '@hyperlapse122/odd-realities-protocol';
 
-import { createEvenLc3, type EvenLc3Api } from '../../../modules/even-lc3/src/even-lc3';
+import { createEvenLc3, type EvenLc3Api } from '@hyperlapse122/odd-realities-lc3/pure';
 import { EvenMicStream, pcmWaveform } from '../../../src/features/even-ai/mic-stream';
-import { createHostLc3Native, type HostLc3Native } from './host-lc3-bridge';
+import { createHostLc3Native, type HostLc3Native } from '../../../../../packages/lc3/tests/host-lc3-bridge';
 
-const fixtureRoot = resolve(__dirname, '../../../modules/even-lc3/fixtures');
+const fixtureRoot = resolve(__dirname, '../../../../../packages/lc3/fixtures');
 const valid204 = JSON.parse(readFileSync(join(fixtureRoot, 'valid-packet-204.json'), 'utf8'));
 const expected = JSON.parse(readFileSync(join(fixtureRoot, 'expected-decode.json'), 'utf8'));
 const packet204 = Uint8Array.from(Buffer.from(valid204.packetBase64, 'base64'));
