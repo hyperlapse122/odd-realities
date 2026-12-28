@@ -5,10 +5,10 @@ import datetime
 import json
 from pathlib import Path
 import sys
-from sdk_release import PACKAGES, package_records
+from sdk_release import PACKAGE_DIRS, package_records
 
 ROOT = Path(__file__).resolve().parent.parent
-SDK_COMPONENTS = {f"sdk-{package}" for package in PACKAGES}
+SDK_COMPONENTS = {f"sdk-{package}" for package in PACKAGE_DIRS}
 COMPONENTS = {"official-app", "g2-firmware", "r1-firmware", "protocol-specification"} | SDK_COMPONENTS
 STATUSES = {"unverified", "analysis", "emulator-partial", "hardware-partial", "hardware-verified"}
 

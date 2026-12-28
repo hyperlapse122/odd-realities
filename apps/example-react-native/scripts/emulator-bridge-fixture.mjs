@@ -54,7 +54,7 @@ export async function startEmulatorBridgeFixture(options = {}) {
   mkdirSync(dirname(evidenceFile), { recursive: true });
 
   if (!existsSync(bridgeBinary)) {
-    throw new Error(`even-emu binary missing at ${bridgeBinary}. Run \`pnpm --filter @odd-realities/emulator build:native\` first.`);
+    throw new Error(`even-emu binary missing at ${bridgeBinary}. Run \`pnpm --filter @hyperlapse122/odd-realities-emulator build:native\` first.`);
   }
   const args = ['bridge', '--port', '0', '--evidence-file', evidenceFile];
   if (options.evidenceEndpointsOnly === true) args.push('--evidence-endpoints-only');

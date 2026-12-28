@@ -30,9 +30,9 @@ pnpm install
 pnpm build
 pnpm --filter @odd-realities/example typecheck
 pnpm --filter @odd-realities/example test
-pnpm --filter @odd-realities/emulator build
-pnpm --filter @odd-realities/emulator typecheck
-pnpm --filter @odd-realities/emulator test
+pnpm --filter @hyperlapse122/odd-realities-emulator build
+pnpm --filter @hyperlapse122/odd-realities-emulator typecheck
+pnpm --filter @hyperlapse122/odd-realities-emulator test
 ```
 
 The Node integration tests for the shared companion session live in `apps/emulator/tests/vitest/companion-session.test.ts` and drive `EmulatorGattTransport` against the real Node addon running the original firmware on Renode, so build the emulator native addon first and fetch the firmware. Unit tests for the session, redaction, config boundary, snapshots, and state injection live in `apps/example-react-native/tests/session/`.

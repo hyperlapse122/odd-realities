@@ -55,7 +55,7 @@ Each line gets one JSON response with the same `id`. End with `{"id": 9, "method
 
 ## Node.js test SDK
 
-For Vitest/Bun/Node suites use `@odd-realities/emulator` (see
+For Vitest/Bun/Node suites use `@hyperlapse122/odd-realities-emulator` (see
 [`node-sdk.md`](node-sdk.md)). `openEmulator()` creates one session on the cached
 firmware or on the paths you pass; `g2`/`r1` facades
 wrap the same methods as the table, and `createEmulatorTestFixture` handles per-test

@@ -1443,7 +1443,7 @@ impl G2ExecutorAdapter {
                 searched: vec![],
             });
         };
-        let assets = super::assets_root().join("g2");
+        let assets = super::configured_assets_root(config.renode_assets.as_deref()).join("g2");
         let boot_script = assets.join("boot-main.resc");
         if !boot_script.is_file() {
             return Err(EmulatorError::backend(format!(

@@ -27,7 +27,7 @@ bash scripts/consumer.sh
 ```
 
 For the full parallel test run, prepare the emulator prerequisites below,
-then run `pnpm --filter @odd-realities/emulator build` after `pnpm build`.
+then run `pnpm --filter @hyperlapse122/odd-realities-emulator build` after `pnpm build`.
 The emulator tests load the native Node addon from that build. Run
 `pnpm test:parallel` for all four suites or `pnpm test:parallel protocol example`
 for the SDK and example without the emulator.
@@ -92,6 +92,8 @@ tooling changes need a changeset when they change a published SDK package.
    dispatching **Release SDK** on that tag.
 5. Check the GitHub release and verify `SHA256SUMS`. Run both native consumer
    builds with `FROM_REGISTRY=1` before announcing availability.
+   For an emulator release, run `bash scripts/emulator-consumer.sh` with the published
+   versions and the prerequisites in the [emulator installation guide](apps/emulator/docs/consumer.md).
 
 The workflow compares package versions with the nearest previous published release tag
 on main and publishes the changed packages in dependency order. During a
@@ -99,6 +101,11 @@ preview series, the Changesets tag controls the npm dist-tag and the GitHub
 release is marked as a prerelease. After `pre exit` and `version`, the workflow
 uses `latest` and creates a stable GitHub release. Protect the release
 environment and release tag creation.
+
+An emulator release builds the Linux x64 glibc and macOS arm64 addons on their
+respective CI runners and assembles them into one archive. For a local archive
+test, run `pnpm --dir apps/emulator build:prebuilt` and
+`bash scripts/emulator-pack-smoke.sh` on either platform.
 
 ## Pull request titles
 

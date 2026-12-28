@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import { cliPath } from './native-stamp.mjs';
 
 if (!existsSync(cliPath)) {
-  process.stderr.write(`even-emu binary missing at ${cliPath}. Run \`pnpm --filter @odd-realities/emulator build:native\` first.\n`);
+  process.stderr.write(`even-emu binary missing at ${cliPath}. Run \`pnpm --filter @hyperlapse122/odd-realities-emulator build:native\` first.\n`);
   process.exit(1);
 }
 

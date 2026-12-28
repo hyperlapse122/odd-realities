@@ -38,6 +38,7 @@ apps/emulator/cache/
 **/target/even-test/
 /apps/emulator/dist/
 /apps/emulator/native/
+/apps/emulator/prebuilds/
 /packages/react-native/dist/
 
 # Local tooling and research

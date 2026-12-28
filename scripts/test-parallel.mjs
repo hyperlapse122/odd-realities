@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SUITES = {
-  rust: ['pnpm', ['--filter', '@odd-realities/emulator', 'test:rust:parallel']],
-  emulator: ['pnpm', ['--filter', '@odd-realities/emulator', 'test']],
+  rust: ['pnpm', ['--filter', '@hyperlapse122/odd-realities-emulator', 'test:rust:parallel']],
+  emulator: ['pnpm', ['--filter', '@hyperlapse122/odd-realities-emulator', 'test']],
   example: ['pnpm', ['--filter', '@odd-realities/example', 'test']],
   protocol: ['pnpm', ['--filter', '@hyperlapse122/odd-realities-protocol', 'test']],
 };

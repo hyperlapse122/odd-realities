@@ -29,7 +29,7 @@ The four-way run of `companion-session.test.ts` passed all 12 cases in 908.82 se
 On 2026-12-24, the SDK connected to both G2 lenses and the ring in all four combinations of G2 2.5.0.14 or 2.5.1.12 with R1 2.5.0.0005 or 2.5.1.0007. All four passed authentication, role negotiation, settings, ring pairing, time synchronization and the brightness, silent-mode and wear-detection assertions in `companion-session.test.ts`. The 2.5.1.12 run reported both lens versions correctly. The emulator used the [external schema procedure](../../../docs/maintenance.md). To repeat this check after building the native addon, run:
 
 ```sh
-ODD_EMULATOR_WIRE_SCHEMA="$RESEARCH_DIR/wire.json" EVEN_FIRMWARE_TEST=1 pnpm --filter @odd-realities/emulator exec vitest run tests/vitest/companion-session.test.ts --reporter=verbose
+ODD_EMULATOR_WIRE_SCHEMA="$RESEARCH_DIR/wire.json" EVEN_FIRMWARE_TEST=1 pnpm --filter @hyperlapse122/odd-realities-emulator exec vitest run tests/vitest/companion-session.test.ts --reporter=verbose
 ```
 
 This tests the SDK against firmware images. It does not run the official mobile app, reproduce an RF environment or verify a physical update.

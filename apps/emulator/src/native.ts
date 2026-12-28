@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { EmulatorOptions } from './types.ts';
+import { prebuiltTarget } from './prebuilt.ts';
 
 export interface NativeEmulator {
   status(): unknown;
@@ -36,7 +37,7 @@ export interface NativeEmulator {
 }
 
 export interface NativeEmulatorConstructor {
-  new (config?: EmulatorOptions): NativeEmulator;
+  new (config?: EmulatorOptions & { renodeAssets?: string }): NativeEmulator;
 }
 
 export interface NativeGattBridgeInstance {
@@ -53,11 +54,24 @@ export interface NativeGattBridgeFactory {
 
 const here = dirname(fileURLToPath(import.meta.url));
 const appRoot = resolve(here, '..');
-const addonPath = join(appRoot, 'native', 'even_emulator_node.node');
-if (!existsSync(addonPath)) {
-  throw new Error(`Native addon missing at ${addonPath}. Run \`pnpm build:native\` first.`);
+const localAddon = join(appRoot, 'native', 'even_emulator_node.node');
+let addonPath = localAddon;
+if (!existsSync(localAddon)) {
+  const target = prebuiltTarget();
+  if (!target) {
+    throw new Error(`No emulator addon for ${process.platform}/${process.arch}. Prebuilt addons support Linux x64 glibc and macOS arm64.`);
+  }
+  addonPath = join(appRoot, 'prebuilds', target, 'even_emulator_node.node');
+  if (!existsSync(addonPath)) {
+    throw new Error(`Native addon missing at ${addonPath}. Reinstall the emulator package or run \`pnpm build:native\` in the source checkout.`);
+  }
 }
 const require = createRequire(import.meta.url);
 const nativeModule: { Emulator: NativeEmulatorConstructor; GattBridge: NativeGattBridgeFactory } = require(addonPath);
-export const NativeEmulator = nativeModule.Emulator;
+export function openNativeEmulator(options: EmulatorOptions): NativeEmulator {
+  return new nativeModule.Emulator({
+    ...options,
+    renodeAssets: join(appRoot, 'renode_assets'),
+  });
+}
 export const NativeGattBridge = nativeModule.GattBridge;

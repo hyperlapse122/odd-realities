@@ -36,8 +36,8 @@ python3 scripts/wire-table.py "$RESEARCH_DIR/knowledge/specs/proto" > "$RESEARCH
 ODD_EMULATOR_WIRE_SCHEMA="$RESEARCH_DIR/wire.json" cargo test --locked -p even-emulator-core --features full-schema-tests
 ODD_EMULATOR_WIRE_SCHEMA="$RESEARCH_DIR/wire.json" cargo test --locked -p even-emulator-cli --features full-schema-tests
 ODD_EMULATOR_WIRE_SCHEMA="$RESEARCH_DIR/wire.json" cargo test --locked -p even-emulator-gpui --features full-schema-tests --lib
-ODD_EMULATOR_WIRE_SCHEMA="$RESEARCH_DIR/wire.json" pnpm --filter @odd-realities/emulator test
-ODD_EMULATOR_WIRE_SCHEMA="$RESEARCH_DIR/wire.json" pnpm --filter @odd-realities/emulator test:bun
+ODD_EMULATOR_WIRE_SCHEMA="$RESEARCH_DIR/wire.json" pnpm --filter @hyperlapse122/odd-realities-emulator test
+ODD_EMULATOR_WIRE_SCHEMA="$RESEARCH_DIR/wire.json" pnpm --filter @hyperlapse122/odd-realities-emulator test:bun
 ```
 
 The full regression assertions require that external schema. Firmware-backed tests

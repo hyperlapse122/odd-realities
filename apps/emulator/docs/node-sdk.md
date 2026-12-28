@@ -1,6 +1,6 @@
 # Node.js bindings and test SDK
 
-`@odd-realities/emulator` exposes the Rust emulator core through a N-API addon plus a
+`@hyperlapse122/odd-realities-emulator` exposes the Rust emulator core through a N-API addon plus a
 typed TypeScript SDK. The same addon runs under Node.js, Vitest and Bun Test.
 
 ## Build and import
@@ -12,12 +12,13 @@ pnpm --dir apps/emulator build        # cargo build -p even-emulator-node + tsc
 pnpm --dir apps/emulator typecheck
 ```
 
-Workspace packages import the package name (Bun resolves `src/index.ts`; Node/Vitest
-resolve the built `dist/` output and the native addon under `apps/emulator/native/`):
+Node, Vitest, and Bun import the compiled `dist/` output. A source checkout loads
+the addon under `apps/emulator/native/` after the build. For a standalone test
+project, follow the [npm installation guide](consumer.md).
 
 ```ts
-import { Emulator, openEmulator } from '@odd-realities/emulator';
-import { createEmulatorTestFixture } from '@odd-realities/emulator/testing';
+import { Emulator, openEmulator } from '@hyperlapse122/odd-realities-emulator';
+import { createEmulatorTestFixture } from '@hyperlapse122/odd-realities-emulator/testing';
 ```
 
 Every session runs the original firmware on Renode. Pass firmware paths (`firmwareDir`,
@@ -29,7 +30,7 @@ firmware fails explicitly.
 
 ```ts
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createEmulatorTestFixture } from '@odd-realities/emulator/testing';
+import { createEmulatorTestFixture } from '@hyperlapse122/odd-realities-emulator/testing';
 
 const fixture = createEmulatorTestFixture();
 beforeEach(() => fixture.setup());

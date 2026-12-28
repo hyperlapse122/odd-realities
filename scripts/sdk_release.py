@@ -7,7 +7,12 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGES = ('protocol', 'react-native', 'lynx')
+PACKAGE_DIRS = {
+    'protocol': 'packages/protocol',
+    'react-native': 'packages/react-native',
+    'lynx': 'packages/lynx',
+    'emulator': 'apps/emulator',
+}
 NUMBER = r'(?:0|[1-9][0-9]*)'
 PRE_TAG = r'[a-zA-Z][a-zA-Z0-9-]*'
 VERSION = re.compile(rf'{NUMBER}\.{NUMBER}\.{NUMBER}(?:-(?P<tag>{PRE_TAG})\.{NUMBER})?')
@@ -21,11 +26,13 @@ def git(*args):
 def package_records(revision=None):
     records = {}
     manifests = {}
-    for package in PACKAGES:
-        path = f'packages/{package}/package.json'
-        if revision and package == 'lynx' and not git('ls-tree', '--name-only', revision, path):
+    for package, directory in PACKAGE_DIRS.items():
+        path = f'{directory}/package.json'
+        if revision and package in ('lynx', 'emulator') and not git('ls-tree', '--name-only', revision, path):
             continue
         manifest = json.loads(git('show', f'{revision}:{path}') if revision else (ROOT / path).read_text())
+        if revision and package == 'emulator' and manifest['name'] == '@odd-realities/emulator' and manifest.get('private'):
+            continue
         name = manifest['name']
         version = manifest['version']
         if name != f'@hyperlapse122/odd-realities-{package}' or not VERSION.fullmatch(version):
@@ -34,6 +41,7 @@ def package_records(revision=None):
         records[package] = {
             'name': name,
             'version': version,
+            'directory': directory,
             'archive': f'{name.removeprefix("@").replace("/", "-")}-{version}.tgz',
         }
 
