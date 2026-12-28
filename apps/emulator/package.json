@@ -1,6 +1,6 @@
 {
   "name": "@hyperlapse122/odd-realities-emulator",
-  "version": "0.2.0",
+  "version": "0.2.1-next.0",
   "type": "module",
   "description": "Headless Even G2/R1 emulator with Node bindings and test helpers",
   "scripts": {

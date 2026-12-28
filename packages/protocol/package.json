@@ -1,6 +1,6 @@
 {
   "name": "@hyperlapse122/odd-realities-protocol",
-  "version": "0.1.0-next.0",
+  "version": "0.1.0-next.1",
   "type": "module",
   "exports": {
     ".": {
