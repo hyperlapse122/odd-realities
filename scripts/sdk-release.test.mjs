@@ -87,8 +87,8 @@ test('Changesets versions React Native alone, cascades the exact peer, and accep
   assert.equal(sdk.manifest('protocol').version, '0.0.1');
   assert.equal(sdk.changelog('protocol'), originalProtocol);
   assert.match(sdk.changelog('react-native'), /## 0\.0\.2[\s\S]*Fix React Native discovery/);
-  sdk.tag('v2026.12.24-1');
-  assert.deepEqual(sdk.plan('v2026.12.24-1'), {
+  sdk.tag('v0.0.2');
+  assert.deepEqual(sdk.plan('v0.0.2'), {
     previousTag: 'v0.0.1',
     distTag: 'latest',
     prerelease: false,
@@ -99,10 +99,10 @@ test('Changesets versions React Native alone, cascades the exact peer, and accep
       },
     },
   });
-  sdk.git('update-ref', 'refs/tags/v2026.12.24-2', 'HEAD');
-  assert.equal(sdk.plan('v2026.12.24-2', 'v0.0.1').packages['react-native'].version, '0.0.2');
-  assert.throws(() => sdk.plan('v2026.12.24-2'), /No SDK package versions changed/);
-  sdk.git('update-ref', '-d', 'refs/tags/v2026.12.24-2');
+  sdk.git('update-ref', 'refs/tags/v0.0.3', 'HEAD');
+  assert.equal(sdk.plan('v0.0.3', 'v0.0.1').packages['react-native'].version, '0.0.2');
+  assert.throws(() => sdk.plan('v0.0.3'), /No SDK package versions changed/);
+  sdk.git('update-ref', '-d', 'refs/tags/v0.0.3');
 
   sdk.note({ [protocol]: 'patch' }, 'Fix protocol decoding.');
   assert.deepEqual(sdk.status(), {
@@ -111,9 +111,9 @@ test('Changesets versions React Native alone, cascades the exact peer, and accep
   sdk.changeset('version');
   assert.equal(sdk.manifest('react-native').peerDependencies[protocol], '0.0.2');
   assert.match(sdk.changelog('react-native'), /## 0\.0\.3[\s\S]*odd-realities-protocol@0\.0\.2/);
-  sdk.tag('v2026.12.24-2');
-  const cascade = sdk.plan('v2026.12.24-2');
-  assert.equal(cascade.previousTag, 'v2026.12.24-1');
+  sdk.tag('v0.0.3');
+  const cascade = sdk.plan('v0.0.3');
+  assert.equal(cascade.previousTag, 'v0.0.2');
   assert.equal(cascade.packages.protocol.version, '0.0.2');
   assert.equal(cascade.packages['react-native'].version, '0.0.3');
   assert.equal(cascade.packages.emulator.version, '0.0.2');
@@ -136,8 +136,8 @@ test('Changesets controls the prerelease tag, peer pin, and exit to stable', (t)
   sdk.changeset('pre', 'enter', 'next');
   assert.deepEqual(sdk.status(), { [native]: '0.0.2-next.0' });
   sdk.changeset('version');
-  sdk.tag('v2026.12.24-1');
-  const nativePreview = sdk.plan('v2026.12.24-1');
+  sdk.tag('v0.1.0-next.0');
+  const nativePreview = sdk.plan('v0.1.0-next.0');
   assert.equal(nativePreview.distTag, 'next');
   assert.equal(nativePreview.prerelease, true);
   assert.deepEqual(Object.keys(nativePreview.packages), ['react-native']);
@@ -145,23 +145,23 @@ test('Changesets controls the prerelease tag, peer pin, and exit to stable', (t)
 
   sdk.note({ [protocol]: 'minor' }, 'Preview protocol support.');
   sdk.changeset('version');
-  sdk.tag('v2026.12.24-2');
-  const preview = sdk.plan('v2026.12.24-2');
+  sdk.tag('v0.1.0-next.1');
+  const preview = sdk.plan('v0.1.0-next.1');
   assert.equal(preview.packages.protocol.version, '0.1.0-next.0');
   assert.equal(preview.packages['react-native'].version, '0.0.2-next.1');
   assert.equal(sdk.manifest('react-native').peerDependencies[protocol], '0.1.0-next.0');
   const pre = JSON.parse(sdk.read('.changeset/pre.json'));
   sdk.write('.changeset/pre.json', 'null');
-  assert.throws(() => sdk.plan('v2026.12.24-2'), /Invalid Changesets prerelease state/);
+  assert.throws(() => sdk.plan('v0.1.0-next.1'), /Invalid Changesets prerelease state/);
   sdk.write('.changeset/pre.json', JSON.stringify({ ...pre, tag: 'beta' }));
-  assert.throws(() => sdk.plan('v2026.12.24-2'), /does not match the Changesets release state/);
+  assert.throws(() => sdk.plan('v0.1.0-next.1'), /does not match the Changesets release state/);
   sdk.write('.changeset/pre.json', JSON.stringify(pre));
 
   sdk.changeset('pre', 'exit');
-  assert.throws(() => sdk.plan('v2026.12.24-2'), /Run changeset version after pre exit/);
+  assert.throws(() => sdk.plan('v0.1.0-next.1'), /Run changeset version after pre exit/);
   sdk.changeset('version');
-  sdk.tag('v2026.12.24-3');
-  const stable = sdk.plan('v2026.12.24-3');
+  sdk.tag('v0.1.0');
+  const stable = sdk.plan('v0.1.0');
   assert.equal(stable.distTag, 'latest');
   assert.equal(stable.prerelease, false);
   assert.equal(stable.packages.protocol.version, '0.1.0');
@@ -174,8 +174,8 @@ test('A custom Changesets prerelease tag drives both release settings', (t) => {
   sdk.note({ [protocol]: 'patch' }, 'Preview protocol decoding.');
   sdk.changeset('pre', 'enter', 'beta');
   sdk.changeset('version');
-  sdk.tag('v2026.12.24-1');
-  const preview = sdk.plan('v2026.12.24-1');
+  sdk.tag('v0.0.2-beta.0');
+  const preview = sdk.plan('v0.0.2-beta.0');
   assert.equal(preview.distTag, 'beta');
   assert.equal(preview.prerelease, true);
   assert.equal(preview.packages.protocol.version, '0.0.2-beta.0');
@@ -191,8 +191,8 @@ test('The first public emulator preview versions and releases independently from
   sdk.changeset('version');
   assert.equal(sdk.manifest('emulator').dependencies[protocol], 'workspace:^');
   assert.equal(sdk.manifest('protocol').version, '0.0.1');
-  sdk.tag('v2026.12.28-1');
-  assert.deepEqual(sdk.plan('v2026.12.28-1'), {
+  sdk.tag('v0.0.2-next.0');
+  assert.deepEqual(sdk.plan('v0.0.2-next.0'), {
     previousTag: 'v0.0.1',
     distTag: 'next',
     prerelease: true,
@@ -206,8 +206,8 @@ test('The first public emulator preview versions and releases independently from
 
   sdk.note({ [emulator]: 'patch' }, 'Update the emulator bridge.');
   sdk.changeset('version');
-  sdk.tag('v2026.12.28-2');
-  assert.deepEqual(Object.keys(sdk.plan('v2026.12.28-2').packages), ['emulator']);
+  sdk.tag('v0.0.2-next.1');
+  assert.deepEqual(Object.keys(sdk.plan('v0.0.2-next.1').packages), ['emulator']);
   assert.equal(sdk.manifest('emulator').version, '0.0.2-next.1');
 });
 
@@ -225,4 +225,17 @@ test('The first LC3 preview is selected when the previous tag predates the decod
       archive: 'hyperlapse122-odd-realities-lc3-0.1.0-next.0.tgz',
     },
   });
+});
+
+test('Release tags require SemVer and reject calendar versions as baselines', t => {
+  const sdk = releaseFixture(t);
+  sdk.note({ [native]: 'patch' }, 'Update the native adapter.');
+  sdk.changeset('version');
+  for (const tag of ['v2026.12.28-1', 'v2026.12.28', 'v2026.1.2-next.0', 'v1.02.3',
+    'v1.2.3-next.01', 'v1.2.3-alpha_1', 'v1.2.3-01', 'v1.2.3+', '1.2.3']) {
+    sdk.tag(tag);
+    assert.throws(() => sdk.plan(tag), /v-prefixed SemVer tag/);
+  }
+  sdk.tag('v0.1.0-rc.1+build.007');
+  assert.equal(sdk.plan('v0.1.0-rc.1+build.007').previousTag, 'v0.0.1');
 });

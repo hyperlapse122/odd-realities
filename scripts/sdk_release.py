@@ -16,7 +16,16 @@ PACKAGE_DIRS = {
 NUMBER = r'(?:0|[1-9][0-9]*)'
 PRE_TAG = r'[a-zA-Z][a-zA-Z0-9-]*'
 VERSION = re.compile(rf'{NUMBER}\.{NUMBER}\.{NUMBER}(?:-(?P<tag>{PRE_TAG})\.{NUMBER})?')
-BATCH_TAG = re.compile(rf'v{NUMBER}\.{NUMBER}\.{NUMBER}(?:-[a-zA-Z0-9][a-zA-Z0-9.-]*)?')
+IDENTIFIER = rf'(?:{NUMBER}|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)'
+BATCH_TAG = re.compile(
+    rf'v{NUMBER}\.{NUMBER}\.{NUMBER}'
+    rf'(?:-{IDENTIFIER}(?:\.{IDENTIFIER})*)?'
+    r'(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?', re.ASCII)
+CALENDAR_TAG = re.compile(r'v[0-9]{4}\.[0-9]{1,2}\.[0-9]{1,2}(?:[-+]|$)')
+
+
+def valid_release_tag(tag):
+    return BATCH_TAG.fullmatch(tag) is not None and not CALENDAR_TAG.match(tag)
 
 
 def git(*args):
@@ -53,9 +62,9 @@ def package_records(revision=None):
 
 
 def release_plan(tag, published):
-    if not BATCH_TAG.fullmatch(tag) or git('rev-parse', f'refs/tags/{tag}^{{commit}}') != git('rev-parse', 'HEAD'):
-        raise ValueError('Release requires a v-prefixed batch tag at HEAD')
-    matches = [f'--match={name}' for name in published if name != tag and BATCH_TAG.fullmatch(name)]
+    if not valid_release_tag(tag) or git('rev-parse', f'refs/tags/{tag}^{{commit}}') != git('rev-parse', 'HEAD'):
+        raise ValueError('Release requires a v-prefixed SemVer tag at HEAD (calendar tags are forbidden)')
+    matches = [f'--match={name}' for name in published if name != tag and valid_release_tag(name)]
     if not matches:
         raise ValueError('No previous published SDK release')
     previous = git('describe', '--tags', '--first-parent', '--abbrev=0', *matches, 'HEAD')
