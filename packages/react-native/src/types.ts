@@ -60,8 +60,7 @@ export interface GattConnection {
 }
 
 /**
- * The GATT service set a firmware link must discover, as Kotlin
- * `FirmwareGatt.connectConfigured` names it. A ring in its DFU bootloader has
+ * The GATT service set a firmware link must discover. A ring in its DFU bootloader has
  * only the bootloader set, so a firmware link never requires the role's
  * application services.
  */

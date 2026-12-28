@@ -534,7 +534,7 @@ describe('EvenProtocolsPortableCoverage', () => {
     );
   });
 
-  it('matches Kotlin Double.toString thresholds in diagnostics', () => {
+  it('switches diagnostics to exponent form at 1e7 and below 1e-3', () => {
     const large = HealthProto.describe(HealthProto.single(1, { value: 1e7 }));
     const small = HealthProto.describe(HealthProto.single(1, { value: 0.0009765625 }));
     expect(large).toContain('value=1.0E7');

@@ -93,7 +93,7 @@ function roleForName(name: string): Exclude<DeviceRole, 'unknown'> | 'unknown' {
   const [family, side] = DeviceClassifier.classify(name);
   if (family === DeviceFamily.G2) {
     if (side === Side.LEFT) return 'g2_l';
-    // Legacy chooseG2Target treats a G2 without side suffix as the command channel.
+    // A G2 without a side suffix is the command channel.
     return 'g2_r';
   }
   if (family === DeviceFamily.R1) return 'r1';
@@ -621,7 +621,7 @@ class BlePlxLink implements GattConnection {
       if (mtuResult.kind === 'ok') {
         this.currentMtu = mtuResult.value;
       } else if (mtuResult.kind === 'error') {
-        // Legacy fallback: failed or timed-out negotiation stays on the default ATT MTU.
+        // Failed or timed-out negotiation stays on the default ATT MTU.
         this.currentMtu = DEFAULT_ATT_MTU;
       } else {
         acceptConnection = false;
@@ -1176,8 +1176,7 @@ export class BlePlxTransport implements GattTransport {
   }
 
   /**
-   * Kotlin FirmwareUpdater reconnects to the same BluetoothDevice for the
-   * bootloader, so this opens the same device id. A ring already in its
+   * Opens the same device id for the application and for its bootloader. A ring already in its
    * bootloader advertises as DfuTarg, which the classifier scans as r1.
    */
   async connectFirmware(

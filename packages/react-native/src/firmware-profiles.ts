@@ -26,7 +26,7 @@ export const APP_LINK_REQUIREMENTS: Readonly<Record<Exclude<DeviceRole, 'unknown
   r1: [{ service: BLE_PLX_UUIDS.ringService, characteristics: [BLE_PLX_UUIDS.ringWrite, BLE_PLX_UUIDS.ringNotify] }],
 };
 
-/** Kotlin FirmwareUpdater.kt `connectConfigured` service sets, plus the OTA heartbeat channel. */
+/** The services each firmware link needs. G2 OTA includes the control channel for its heartbeat. */
 export const FIRMWARE_LINK_PROFILES: Readonly<Record<FirmwareLinkProfile, FirmwareProfileSpec>> = {
   g2_ota: {
     roles: ['g2_r', 'g2_l'],

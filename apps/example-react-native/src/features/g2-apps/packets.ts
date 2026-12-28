@@ -849,7 +849,7 @@ export function buildEvenHubMenuPacket(options: {
     names.length === 0 ? ['Translate', 'Notes', 'Quicklist', 'Even AI'] : names,
   );
   return EvenHubProto.createMenuPage(
-    options.title.trim().slice(0, 14) || 'Even Kotlin',
+    options.title.trim().slice(0, 14) || 'Odd Realities',
     items,
     EvenHubProto.PAGE_WIDGET_ID,
     options.sessionId,

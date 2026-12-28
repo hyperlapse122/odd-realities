@@ -6,7 +6,7 @@ import type { GattTraffic } from '@hyperlapse122/odd-realities-react-native/sess
 const hex = (value: number): string => `0x${value.toString(16)}`;
 const hex2 = (value: number): string => `0x${value.toString(16).padStart(2, '0')}`;
 
-/** Kotlin EvenBleController.g2Listener.onGattNotification (rx) and sendG2 (tx). */
+/** G2 command channel, the right lens. */
 function g2Summary(traffic: GattTraffic): string {
   const { data } = traffic;
   const packet = G2FrameCodec.decode(data);
@@ -27,7 +27,7 @@ function g2Summary(traffic: GattTraffic): string {
   );
 }
 
-/** Kotlin EvenBleController.g2LeftListener.onGattRawNotification. */
+/** G2 microphone packets, which only the left lens sends. */
 function micSummary(data: Uint8Array): string {
   const marker = data[0];
   if (data.length >= 2 && (marker === 0xcc || marker === 0xcd)) {
@@ -43,7 +43,7 @@ function ringV2Summary(packet: RingPacket, direction: 'tx' | 'rx'): string {
   return `${head} crc32=${packet.crc32Ok ? 'ok' : 'BAD'} crc16=${packet.crc16Ok ? 'ok' : 'BAD'} payload=${packet.payload.length}B`;
 }
 
-/** Kotlin EvenBleController.ringSend (tx) and handleRingNotification (rx). */
+/** R1 frames, v2 and legacy. */
 function ringSummary(traffic: GattTraffic): string {
   const { data, direction } = traffic;
   const packet = RingProtocol.decode(data);
@@ -61,9 +61,9 @@ function ringSummary(traffic: GattTraffic): string {
 /**
  * Protocol summary for the bridge `traffic` event, from the frame alone.
  *
- * Gaps against Kotlin, which knows the call site: a G2 or left-lens write that
- * the app sent through the bridge `send` command is "bridge raw NB" there; an
- * undecodable G2 write is always "raw NB" here.
+ * It does not know which code made a write. A right-lens write that does not
+ * decode is "raw NB", whether the app or the bridge `send` command sent it. The
+ * app sends no commands to the left lens, so a left-lens write is "bridge raw NB".
  */
 export function trafficSummary(traffic: GattTraffic): string {
   const characteristic = traffic.characteristic.toLowerCase();

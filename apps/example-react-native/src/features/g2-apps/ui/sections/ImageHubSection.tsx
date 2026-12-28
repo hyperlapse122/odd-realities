@@ -161,7 +161,7 @@ export function ImageHubSection({ state, g2Ready, presenter }: AppsSectionProps)
           disabled={!g2Ready}
           onPress={() => {
             presenter.actions.g2EvenHubShow(
-              'Even Kotlin',
+              'Odd Realities',
               'EvenHub check\nNative images, menus, and IMU are available.',
             );
           }}

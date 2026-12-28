@@ -417,4 +417,35 @@ describe('EvenServicesProtoPortableCoverage', () => {
       '080110071a0e0801120a08011001180020012800',
     );
   });
+
+  it('sends a compressed dashboard layout fragment', () => {
+    const payload = DashboardExtProto.sendPbFileData(
+      13,
+      0x1234,
+      5000,
+      1,
+      4094,
+      Uint8Array.of(0x00, 0x01, 0x7f, 0x80, 0xff, 0x55, 0xaa),
+      1,
+    );
+    expect(encodeHex(payload).toLowerCase()).toBe('0805100d421608b4241088271801200128fe1f320700017f80ff55aa');
+  });
+
+  it('encodes a widget context response', () => {
+    expect(encodeHex(DashboardExtProto.widgetCtxResponse(19, 2, 2, 5, 77, 3)).toLowerCase()).toBe('08091013620c0802100018022005284d3003');
+  });
+
+  it('reads back every widget context response field', () => {
+    const packet = DashboardExtProto.parse(DashboardExtProto.widgetCtxResponse(19, 2, 2, 5, 77, 3));
+    expect(packet.cmdId).toBe(9);
+    expect(packet.magic).toBe(19);
+    expect(packet.widgetCtx).toEqual({
+      subCmd: 2,
+      status: 0,
+      widgetPositionIndex: 2,
+      userExtIndex: 5,
+      mapSessionId: 77,
+      mapFragmentIndex: 3,
+    });
+  });
 });

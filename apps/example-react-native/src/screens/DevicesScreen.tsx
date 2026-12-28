@@ -32,7 +32,7 @@ export interface DevicesScreenProps extends ScreenProps {
   readonly pairingActions: Pick<ToolsScreenActions, 'startOfflinePairing' | 'cancelOfflinePairing'>;
 }
 
-/** Parity testID of a card's Connect button; the left lens gets the `-left` variant of Kotlin connectG2. */
+/** Parity testID of a card's Connect button; the left lens adds `-left`. */
 function connectTestId(role: ActiveRole): string {
   if (role === 'r1') return 'action-devices-connect-ring';
   return role === 'g2_r' ? 'action-devices-connect-g2' : 'action-devices-connect-g2-left';

@@ -11,6 +11,7 @@ import {
   EvenAiSkillFeature,
 } from '../src/g2/even-ai-proto.js';
 import { ProtoReader, ProtoWriter } from '../src/g2/proto.js';
+import { encodeHex } from '../src/hex.js';
 import { requireValue } from './helpers.js';
 
 describe('EvenAiProtoTest', () => {
@@ -408,5 +409,108 @@ describe('EvenAiProtoPortableCoverage', () => {
     const empty = EvenAiProto.parse(new Uint8Array(0));
     expect(empty.commandId).toBe(0);
     expect(empty.raw).toHaveLength(0);
+  });
+
+  it('encodes a history item with ask, reply, prompt, agent switch and topic', () => {
+    const payload = EvenAiProto.historyPageItem(
+      9,
+      4,
+      21,
+      EvenAiHistoryDirection.NEWER,
+      5,
+      {
+        createdAtUtcS: 1900000000n,
+        ask: {
+          cmdCnt: 2,
+          streamEnable: 1,
+          textMode: 0,
+          text: 'Find\nnext',
+          errorCode: 4096,
+          replaceFrom: 3,
+          turnId: 123456789012n,
+          id: 98765432100n,
+        },
+        reply: {
+          cmdCnt: 3,
+          streamEnable: 1,
+          textMode: 0,
+          text: 'Next train in 4 min',
+          errorCode: 2048,
+          fTextEnd: 1,
+          turnId: 123456789012n,
+          id: 98765432101n,
+        },
+        prompt: { promptType: 6, errorCode: 17, turnId: 55n, id: 66n, text: 'Prompt • text' },
+        agentSwitchInfo: { id: 77n, primaryText: 'Even AI', secondaryText: 'Muse', anchorId: 88n },
+      },
+      {
+        topicId: 501n,
+        anchorId: 502n,
+        title: 'Planning • trip',
+        startAtUtcS: 1800000000n,
+        endAtUtcS: 1800003600n,
+        recordCount: 8,
+        timeText: '12-18 09:00',
+      },
+    );
+    expect(encodeHex(payload).toLowerCase()).toBe(
+      '080c10098201d00108021acb01081510031805223408f50310f6031a11506c616e6e696e6720e280a2207472' +
+      '69702080a4a7da062890c0a7da0630083a0b31322d31382030393a30302a8c010880e6fe8907122408021001' +
+      '1800220946696e640a6e65787428802030033894b4e4f4cb0340a4ca83f7ef021a2e08031001180022134e65' +
+      '787420747261696e20696e2034206d696e28801030014094b4e4f4cb0348a5ca83f7ef022a19080610111837' +
+      '20422a0f50726f6d707420e280a220746578743213084d12074576656e2041491a044d75736520587004',
+    );
+  });
+
+  it('ends a failed history page that has newer records only', () => {
+    const payload = EvenAiProto.historyPageEnd(
+      12,
+      6,
+      22,
+      EvenAiHistoryDirection.NEWER,
+      EvenAiHistoryStatus.ERROR,
+      7,
+      false,
+      true,
+    );
+    expect(encodeHex(payload).toLowerCase()).toBe('080c100c82010e0803220a081610031801200730017006');
+  });
+
+  it('confirms skill actions with an error and keeps action id zero', () => {
+    const payload = EvenAiProto.skillActionConfirm(13, 8, 909, [0, 7, 12], 5);
+    expect(encodeHex(payload).toLowerCase()).toBe('0808100d520f080610052209088d0710001007100c7008');
+  });
+
+  it('encodes a multi-select skill action sheet', () => {
+    const payload = EvenAiProto.skill(68, 6, {
+      streamEnable: 1,
+      skillId: EvenAiSkill.QUICKLIST,
+      skillParam: 9,
+      text: 'Choose items',
+      errorCode: 3,
+      fTextEnd: 1,
+      skillInstanceId: 808,
+      actionUi: {
+        primaryText: 'Pick',
+        secondaryText: 'Multi select',
+        actions: [
+          { actionId: 4, text: 'Apply' },
+          { actionId: 9, text: 'Reset' },
+        ],
+        focusedActionId: 4,
+        selectionMode: 1,
+        selectedActionIds: [0, 4, 9],
+        minSelectionCount: 1,
+        maxSelectionCount: 3,
+      },
+      valueUi: { distance: 120, resultText: 'Distance 120m' },
+      turnId: 12345678901n,
+      id: 12345678902n,
+    });
+    expect(encodeHex(payload).toLowerCase()).toBe(
+      '080610444274080110071809220c43686f6f7365206974656d732803300138a80642380a045069636b120c4d' +
+      '756c74692073656c6563741a09080412054170706c791a090809120552657365742004280130003004300938' +
+      '01400352111078220d44697374616e6365203132306d68b5b8f0fe2d70b6b8f0fe2d7006',
+    );
   });
 });

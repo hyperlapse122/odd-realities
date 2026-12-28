@@ -539,7 +539,7 @@ export class G2AppsLocalEngine {
       scripts.push({
         id: 'demo',
         title: 'Demo teleprompt',
-        body: 'Hello. This is the Even Kotlin teleprompt demo.\nThis text appears on the glasses screen.\nPlease read it slowly.',
+        body: 'Hello. This is the Odd Realities teleprompt demo.\nThis text appears on the glasses screen.\nPlease read it slowly.',
       });
     }
     return scripts;

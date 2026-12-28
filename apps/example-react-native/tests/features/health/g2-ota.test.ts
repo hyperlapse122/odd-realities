@@ -315,7 +315,7 @@ describe('G2OtaTransfer protocol state machine', () => {
     expect(transfer.currentState.status).toBe('completed');
   });
 
-  it('matches ACKs by opcode like Kotlin, since the sequence echo is unverified on hardware', async () => {
+  it('matches ACKs by opcode, since the sequence echo is unverified on hardware', async () => {
     const { device, transfer, target, side } = setup({ device: { ackSeqOffset: 7 } });
     await transfer.start(side, target);
     expect(device.events.some((event) => event.type === 'malformed')).toBe(false);

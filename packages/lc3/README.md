@@ -90,8 +90,6 @@ pnpm --filter @odd-realities/example smoke:ios
 pnpm --filter @odd-realities/example smoke:android
 ```
 
-The legacy Android app uses CMake to build the same C sources with its own JNI wrapper.
-
 ## Replay dual-firmware speech
 
 Follow the [synthetic speech capture procedure](https://github.com/hyperlapse122/odd-realities/blob/main/apps/emulator/docs/renode-g2.md#synthetic-speech-capture). Set `host_hash` to the decoded PCM SHA-256 printed by the speech checker. With a booted emulator, run the command below from the repository root. Use `ios` for a booted iPhone simulator.

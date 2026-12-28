@@ -275,7 +275,7 @@ export interface ParseFrameOptions {
 /**
  * Feature-level R1 v2 health/sport frame parser. It keeps protocol-provided
  * metric names/values and adds the documented daily/sleep/point layouts while
- * preserving raw hex and Kotlin-normalized signed 32-bit values.
+ * preserving raw hex and signed 32-bit values.
  */
 export function buildHealthFrame(packet: RingPacket, options: ParseFrameOptions): {
   readonly frame: R1HealthFrameUi;

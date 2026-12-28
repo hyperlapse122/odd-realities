@@ -39,7 +39,7 @@ describe('formatFrameTime', () => {
 });
 
 describe('buildHealthFrame daily/point payloads', () => {
-  it('parses activity daily totals and preserves signed Kotlin-normalised values', () => {
+  it('parses activity daily totals and preserves signed 32-bit values', () => {
     const payload = new Uint8Array(7 + 2 * 7);
     payload[0] = 2;
     const data = view(payload);
@@ -128,7 +128,7 @@ describe('buildHealthFrame daily/point payloads', () => {
     expect(result.summary).not.toContain('hrv=');
   });
 
-  it('parses all-day activity and truncates average toward zero like Kotlin', () => {
+  it('parses all-day activity and truncates average toward zero', () => {
     const allDay = new Uint8Array(12);
     const allView = view(allDay);
     allView.setInt16(0, 540, true);

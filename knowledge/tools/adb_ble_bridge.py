@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Host CLI for the Even Kotlin adb BLE bridge (shares the app's G2/R1 links).
+"""Host CLI for the Odd Realities example adb BLE bridge (shares the app's G2/R1 links).
 
 The app exposes a localhost JSON-lines bridge on 127.0.0.1:8765 that shares its
 existing G2 R/L and R1 GATT connections. Connect through the app normally, then:
@@ -194,7 +194,7 @@ def cmd_logs(args, bridge):
 
 
 def build_parser():
-    p = argparse.ArgumentParser(description="Even Kotlin adb BLE bridge host CLI (shared app connections)")
+    p = argparse.ArgumentParser(description="Odd Realities example adb BLE bridge host CLI (shared app connections)")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8765)
     sub = p.add_subparsers(dest="command", required=True)
@@ -234,8 +234,8 @@ def main():
         port = args.port
         require_adb(
             "shell", "am", "broadcast",
-            "-n", "com.even.kotlin/.debug.BleBridgeControlReceiver",
-            "-a", "com.even.kotlin.DEBUG_BLE_BRIDGE_START",
+            "-n", "com.oddrealities.example/expo.modules.evenadbbridge.BleBridgeControlReceiver",
+            "-a", "com.oddrealities.example.DEBUG_BLE_BRIDGE_START",
             "--ei", "port", str(port),
         )
         require_adb("forward", f"tcp:{port}", f"tcp:{port}")
@@ -244,8 +244,8 @@ def main():
     if args.command == "stop":
         require_adb(
             "shell", "am", "broadcast",
-            "-n", "com.even.kotlin/.debug.BleBridgeControlReceiver",
-            "-a", "com.even.kotlin.DEBUG_BLE_BRIDGE_STOP",
+            "-n", "com.oddrealities.example/expo.modules.evenadbbridge.BleBridgeControlReceiver",
+            "-a", "com.oddrealities.example.DEBUG_BLE_BRIDGE_STOP",
         )
         return
 

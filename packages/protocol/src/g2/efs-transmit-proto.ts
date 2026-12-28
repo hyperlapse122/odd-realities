@@ -1,5 +1,5 @@
 import { computeEvenCrc32c } from '../byte/crc32.js';
-import { isKotlinBlank } from './codec-helpers.js';
+import { isBlank } from './codec-helpers.js';
 
 export const EfsFileType = {
   NOTIFICATION_JSON_WHITELIST: 0,
@@ -97,7 +97,7 @@ export class EfsTransmitProto {
   static readonly NOTIFICATION_FILE_PATH = 'user/notify_whitelist.json';
 
   static pathFor(fileType: number, explicitPath: string | null = null): string {
-    if (explicitPath !== null && !isKotlinBlank(explicitPath)) return explicitPath;
+    if (explicitPath !== null && !isBlank(explicitPath)) return explicitPath;
     if (
       fileType === EfsFileType.NOTIFICATION_JSON_WHITELIST ||
       fileType === EfsFileType.ANDROID_MSG_JSON_NOTIFICATION

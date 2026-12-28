@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DashboardExtProto } from '../src/g2/even-services-proto.js';
 import { DashboardExtLayout } from '../src/g2/dashboard-ext-layout.js';
 import { G2Package } from '../src/g2/even-protocols.js';
+import { encodeHex } from '../src/hex.js';
 import { ProtoReader, ProtoWriter } from '../src/g2/proto.js';
 import { requireAt, requireValue } from './helpers.js';
 
@@ -230,5 +231,63 @@ describe('DashboardExtLayoutPortableExtensions', () => {
   it('fragmentsRejectsNonPositiveChunkSizes', () => {
     expect(() => DashboardExtLayout.fragments(Uint8Array.of(1), 0)).toThrow(RangeError);
     expect(() => DashboardExtLayout.fragments(Uint8Array.of(1), -4)).toThrow(RangeError);
+  });
+
+  it('encodes a custom left-position layout with expanded and mini user widgets', () => {
+    const file = {
+      pbFileVersion: '2.6.0-custom',
+      pos: DashboardExtLayout.POS_LEFT,
+      widgetSeq: [0, 3, 6, 7],
+      watchfaceLayout: {
+        clockType: 2,
+        leftSelect: 5,
+        rightSelect: 8,
+        alignIndex: 1,
+        dateEn: 0,
+        temperatureEn: 0,
+        worldClockCnt: 3,
+      },
+      userExtCfg: [
+        {
+          name: 'Custom Weather',
+          widgetPositionIndex: 2,
+          userExtIndex: 5,
+          containerType: 4,
+          mini: false,
+          layoutX: 12,
+          layoutY: 24,
+          layoutHeight: 48,
+          layoutLength: 132,
+          iconRawData: Uint8Array.of(1, 2, 3, 4),
+          setupStatus: 7,
+        },
+        {
+          name: 'Mini',
+          widgetPositionIndex: 1,
+          userExtIndex: 1,
+          containerType: 2,
+          mini: true,
+          layoutX: 0,
+          layoutY: 0,
+          layoutHeight: 32,
+          layoutLength: 144,
+          iconRawData: new Uint8Array(0),
+          setupStatus: 1,
+        },
+      ],
+    };
+    const fullHash = DashboardExtLayout.sha256Hex(DashboardExtLayout.encodeWithoutHash(file));
+    const explicit = { ...file, pbFileHashCode: fullHash };
+    expect(encodeHex(DashboardExtLayout.encode(explicit)).toLowerCase()).toBe(
+      '0a0c322e362e302d637573746f6d124066633735303830343835366537346263626132323035356365653435' +
+      '6265656666333263653966666463343464646465663061313039376566366133303935351800200432040003' +
+      '06073a1e0a0608021005180812060801100218001a06080110001800220408011003422b0a0e437573746f6d' +
+      '2057656174686572220401020304280730021a0f080210051804200c28183030388401421b0a044d696e6928' +
+      '013001120f080110011802200028003020389001',
+    );
+    // The firmware rejects a 64-character hash, so the default is its first 31 characters.
+    expect(DashboardExtLayout.rejection(explicit)).toContain('longer than 31 bytes');
+    expect(DashboardExtLayout.rejection(file)).toBeNull();
+    expect(DashboardExtLayout.parse(DashboardExtLayout.encode(file)).hash).toBe(fullHash.slice(0, 31));
   });
 });

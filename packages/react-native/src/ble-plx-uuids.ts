@@ -1,6 +1,6 @@
 import { G2OtaProto } from '@hyperlapse122/odd-realities-protocol';
 
-/** Full GATT service and characteristic UUIDs matching the ported protocol. */
+/** Full GATT service and characteristic UUIDs used by the transport. */
 export const BLE_PLX_UUIDS = Object.freeze({
   g2Service: G2OtaProto.CTRL_SERVICE,
   g2Write: G2OtaProto.CTRL_WRITE,

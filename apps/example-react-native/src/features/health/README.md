@@ -55,14 +55,13 @@ or wrong-field packets are ignored; timeout/rejection surfaces explicit error co
 - `setManualGoMorePkey(pkey)` validates `RingProtocol.isValidGoMorePKey` (64 ASCII bytes) before
   any write.
 - Whichever key the ring acks, built-in or manual, is written to `gomore_pkey.txt` and preferred on
-  the next start, as Kotlin stores `lastGoMorePkeySent` on an OK ack
-  (`pkeyOverride ?: storedKey ?: generateLocalKey(uuid)`). A rejected key is not stored.
-- Deliberate divergence: Kotlin `ringActivateGoMoreLocal` and `ringSetGoMorePkey` also store the
-  key when it is prepared, before any ack, even with R1 disconnected. This owner stores a key only
-  after the ack. A built-in key prepared offline, from the serial or `offline-r1` seed, is therefore
-  derived again from the ring UUID once the ring reports one, instead of being locked in.
+  the next start. The order is a typed key, then the stored key, then a key generated from the ring
+  UUID. A rejected key is not stored.
+- A key is stored only after the ack, never when it is prepared. A built-in key prepared offline,
+  from the serial or `offline-r1` seed, is therefore derived again from the ring UUID once the ring
+  reports one, instead of being locked in.
 - After a set-key ACK or status `0`, the owner recomputes local health and requests daily activity,
-  sleep, and temperature (Kotlin `refreshHealthAfterGoMore`). These requests are best effort; the
+  sleep, and temperature. These requests are best effort; the
   sync text reports how many were acked.
 - `applied`/`localActive` become true only after an OK set-key ACK; rejected/timeout remains
   false and unconfirmed.
@@ -89,7 +88,7 @@ and leaves `binding.status = 'unavailable'`. On success the reversed 6-byte righ
 - `buildHealthFrame(packet, {epochMs, offsetMinutes})` uses `R1HealthProtocol.parse` for generic
   base fields plus documented layouts: activity daily (7-byte items), narrow/wide common daily
   (including an 8-bit or 16-bit latest byte), all-day activity, sleep (stages + field 97 + nested
-  HR/HRV/SpO2 period series), and point frames. Signed values are normalized to Kotlin-style
+  HR/HRV/SpO2 period series), and point frames. Signed values are normalized to
   signed 32-bit numbers (`| 0`, `s16`/`s32`). Raw payload hex is preserved uppercase.
 - ACK frames are still stored as RAW frames but with `values = {}` and an `ACK ...` summary.
 - Truncated/inconsistent payloads add no invented structured values and never throw.
@@ -97,7 +96,7 @@ and leaves `binding.status = 'unavailable'`. On success the reversed 6-byte righ
   `buildOfflineHealth` is a separate synthetic demonstration with explicitly labeled output.
   Hardware, Renode and unknown-backend frames use separate files. Legacy unscoped frames stay on
   disk and are not imported because their origin cannot be determined.
-- Presenters use `doubleToInt`/`formatFixedDecimal` semantics (truncating Kotlin-style integers,
+- Presenters use `doubleToInt`/`formatFixedDecimal` semantics (integers truncate toward zero,
   fixed decimal formatting) for vitals, sleep/sport lines, and series text.
 
 ### RAW persistence / storage injection
@@ -207,8 +206,8 @@ A real `GattConnection` already satisfies `FirmwareConnection` structurally, and
 satisfies `FirmwareTransportPort`: each `connectFirmware` opens a fresh connection with its own MTU
 and characteristic discovery, separate from the session's R1/G2 links.
 
-The profile names the service set the link must discover, as Kotlin `FirmwareGatt.connectConfigured`
-does (`packages/react-native/src/firmware-profiles.ts`); the role's application services are not required.
+The profile names the service set the link must discover
+(`packages/react-native/src/firmware-profiles.ts`); the role's application services are not required.
 A missing service fails with `service_not_found`, a missing characteristic with
 `characteristic_not_found`, and the link is closed.
 
@@ -222,8 +221,7 @@ The app passes the session's own `GattTransport` (ble-plx on hardware, the raw G
 emulator). A session without a transport (config error) gets a port that fails every connect with
 `firmware_transport_unavailable`.
 
-The bootloader peer is the same device id, as in Kotlin, which reconnects to the same
-`BluetoothDevice`. A ring already in its bootloader advertises as `DfuTarg`, which the classifier
+The bootloader peer is the same device id, so DFU reconnects to the device it started from. A ring already in its bootloader advertises as `DfuTarg`, which the classifier
 scans as R1, so DFU can start from that device and takes the bootloader-mode path. Unverified on
 hardware: a bootloader that advertises a different address (Nordic without bond sharing) is a
 different ble-plx device id, so DFU must then be started from the scanned `DfuTarg` device.
@@ -234,8 +232,8 @@ different ble-plx device id, so DFU must then be started from the scanned `DfuTa
 type ReleaseSessionRole = (role: 'g2_r' | 'g2_l' | 'r1') => Promise<void>;
 ```
 
-Before a transfer connects, the owners release the session's own link, as Kotlin calls
-`disconnectG2()` / `disconnectRing()`: G2 OTA releases `g2_r` then `g2_l`, R1 DFU releases `r1`.
+Before a transfer connects, the owners release the session's own link, so app frames and
+update frames never share a connection: G2 OTA releases `g2_r` then `g2_l`, R1 DFU releases `r1`.
 If the release throws, the update fails with `session_release_failed` and never connects. A
 transfer owns its `FirmwareConnection`, so `cancelWaitersForRole` does not stop it; only
 `cancel()`, `dispose()`, and session dispose (`cancelAllWaiters`) do. An owner holds its run from
@@ -252,8 +250,8 @@ as busy, and a cancel or dispose during the release ends the run as `cancelled` 
 - Frames use the G2 EVENOTA envelope (`0xAA 0x21`, 232-byte chunks) with CRC16 per message.
   Heartbeat frames go to `CTRL_WRITE` without response; OTA control/blocks go to `DATA_WRITE`
   without response.
-- ACK matching follows Kotlin `FirmwareUpdater.kt` `awaitAck`: notifications that arrive while no
-  ACK is awaited are dropped (Kotlin drains them before each send), and the awaited ACK is matched
+- ACK matching: notifications that arrive while no ACK is awaited are dropped, so a late ACK cannot
+  complete the next request, and the awaited ACK is matched
   by opcode only. The ACK frame carries a sequence, but whether the glasses echo the request
   sequence has not been verified on hardware, so the sequence is not used for matching.
 - BEGIN failures retry with a fresh connection up to `beginAttempts` and reset sequence counters.
@@ -288,7 +286,7 @@ as busy, and a cancel or dispose during the release ends the run as `cancelled` 
   fragments, CALC_CRC, verify exact offset + CRC32, EXECUTE. Selective object size limit is
   surfaced as `r1_dfu_max_size`.
 - App objects (`application.bin`): `SET_PRN(12)`, `SELECT(DATA)` with max object size (a reported
-  size of 0 falls back to 4096, as in Kotlin), resume rules:
+  size of 0 falls back to 4096), resume rules:
   - offset == app length with matching CRC -> EXECUTE resent, already complete;
   - offset at exact object boundary with matching CRC -> EXECUTE resent, continue from there;
   - offset mid-object with matching CRC -> write remaining fragments to object boundary, CALC_CRC
@@ -324,7 +322,7 @@ const feature = createHealthFirmwareFeature(host, r1Link, {
   `src/runtime.ts` supplies the verified cache.
   The session routes decoded R1 packets to health and DFU, G2 messages to OTA (which ignores normal
   app frames and uses dedicated firmware GATT connections), and runs `onR1Ready` after R1 pairing.
-- The UI follows the Kotlin app: health and firmware live in the Apps tab sections, whose
+- Health and firmware live in the Apps tab sections, whose
   `action.glassapps.*` buttons call `feature.actions` through `src/features/apps-delegates.ts`.
   That file also maps `createHealthFirmwarePresenter(healthFirmwareStateOf(snapshot), snapshot)`
   into the sections' state rows.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { encodeUtf8, decodeUtf8 } from '../src/byte/utf8.js';
-import { isKotlinBlank } from '../src/g2/codec-helpers.js';
+import { isBlank } from '../src/g2/codec-helpers.js';
 import { EfsTransmitProto } from '../src/g2/efs-transmit-proto.js';
 import { NotificationFileJson } from '../src/g2/notification-file-json.js';
 import { encodeHex } from '../src/hex.js';
@@ -15,6 +15,18 @@ function readU32(bytes: Uint8Array, offset: number): number {
     0
   );
 }
+
+const SPECIAL_NOTIFICATION = {
+  msgId: 9876543210123n,
+  appIdentifier: 'com.example.chat',
+  title: 'Quote " and \\ slash',
+  subtitle: 'Line\tTab',
+  message: 'First\nSecond\rThird • café',
+  timeSec: 1765000123n,
+  dateText: NotificationFileJson.dateText(1765000123000n, true),
+  displayName: 'Chat App',
+  action: 3,
+};
 
 describe('EfsTransmitProtoTest', () => {
   it('startMetadataMatchesCaptureLayout', () => {
@@ -138,7 +150,7 @@ describe('EfsTransmitProtoPortableCoverage', () => {
     expect(defaults).toContain('"call_enable":true');
     expect(defaults).toContain('"msg_enable":true');
     expect(defaults).toContain('"ios_mail_enable":true');
-    expect(defaults).toContain('"name":"Even Kotlin"');
+    expect(defaults).toContain('"name":"Odd Realities"');
     expect(NotificationFileJson.defaultApps()).toHaveLength(6);
     expect(NotificationFileJson.defaultApps()).not.toBe(NotificationFileJson.defaultApps());
 
@@ -177,7 +189,7 @@ describe('EfsTransmitProtoPortableCoverage', () => {
     expect(NotificationFileJson.encodeWhitelistApps([])).toBe('');
   });
 
-  it('matches every Kotlin Char.isWhitespace code point', () => {
+  it('treats exactly the listed Unicode whitespace as blank', () => {
     const whitespace = [
       ...Array.from({ length: 5 }, (_, index) => 0x0009 + index),
       ...Array.from({ length: 5 }, (_, index) => 0x001c + index),
@@ -191,7 +203,7 @@ describe('EfsTransmitProtoPortableCoverage', () => {
     ];
     for (const codePoint of whitespace) {
       const text = String.fromCharCode(codePoint);
-      expect(isKotlinBlank(text), `U+${codePoint.toString(16)}`).toBe(true);
+      expect(isBlank(text), `U+${codePoint.toString(16)}`).toBe(true);
       expect(EfsTransmitProto.pathFor(3, text)).toBe(
         EfsTransmitProto.NOTIFICATION_FILE_PATH,
       );
@@ -199,15 +211,15 @@ describe('EfsTransmitProtoPortableCoverage', () => {
     }
     for (const codePoint of [0x00a0, 0x180e, 0x2007, 0x202f, 0xfeff]) {
       const text = String.fromCharCode(codePoint);
-      expect(isKotlinBlank(text), `U+${codePoint.toString(16)}`).toBe(false);
+      expect(isBlank(text), `U+${codePoint.toString(16)}`).toBe(false);
       expect(EfsTransmitProto.pathFor(3, text)).toBe(text);
       expect(NotificationFileJson.parseWhitelistApps(text)).toEqual([]);
     }
-    expect(isKotlinBlank('')).toBe(true);
-    expect(isKotlinBlank(' x ')).toBe(false);
+    expect(isBlank('')).toBe(true);
+    expect(isBlank(' x ')).toBe(false);
   });
 
-  it('matches Java ASCII replacement and Kotlin BOM blank rules', () => {
+  it('replaces non-ASCII path characters and does not treat a BOM as blank', () => {
     const path = 'a😀b';
     const payload = EfsTransmitProto.buildStartPayload(0, new Uint8Array(0), path);
     expect(Array.from(payload.subarray(13, 16))).toEqual([97, 63, 98]);
@@ -217,5 +229,31 @@ describe('EfsTransmitProtoPortableCoverage', () => {
     expect(NotificationFileJson.parseWhitelistApps('\uFEFF\tname')).toEqual([
       { id: '\uFEFF', name: 'name' },
     ]);
+  });
+
+  it('escapes quotes, control characters and Unicode in a notification file', () => {
+    expect(NotificationFileJson.notificationJson(SPECIAL_NOTIFICATION)).toBe(
+      '{"android_notification":{"msg_id":9876543210123,"action":3,"app_identifier":"com.example.chat",' +
+        '"title":"Quote \\" and \\\\ slash","subtitle":"Line\\tTab",' +
+        '"message":"First\\nSecond\\rThird • café","time_s":1765000123,"date":"20251206T054843",' +
+        '"display_name":"Chat App"}}',
+    );
+  });
+
+  it('starts a notification upload with a path cut to its 63-byte slot', () => {
+    const json = encodeUtf8(NotificationFileJson.notificationJson(SPECIAL_NOTIFICATION));
+    const path = 'user/notifications/0123456789abcdef0123456789abcdef0123456789abcdef.json';
+    const start = EfsTransmitProto.buildStartPayload(
+      EfsTransmitProto.FileType.ANDROID_MSG_JSON_NOTIFICATION,
+      json,
+      path,
+    );
+    expect(encodeHex(start).toLowerCase()).toBe(
+      '000100000009010000d8967fa8757365722f6e6f74696669636174696f6e732f303132333435363738396162' +
+        '6364656630313233343536373839616263646566303132333435363738396162000000000000000000000000' +
+        '0000000000',
+    );
+    expect(decodeUtf8(start.subarray(13, 76))).toBe(path.slice(0, 63));
+    expect(Array.from(start.subarray(76))).toEqual(new Array(17).fill(0));
   });
 });

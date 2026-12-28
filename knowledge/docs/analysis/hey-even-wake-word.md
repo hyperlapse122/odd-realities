@@ -315,7 +315,7 @@ Items not confirmed in this document are recorded as separate entries in [open-q
 
 - The actual intended pronunciation of the two keywords `hey_even`/`hi_even` and why `hi_even` was added
 - Whether the main firmware `word=0x%02X` value is the event ID or keyword index. The main firmware only logs it: `gx8002_wake_count_update` (`0x508E1C`) wakes on any count change and ignores the word, so both keywords produce the same invocation.
-- What `EvenAIConfig.voiceSwitch` means to the main firmware. `SVC_EvenAIWakeup` (`0x4B1FB8`) refuses a codec wake (source 1) when `voice_switch` is 1 and accepts it when it is 0, which the Renode board model reproduces. The example app now sends 0 for wake on and 1 for wake off; the Kotlin reference app and older notes send 1 for on. Check on real glasses which value the official app sends with the toggle on.
+- What `EvenAIConfig.voiceSwitch` means to the main firmware. `SVC_EvenAIWakeup` (`0x4B1FB8`) refuses a codec wake (source 1) when `voice_switch` is 1 and accepts it when it is 0, which the Renode board model reproduces. The example app now sends 0 for wake on and 1 for wake off; older notes say 1 for on. Check on real glasses which value the official app sends with the toggle on.
 - Score direction of thresholds 567/460 and the exact LVP score scale
 - Training data, model structure, version strings, and weight region of the LVP/BunKws acoustic model
 - GSC beamforming angle, microphone gain, IMCRA/DRC parameters used in wake mode, and input channel combination among the 4 microphones

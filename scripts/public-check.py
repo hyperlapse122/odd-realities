@@ -24,13 +24,14 @@ DENIED = re.compile(r'\.(?:apk|xapk|ipa|aab|elf|hex|bin|so|dylib|dll|exe)$', re.
 DECOMPILED = re.compile(r'(?:^|/)(?:[^/]*(?:decompiled|disassembled)[^/]*\.(?:log|txt)|(?:ghidra|jadx)[^/]*/[^/]*\.(?:log|txt))$', re.I)
 
 
-# The Gradle 8.13 wrappers and the removed Lynx example's 9.9.4 wrapper remain in Git history.
-OLD_WRAPPER = '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f'
+# The Gradle 8.13 and 9.9.4 wrappers of the removed Lynx and Kotlin examples remain in Git history.
+REMOVED_WRAPPERS = {
+    '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f',
+    '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8',
+}
 HISTORICAL = {
-    'apps/example-lynx/android/gradle/wrapper/gradle-wrapper.jar': {
-        OLD_WRAPPER, '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8',
-    },
-    'examples/android/gradle/wrapper/gradle-wrapper.jar': {OLD_WRAPPER},
+    'apps/example-lynx/android/gradle/wrapper/gradle-wrapper.jar': REMOVED_WRAPPERS,
+    'examples/android/gradle/wrapper/gradle-wrapper.jar': REMOVED_WRAPPERS,
 }
 
 

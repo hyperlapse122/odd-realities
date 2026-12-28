@@ -1,18 +1,15 @@
 # ADB BLE bridge (app connection sharing / packet and protocol debugging)
 
-Related documents: [Communication protocol](communication.md), [Rebuild guide](../implementation/rebuild-guide.md), [Testing and verification](../operations/testing-and-verification.md). The implementation basis is `examples/android/`, and the host CLI is `knowledge/tools/adb_ble_bridge.py` at the repository root.
+Related documents: [Communication protocol](communication.md), [Rebuild guide](../implementation/rebuild-guide.md), [Testing and verification](../operations/testing-and-verification.md). The implementation is in `apps/example-react-native/modules/even-adb-bridge/` and `apps/example-react-native/src/features/tools/`, and the host CLI is `knowledge/tools/adb_ble_bridge.py` at the repository root.
 
 During debugging, this feature lets the **PC share the G2 R/L and R1 GATT connections that the app has already established**, observe `TX/RX` traffic in real time, and send raw bytes over the app's connections. The bridge does not create a separate `BluetoothGatt` session, so it does not conflict with the app's normal connections.
 
-- Implementation example: `examples/android/app/src/main/java/com/even/kotlin/debug/`
-  - `AdbBleBridge.kt`: `127.0.0.1` JSON-lines TCP server, `traffic` event broadcast, shared host interface
-  - `MiniJson.kt`: dependency-free JSON parser/serializer
-  - `BleBridgeControlReceiver.kt`: adb broadcast start/stop
-- Host tool: `knowledge/tools/adb_ble_bridge.py` (repository root, Python 3 standard library; moved from the identical script in the example app)
+- Implementation:
+  - `apps/example-react-native/modules/even-adb-bridge/`: `127.0.0.1` JSON-lines TCP server and adb broadcast start/stop
+  - `apps/example-react-native/src/features/tools/adb-bridge.ts`: commands, replies, error codes and `traffic` events
+- Host tool: `knowledge/tools/adb_ble_bridge.py` (repository root, Python 3 standard library)
 - UI: **Tools tab → ADB BLE bridge (debug)** card (switch, shared connection status, port, client count, errors, example commands)
-- Sharing owner: `EvenBleController` (`examples/android/app/src/main/java/com/even/kotlin/ble/EvenBleController.kt`)
-  - `bridgeSnapshot()`, `bridgeConnections()`, `bridgeLogs()`, `bridgeSendRaw()`
-  - `emitBridgeTraffic()`: called at every TX/RX point in the app
+- Sharing owner: `apps/example-react-native/src/features/tools/adb-bridge-controller.ts` exposes the session's live links, logs and write path to the bridge
 
 > Key point: **connect G2/R1 in the app first**, then turn on the bridge. The connections shown by the bridge are the app's live GATT clients (`g2Client`, `g2LeftClient`, `ringClient`); if the connection is released in the app, it also disappears from the bridge list.
 
@@ -35,13 +32,13 @@ Tools tab → **ADB BLE bridge (debug)** → turn ON the `Share app connections 
 
 ```bash
 adb shell am broadcast \
-  -n com.even.kotlin/.debug.BleBridgeControlReceiver \
-  -a com.even.kotlin.DEBUG_BLE_BRIDGE_START \
+  -n com.oddrealities.example/expo.modules.evenadbbridge.BleBridgeControlReceiver \
+  -a com.oddrealities.example.DEBUG_BLE_BRIDGE_START \
   --ei port 8765
 
 adb shell am broadcast \
-  -n com.even.kotlin/.debug.BleBridgeControlReceiver \
-  -a com.even.kotlin.DEBUG_BLE_BRIDGE_STOP
+  -n com.oddrealities.example/expo.modules.evenadbbridge.BleBridgeControlReceiver \
+  -a com.oddrealities.example.DEBUG_BLE_BRIDGE_STOP
 ```
 
 ### Forwarding and checks
@@ -112,7 +109,7 @@ Fields of each entry:
 }
 ```
 
-- `connected`/`ready` are based on the app's `BleGattClient.isReady`. While connecting, the entry appears in the list with `ready:false`.
+- `connected`/`ready` are based on the state of the app's link. While connecting, the entry appears in the list with `ready:false`.
 - The app does not store a separate `name` for `g2_left`, so it is `null`.
 - Disconnecting in the app removes the entry from the list.
 
@@ -158,13 +155,10 @@ Collection points:
 
 ### 3.4 `send` and write serialization
 
-- `send` **does not create a new GATT connection** and passes raw bytes to the app's existing `BleGattClient.write()`.
-- To preserve ordering with the app, it acquires the mutex for that transport before sending.
-  - `g2`: `g2SendMutex` (serializes with the app's G2 frame transmissions)
-  - `g2_left`: `g2LeftSendMutex`
-  - `r1`: `ringSendMutex` (serializes with the app's ring packets)
+- `send` **does not create a new GATT connection** and passes raw bytes to the app's live link.
+- Each link has one write queue, shared with the app's own frames, so a bridge write waits its turn.
 - All app/BLE writes are sent with `WRITE_TYPE_NO_RESPONSE` (G2 5401, R1 BAE80012). There is no `withResponse` option.
-- The response is returned after `onCharacteristicWrite` completes. If the app `BleGattClient` 800ms write timeout is hit, that connection closes with an error and the bridge returns `write_failed`.
+- The response is returned after the GATT write completes. If the link's 800ms write timeout is hit, that connection closes with an error and the bridge returns `write_failed`.
 - On a successful `send`, `TX/BRIDGE` is added to the app log and a `traffic` TX event is also broadcast (no duplicate events).
 - `send` sends raw bytes as-is, so the AA frame header/CRC or the R1 15B header must be constructed directly. It bypasses the app's protocol state (reassembly/sequence/authentication), so use it for debugging purposes only.
 
@@ -259,8 +253,9 @@ Once the G2 L microphone stream is active, 205B packets flow continuously. They 
 
 | File | Key points |
 |---|---|
-| `debug/AdbBleBridge.kt` | TCP server/client JSON-lines, `Host` interface (`snapshot/connections/logs/sendRaw`), `emitTraffic()`, `hasClients()`, `hexToBytes/bytesToHex` |
-| `debug/MiniJson.kt` | `parse`/`stringify` |
-| `debug/BleBridgeControlReceiver.kt` | `ACTION_START`/`ACTION_STOP`/`EXTRA_PORT` |
-| `ble/EvenBleController.kt` | `startBleBridge`/`stopBleBridge`, `bridgeSnapshot`/`bridgeConnections`/`bridgeLogs`/`bridgeSendRaw`, call sites for `emitBridgeTraffic` (sendG2/g2SendRaw/g2Listener/g2LeftListener/ringSend/handleRingNotification), `g2LeftSendMutex` |
+| `apps/example-react-native/modules/even-adb-bridge/android/.../AdbBleBridgeServer.kt` | Localhost socket, client limits, `send` and `broadcast` |
+| `apps/example-react-native/modules/even-adb-bridge/android/.../BleBridgeControlReceiver.kt` | Start and stop through adb broadcast |
+| `apps/example-react-native/src/features/tools/adb-bridge.ts` | Request parsing, commands, replies and error codes |
+| `apps/example-react-native/src/features/tools/adb-bridge-controller.ts` | Session links, logs, raw writes and bridge lifecycle |
+| `apps/example-react-native/src/features/tools/adb-bridge-summary.ts` | `traffic` event summaries |
 | `knowledge/tools/adb_ble_bridge.py` | Host CLI (`status/connections/send/logs/monitor/start/stop/forward`) |

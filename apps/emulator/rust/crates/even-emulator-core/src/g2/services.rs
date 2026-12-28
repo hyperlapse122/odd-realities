@@ -4027,7 +4027,7 @@ pub const DEFAULT_WHITELIST_APPS: &[(&str, &str)] = &[
     ("com.android.even_sms", "Messages"),
     ("com.google.android.gm", "Gmail"),
     ("com.kakao.talk", "KakaoTalk"),
-    ("com.even.kotlin.sample", "Even Kotlin"),
+    ("com.oddrealities.example.sample", "Odd Realities"),
 ];
 
 pub fn json_quote(value: &str) -> String {

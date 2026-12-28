@@ -14,7 +14,7 @@ export interface AppsActionSpec {
 }
 
 /**
- * Every parity action rendered by GlassAppsScreen plus the shared console actions it calls in place.
+ * Every parity action rendered by AppsScreen plus the shared console actions it calls in place.
  * The screen components read labels and testIDs from this table so parity stays auditable.
  */
 export const G2_APPS_ACTIONS = [

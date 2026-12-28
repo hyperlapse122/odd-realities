@@ -1,9 +1,9 @@
 # Even G2/R1 communication protocol details
 
-This document is the baseline reference for the BLE communication protocol exchanged with Even G2 (glasses) and Even R1 (ring), and for the higher-level flows. It was compiled by comparing analysis results for the official app `com.even.sg` 2.5.0 against public captures and reference implementations, and it corresponds to the implementation files in the example app (`examples/android`).
+This document is the baseline reference for the BLE communication protocol exchanged with Even G2 (glasses) and Even R1 (ring), and for the higher-level flows. It was compiled by comparing analysis results for the official app `com.even.sg` 2.5.0 against public captures and reference implementations, and it corresponds to the implementation listed in appendix C.
 
 - Target baseline: official app `com.even.sg` 2.5.0 (250), G2 firmware 2.5.0.14, R1 firmware 2.5.0.0005
-- Implementation example: `examples/android/app/src/main/java/com/even/kotlin/{protocol,ble,debug,model,mock,data,notify,ui}`
+- Implementation: [`packages/protocol`](../../../packages/protocol/README.md) (codecs), [`packages/react-native`](../../../packages/react-native/README.md) (transport and session), [`apps/example-react-native`](../../../apps/example-react-native/README.md) (features and screens)
 - Related documents: [GoMore](gomore.md), [R1 health layout](r1-health.md), [Firmware/OTA](firmware-ota.md), [ADB bridge](adb-ble-bridge.md), [Rebuild guide](../implementation/rebuild-guide.md), [Historical notes](../history/protocol-notes-2026-12-15.md), [Update playbook](../operations/next-version-playbook.md)
 - Confidence labels
   - **Confirmed**: the official app asm/schema matches public captures or documents, or unit test vectors verify it
@@ -48,24 +48,25 @@ The main scenario is a **simultaneous G2 (R+L) + R1 connection**. The G2 R lens 
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ Compose UI (ui/AppRoot.kt, ui/screens/*)                     │
-│  Devices · Status · AI · Tools · Settings · Console · Info   │
+│ Screens (apps/example-react-native/src/screens, app routes)  │
 └───────────────────────────┬──────────────────────────────────┘
-                            │ StateFlow<EvenUiState> / public fun
+                            │ presenters / owner actions
 ┌───────────────────────────▼──────────────────────────────────┐
-│ EvenBleController (ble/EvenBleController.kt)                 │
-│  Scan/permissions, G2 R+L, R1, notification/pairing/mock     │
-│  G2/R1 request serialization, retries, session state machine │
-└───────┬─────────────────┬──────────────────┬─────────────────┘
-        │                 │                  │
-┌───────▼───────┐ ┌───────▼────────┐ ┌───────▼──────────┐
-│ BleGattClient │ │ protocol/*     │ │ mock/MockBackend │
-│ Connection/   │ │ G2Frame/Proto  │ │ data/SettingsStore│
-│  CCCD/MTU     │ │ EvenHub/EvenAI │ │ notify/Forward   │
-│ Write queue/  │ │ RingProtocol   │ │                  │
-│  timeout      │ │ debug/Bridge   │ │                  │
-│ raw notify    │ │                │ │                  │
-└───────────────┘ └────────────────┘ └──────────────────┘
+│ Feature owners (src/features)                                │
+│  even-ai · g2-apps · health and firmware · tools             │
+└───────────────────────────┬──────────────────────────────────┘
+                            │ CompanionSnapshot / decoded packets
+┌───────────────────────────▼──────────────────────────────────┐
+│ CompanionSession (packages/react-native/src/session)         │
+│  scan, G2 R+L and R1 links, auth, request matching, logs     │
+└───────┬──────────────────────────────────────┬───────────────┘
+        │                                      │
+┌───────▼──────────────────┐        ┌──────────▼───────────────┐
+│ GATT transport           │        │ packages/protocol        │
+│  ble-plx on hardware,    │        │  frames, protobuf, EFS,  │
+│  raw bridge on emulator  │        │  R1, OTA/DFU, health     │
+│  CCCD/MTU/write queue    │        │  (no platform code)      │
+└──────────────────────────┘        └──────────────────────────┘
 ```
 
 ### 1.3 Transport layer summary
@@ -77,7 +78,7 @@ The main scenario is a **simultaneous G2 (R+L) + R1 connection**. The G2 R lens 
 | Notify | `…5402` (CCCD `0x0100`) | `bae80013-…` |
 | Additional notify | L lens `…6450/…6402` (raw) | none |
 | Requested MTU | 247 (degrades to default 23 on failure) | 247 |
-| Framing | 8B AA header + payload + CRC16 LE at the end | v2: 5B outer (`00`+CRC32) + 12B model header + payload (CRC16 LE). App implementation uses IEEE CRC-32 BE; 2.5.0.0005 firmware `pb.tran` uses custom CRC-32C LE (§4.2 note). Legacy 15B header is a decoder fallback |
+| Framing | 8B AA header + payload + CRC16 LE at the end | v2: 5B outer (`00`+CRC32) + 12B model header + payload (CRC16 LE). The official app uses IEEE CRC-32 BE; 2.5.0.0005 firmware `pb.tran` uses custom CRC-32C LE (§4.2 note). Legacy 15B header is a decoder fallback |
 | Request-response matching | service/sync/CRC + protobuf magic/packageId | v2: serialId/status/module/cmd/sub + payload (legacy: seq/flags/cmd/sub) |
 | Key security | app-level AuthMgr (no OS bonding for G2) | Android SMP bonding + pairAuth (v2 payload `01`, legacy capture `08 0d 3f 01 01`) |
 
@@ -86,11 +87,11 @@ The main scenario is a **simultaneous G2 (R+L) + R1 connection**. The G2 R lens 
 ## 2. Common rules
 
 - **Endianness**: G2 AA header fields are 1 byte, CRC is little-endian. G2/Even AI/EvenHub use protobuf varint (least significant byte first). In R1 frames, only flags is big-endian; timestamps are little-endian.
-- **Custom protobuf codec**: `protocol/Proto.kt` implements only wire type 0 (varint), 1 (fixed64/double), and 2 (length-delimited). There is no external protobuf dependency.
+- **Custom protobuf codec**: `g2/proto.ts` implements only wire type 0 (varint), 1 (fixed64/double), and 2 (length-delimited). There is no external protobuf dependency.
 - **proto2 presence and explicit zero**: the official app sometimes explicitly encodes proto2/optional fields even when they are 0/false. It uses `ProtoWriter`'s `intAlways`, `int64Always`, `boolAlways`, `stringAlways`, and `bytesAlways`, especially for zero-valued fields in `DevCfg`/`G2Setting`/`EvenHub`/`EvenAI`. If a field is omitted, it reads as the default value 0.
 - **magicRandom**: the G2 G2Setting/EvenHub/EvenAI magic cycles through the 1-byte range 1..255 (since the glasses ignore values of 256 or above in some cases, it stays in 1..255). DevCfg is also 1..255.
-- **Synchronization**: G2 transmissions are serialized per frame with `g2SendMutex`, and R1 with `ringSendMutex`. Raw G2 console sends use the same G2 mutex.
-- **BLE write pipeline**: `BleGattClient` follows CCCD activation (main notify + raw notify, two in total when required) → MTU negotiation → ready. A CCCD failure or timeout is treated as a connection failure; an MTU negotiation failure or rejection proceeds with the default ATT MTU of 23. Writes complete on `onCharacteristicWrite`, and an 800ms timeout completes the deferred with false and closes the connection so late callbacks do not mix with the next write.
+- **Synchronization**: each link has one write queue, so frames from features, the raw console and the debug bridge never interleave inside a write.
+- **BLE write pipeline**: the transport follows CCCD activation (main notify + raw notify, two in total when required) → MTU negotiation → ready. A CCCD failure or timeout is treated as a connection failure; an MTU negotiation failure or rejection proceeds with the default ATT MTU of 23. Writes complete on the GATT callback, and an 800ms timeout fails the write and closes the connection so late callbacks do not mix with the next write.
 
 ---
 
@@ -104,7 +105,7 @@ The main scenario is a **simultaneous G2 (R+L) + R1 connection**. The G2 R lens 
 - G2 L/R are classified by name in scan results. Even if the user selects L, the app connects to R when the R lens of the same pair is in the scan list. If R is absent, a standalone L connection is refused (L is not a command channel, so it fails silently).
 - When the L lens is present in scan results during a G2 connection, the app automatically opens the L auxiliary connection and enables both the `5402` CCCD on `5450` and the `6402` CCCD. The L lens does not send commands.
 
-### 3.2 AA frame (`protocol/G2Frame.kt`)
+### 3.2 AA frame (`g2/frame.ts`)
 
 ```
 offset  size  field
@@ -362,7 +363,7 @@ Cmd constants (from the official schema, `EvenHubCmd`):
 
 #### App Even AI flow (mock responses)
 
-1. When G2 is ready, send `CONFIG(voiceSwitch=0, streamSpeed=1, duplexMode=0, streamEnable=1, autoExitTimeoutS=30)` → enables local "Hey Even" voice wake on the glasses. Firmware 2.5.0.14's `SVC_EvenAIWakeup` refuses a codec wake (source 1) while `voice_switch` is 1 and accepts it while 0, so 0 means wake on and 1 means wake off; the Kotlin reference app in `examples/android` still sends 1.
+1. When G2 is ready, send `CONFIG(voiceSwitch=0, streamSpeed=1, duplexMode=0, streamEnable=1, autoExitTimeoutS=30)` → enables local "Hey Even" voice wake on the glasses. Firmware 2.5.0.14's `SVC_EvenAIWakeup` refuses a codec wake (source 1) while `voice_switch` is 1 and accepts it while 0, so 0 means wake on and 1 means wake off.
 2. When the glasses send `CTRL WAKE_UP` or the user presses "Call Hey Even (mock)" in the UI, start the session:
    - increment `sessionId`, send `CTRL(WAKE_UP, triggerSource=1, displayLayer=1)` (in UI mock mode),
    - if no EvenHub page exists, create one and send `AudioCtrCmd(AudoFuncEn=1)`,
@@ -423,7 +424,7 @@ Cmd constants (from the official schema, `EvenHubCmd`):
 | `0xC4/0xC5/0xC6` | File service | START/DATA/EXPORT implementation, official notification/whitelist pipeline |
 | `0xE0` | EvenHub | Cmd 0..23 + image streaming/IMU/menu/audio |
 
-- For field, direction, and flow details, see [`rebuild-guide.md`](../implementation/rebuild-guide.md) 4.3 and each `EvenProtocols.kt`/`EvenServicesProto.kt`. Official notifications now use the **efs_transmit file notification** as the primary path rather than the EvenHub overlay, and the overlay is a fallback on failure. `NotificationDataPackage` control is sent with the actual command id (0/1/2/3/4/161).
+- For field, direction, and flow details, see [`rebuild-guide.md`](../implementation/rebuild-guide.md) 4.3 and each `even-protocols.ts`/`even-services-proto.ts`. Official notifications now use the **efs_transmit file notification** as the primary path rather than the EvenHub overlay, and the overlay is a fallback on failure. `NotificationDataPackage` control is sent with the actual command id (0/1/2/3/4/161).
 
 ### 3.9 Behavior measured on firmware 2.5.0.14
 
@@ -541,7 +542,7 @@ offset size field
 | Vivo state / test open | health 1 | vivo 9 (wire 8) | 35→1 / 40→2 | notify 0 | none / 7B response |
 | Sport state | sport 2 | sportState 10 (wire 9) | 34→0 | notify 0 | response minimum 6B |
 
-- Health/sport requests use the builders in `R1HealthProtocol.kt`, and `daySelectorPayload(dayIndex)` is a 4B little-endian selector. The wire combinations for test open/close, daily/all-day/forceAwake, and sport control are all listed in the table above.
+- Health/sport requests use the builders in `r1-health-protocol.ts`, and `daySelectorPayload(dayIndex)` is a 4B little-endian selector. The wire combinations for test open/close, daily/all-day/forceAwake, and sport control are all listed in the table above.
 - **Firmware handler comparison (2.5.0.0005)**: based on the 19 entries in the health module table `0x9EE74`, daily/point/measure accept only status `0x00`, and test-open/close/vivo and sleep force-awake accept only **status `0x02` (bit1=1, bit0=0)**. The app sends these with status `0x02`. With `0x00` the ring stays silent. **There are no handlers for temperature cmdWire 3 or sportRunCtrl/Data (cmd 7/8)** (no response), HRV measure (sub 3) is a no-op, and the sport module has only one entry, `sportState` (cmdWire 9/sub 0). reportEnable (`cmd 0x7F/sub 1`) updates only RAM `0x20006844` without an ACK. For details, see [r1-protocol-handlers.md](../firmware/r1-protocol-handlers.md) chapter 4.
 - The full `cmdWire`/`subWire` tables are in [gomore.md](gomore.md) chapter 1; for health v2 response parsing, see section 4.5 below and [gomore.md](gomore.md) chapter 2.
 
@@ -570,7 +571,7 @@ Commands observed in the legacy 15B capture (historical record):
 
 ```
 GATT ready (BAE80001/0012/0013, MTU 247)
- → Android SMP bonding (createBond + awaitBond; the user accepts the OS confirmation dialog)
+ → Android SMP bonding (up to 25 s; the user accepts the OS confirmation dialog)
  → pairAuthInit(seq, payload=01)                 [v2 system subWire 8]
  → 120ms → healthSettingsStatus(seq)             [system subWire 14; formerly config1Get]
  → 90ms  → systemSettingsStatus(seq)             [system subWire 15; formerly config2Get]
@@ -581,8 +582,8 @@ GATT ready (BAE80001/0012/0013, MTU 247)
       → if status==1, automatically send setAlgoKey(subWire 12) with the local pkey (GoMore local built-in)
 ```
 
-- If G2 is not ready yet, `linkToGlasses` is sent later in `g2RingBindJob` after G2 is ready.
-- On `linkToGlasses` success, the R1 address/name is stored in `SettingsStore.pairedRingAddress/Name`.
+- If G2 is not ready yet, send `linkToGlasses` after G2 becomes ready.
+- On `linkToGlasses` success, store the R1 address/name. The example app keeps them under `ownership` in `tools_settings.json`.
 - The G2-side `ringMac` used in G2 `DevCfg RING_INFO`/`UNPAIR(dev=RING)` and G2Setting dominantHand uses the reversed MAC. The v2 `linkToGlasses` payload is 12B: G2 R MAC reversed 6B + G2 L MAC reversed 6B. The official app `BleRing1SystemHostMac.isComplete` proceeds with `toBytes()`/`advStart` only when both R and L parse as 6B, and the R1 firmware subWire 0x0a handler also rejects payloads shorter than 12B with an ack error.
 - Android SMP bonding is actual BLE security (LE Secure Connections), and `pairAuth` is a local app-level handshake after that. No Even server, account, or internet is required.
 - The legacy capture sequence (pairAuth `08 0d 3f 01 01` → config1/2 `0e/0f 0c` → timeSync `05 12` → hrvInit `04 18`) is kept only for decoder compatibility.
@@ -639,17 +640,17 @@ Common payload format (length ≥13):
 
 ## 5. Debug ADB BLE bridge (shared app connection)
 
-During debugging and feature development, the PC can **share the app's existing G2 R/L and R1 GATT connections** to observe packets and protocol traffic in real time and inject raw bytes. `debug/AdbBleBridge.kt` opens a JSON-lines TCP server on `127.0.0.1:8765` (configurable), and `EvenBleController` supplies app connections/traffic through the `Host` interface (`bridgeSnapshot/bridgeConnections/bridgeLogs/bridgeSendRaw`) and `emitBridgeTraffic()`. It does not create a separate `BluetoothGatt` session, so it does not conflict with the app's normal connection.
+During debugging and feature development, the PC can **share the app's existing G2 R/L and R1 GATT connections** to observe packets and protocol traffic in real time and inject raw bytes. The `even-adb-bridge` module opens a JSON-lines TCP server on `127.0.0.1:8765` (configurable), and `adb-bridge.ts` answers each line from the app session's live links. It does not create a separate GATT connection, so it does not conflict with the app's normal connection.
 
 ### 5.1 Enabling and disabling
 
 1. Connect G2 R/L and R1 in the app UI first.
 2. Turn on the **Tools tab → ADB BLE bridge (debug)** switch, or use an adb broadcast:
    ```bash
-   adb shell am broadcast -n com.even.kotlin/.debug.BleBridgeControlReceiver \
-       -a com.even.kotlin.DEBUG_BLE_BRIDGE_START --ei port 8765
-   adb shell am broadcast -n com.even.kotlin/.debug.BleBridgeControlReceiver \
-       -a com.even.kotlin.DEBUG_BLE_BRIDGE_STOP
+   adb shell am broadcast -n com.oddrealities.example/expo.modules.evenadbbridge.BleBridgeControlReceiver \
+       -a com.oddrealities.example.DEBUG_BLE_BRIDGE_START --ei port 8765
+   adb shell am broadcast -n com.oddrealities.example/expo.modules.evenadbbridge.BleBridgeControlReceiver \
+       -a com.oddrealities.example.DEBUG_BLE_BRIDGE_STOP
    ```
 3. Forwarding and checking:
    ```bash
@@ -668,7 +669,7 @@ During debugging and feature development, the PC can **share the app's existing 
   - `g2_left` (`g2_l`, `g2l`, `left`): G2 L auxiliary connection, write `…5401`, notify `…5402`, raw notify `…6402` (6450 service)
   - `r1` (`ring`): R1 ring, write `BAE80012`, notify `BAE80013`
 - Each `connections` entry includes `role, aliases, label, address, name, ready, connected, stage, mtu, serviceUuid, writeUuid, notifyUuid, rawNotifyUuid`. Disconnecting in the app removes the entry.
-- `send` does not create a new connection; it sends raw bytes through the existing `BleGattClient.write()`. To preserve ordering with the app, `g2` serializes with `g2SendMutex`, `g2_left` with `g2LeftSendMutex`, and `r1` with `ringSendMutex`. The response comes after `onCharacteristicWrite` completes; if the app's 800ms write timeout closes the connection, it returns `write_failed`.
+- `send` does not create a new connection; it sends raw bytes through the live link's own write queue, which keeps them in order with the app's writes. The response comes after the write completes; if the 800ms write timeout closes the connection, it returns `write_failed`.
 
 ### 5.3 `traffic` events (packet debugging)
 
@@ -679,20 +680,18 @@ During debugging and feature development, the PC can **share the app's existing 
  "summary":"svc=0x80 sync=12 pkt=1/1 len=7 syncBoth=true"}
 ```
 
-`emitBridgeTraffic()` call sites:
+Every write and notification on a live link emits one event, before reassembly:
 
-| Direction | role | Location | Target |
+| Direction | role | Channel | Contents |
 |---|---|---|---|
-| TX | `g2` | `sendG2()` each AA frame | settings/EvenHub/EvenAI/heartbeat/notifications, etc. |
-| TX | `g2` | `g2SendRaw()` / `send g2` | console/bridge raw |
-| RX | `g2` | `g2Listener.onGattNotification()` | original AA frame before reassembly |
-| RX | `g2_left` | `g2LeftListener.onGattRawNotification()` | 205B LC3 microphone packet (every packet) |
-| RX | `g2_left` | `g2LeftListener.onGattNotification()` | L lens notification |
-| TX | `r1` | `ringSend()` each packet | pairAuth/config/timeSync/HRV/link/health |
-| TX | `r1` | `send r1` (console `ringSendRaw` goes through `ringSend`) | raw |
-| RX | `r1` | `handleRingNotification()` | all R1 packets (including parse failures) |
+| TX | `g2` | `…5401` | each AA frame the app or `send g2` writes |
+| RX | `g2` | `…5402` | each AA frame as received |
+| RX | `g2_left` | `…6402` | every 204/205B LC3 microphone packet |
+| RX | `g2_left` | `…5402` | L lens notification |
+| TX | `r1` | `BAE80012` | pairAuth/config/timeSync/HRV/link/health and `send r1` |
+| RX | `r1` | `BAE80013` | all R1 packets (including parse failures) |
 
-The `summary` field contains G2 AA (`svc/sync/pkt/flags/len/crc`), R1 (`ring seq/flags/cmd/sub/payload`), G2 L mic (`mic marker/seq/len`), and raw (`raw N B`, `bridge raw N B`) summaries. The `logs` command returns the app's recent `LogEntry` (`time, dir, tag, summary, hex`) newest first. For detailed protocol and CLI usage, see [`adb-ble-bridge.md`](adb-ble-bridge.md).
+The `summary` field contains G2 AA (`svc/sync/pkt/flags/len/crc`), R1 (`ring seq/flags/cmd/sub/payload`), G2 L mic (`mic marker/seq/len`), and raw (`raw N B`, `bridge raw N B`) summaries. The `logs` command returns the app's recent log entries (`time, dir, tag, summary, hex`) newest first. For detailed protocol and CLI usage, see [`adb-ble-bridge.md`](adb-ble-bridge.md).
 
 ### 5.4 Limitations
 
@@ -706,31 +705,32 @@ The `summary` field contains G2 AA (`svc/sync/pkt/flags/len/crc`), R1 (`ring seq
 
 ```
 [Sample notification UI] ─┐
-                          ├─► EvenBleController.dispatchNotification()
-[Android NotificationListenerService]
-  (NotificationForwardService)
-    - exclude group summaries and empty notifications
-    - ignore own package and system packages
-    - extract title/body/subtitle/app label/time
+                          ├─► NotificationsController (features/tools)
+[EvenNotificationListenerService]
+  (modules/even-notifications)
+    - capture posted/removed events
+    - emit live and queue for JS to drain
                 │
-                ├─ notification use off → ignore
+                ├─ notification use or forwarding off → ignore
+                ├─ own package, system packages, group summary, empty text → ignore
                 ├─ do-not-disturb option on + system filter != ALL → skip
+                ├─ same key and same text → keep the current msg_id
                 ├─ issue msg_id (32-bit cycle, new id when content changes)
-                ├─ update recent notification list (max 12) state
-                └─ G2 connected + auto-display + EvenAI inactive →
+                ├─ update recent notification list (max 12)
+                └─ G2 ready + auto-display + EvenAI inactive →
                       efs_transmit file notification (ANDROID_MSG_JSON_NOTIFICATION)
-                        - only on failure, G2 EvenHub "Notification · App name" overlay fallback
-                        - auto g2EvenHubClose() after durationSec
+                        - only on failure, G2 EvenHub "Notifications · App name" overlay
+                        - the overlay closes after durationSec
 ```
 
-- **Android access**: `NotificationForwardService` declares the `BIND_NOTIFICATION_LISTENER_SERVICE` permission and an intent-filter in the manifest as a `NotificationListenerService`. It works after the user allows system notification access and enables "Forward Android notifications to glasses" in the Tools tab.
-- **Binder thread handling**: service callbacks are not on the main thread, so `forwardAndroidNotification`/`dismissForwardedNotification` switch to the main looper to update state.
-- **Update/delete**: when content changes under the same `sbn.key`, update with a new msg_id and close the previous G2 overlay. When a notification is removed, `dismissForwardedNotification` closes the G2 overlay. "Clear list" empties both the recent list and the forwarded key/msg_id map.
-- **G2 official path**: `sendNotificationFileLocked` uploads a type 1 `ANDROID_MSG_JSON_NOTIFICATION` JSON file to the `user/notify_whitelist.json` path (newlines replaced with `|`). It falls back to the EvenHub overlay only on failure. During an EvenAI session, the overlay does not cover the AI screen.
-- **Whitelist/settings**: after G2 is ready, sends `NotificationControl` (cmd 1) → `WhitelistCtrl` (cmd 3) → whitelist JSON upload → `WhitelistChk` (cmd 4, CRC32) in order, and resends once on FILE_INEXIST/FAIL.
+- **Android access**: the listener service declares `BIND_NOTIFICATION_LISTENER_SERVICE`. It works after the user allows system notification access and enables forwarding in the Tools tab.
+- **Delivery**: the native module emits each event live and also queues it, because JS may not be running. JS handles events in sequence order, skips those it already handled and acknowledges the rest, so no event is shown twice.
+- **Update/delete**: when content changes under the same notification key, use a new msg_id and close the previous G2 overlay. When a notification is removed, close its overlay. Clearing the list empties both the recent list and the key/msg_id map.
+- **G2 official path**: upload a type 1 `ANDROID_MSG_JSON_NOTIFICATION` JSON file to the `user/notify_whitelist.json` path (newlines replaced with `|`). Fall back to the EvenHub overlay only on failure. During an EvenAI session, the overlay does not cover the AI screen.
+- **Whitelist/settings**: send `NotificationControl` (cmd 1) → `WhitelistCtrl` (cmd 3) → whitelist JSON upload → `WhitelistChk` (cmd 4, custom CRC-32C) in order, and resend the file once on FILE_INEXIST/FAIL. A complete companion sends these after G2 is ready; the example app sends them when a notification setting or the whitelist changes.
 - **EFS upload**: the firmware checks the custom CRC-32C (`FUN_0048A310`, poly `0x1EDC6F41`, init 0) and the exact file size. See [g2-ota-security.md](../firmware/g2-ota-security.md) chapter 4 for the reply sequence.
-- **Auto-close/do-not-disturb**: the G2 overlay closes automatically after `durationSec`, and a new notification cancels the previous timer. When `avoidDisturb` is enabled, transmission is skipped when the system `NotificationManager.currentInterruptionFilter != INTERRUPTION_FILTER_ALL`.
-- **G2 notification settings (NotificationDataPackage 0x04)**: the full `eNotificationCommandId` values are `0 NONE_COMMAND, 1 NOTIFICATION_CTRL, 2 NOTIFICATION_IOS, 3 NOTIFICATION_WHITELIST_CTRL, 4 NOTIFICATION_WHITELIST_CHK, 161 NOTIFICATION_COMM_RSP`, and `eWhitelistCheckStatus` is `0 UNKNOWN_STATUS, 1 FILE_INEXIST, 2 CHECK_SUCCESS, 3 CHECK_FAIL`. Actual transmissions use `1 NOTIFICATION_CTRL`, `3 NOTIFICATION_WHITELIST_CTRL`, `4 NOTIFICATION_WHITELIST_CHK`, and `161 NOTIFICATION_COMM_RSP`. For detailed JSON/packet layouts, see [`rebuild-guide.md`](../implementation/rebuild-guide.md) 4.3 File service and `EfsTransmitProto.kt`, `NotificationFileJson.kt`.
+- **Auto-close/do-not-disturb**: the G2 overlay closes automatically after `durationSec`, and a new notification cancels the previous timer. When `avoidDisturb` is enabled, transmission is skipped when the system interruption filter is not `INTERRUPTION_FILTER_ALL`.
+- **G2 notification settings (NotificationDataPackage 0x04)**: the full `eNotificationCommandId` values are `0 NONE_COMMAND, 1 NOTIFICATION_CTRL, 2 NOTIFICATION_IOS, 3 NOTIFICATION_WHITELIST_CTRL, 4 NOTIFICATION_WHITELIST_CHK, 161 NOTIFICATION_COMM_RSP`, and `eWhitelistCheckStatus` is `0 UNKNOWN_STATUS, 1 FILE_INEXIST, 2 CHECK_SUCCESS, 3 CHECK_FAIL`. Actual transmissions use `1 NOTIFICATION_CTRL`, `3 NOTIFICATION_WHITELIST_CTRL`, `4 NOTIFICATION_WHITELIST_CHK`, and `161 NOTIFICATION_COMM_RSP`. For detailed JSON/packet layouts, see [`rebuild-guide.md`](../implementation/rebuild-guide.md) 4.3 File service and `efs-transmit-proto.ts`, `notification-file-json.ts`.
 
 ---
 
@@ -747,7 +747,7 @@ The `summary` field contains G2 AA (`svc/sync/pkt/flags/len/crc`), R1 (`ring seq
                                ├─ G2 L auxiliary GATT (5402 + 6402 CCCD) → wait for raw mic
                                └─ G2 RING_INFO (if an R1 address exists)
 [EVEN R1 connection: offline pairing]
-  └─ R1 GATT (createBond requests SMP bonding + awaitBond 25s) → pairAuth(v2 system subWire 8, payload `01`; legacy capture `080d 3f0101`) → health/system settings status(subWire 14/15) → timeSync(subWire 5) → HRV init(subWire 4)
+  └─ R1 GATT (SMP bonding, up to 25s) → pairAuth(v2 system subWire 8, payload `01`; legacy capture `080d 3f0101`) → health/system settings status(subWire 14/15) → timeSync(subWire 5) → HRV init(subWire 4)
        → if G2 is ready, G2 RING_INFO + linkToGlasses×2 (v2 system subWire 10, R/L MAC reversed 6B+6B=12B)
        → linkedToGlasses=true, save pairedRing
 [Operation]
@@ -758,15 +758,15 @@ The `summary` field contains G2 AA (`svc/sync/pkt/flags/len/crc`), R1 (`ring seq
 ### 7.2 Fully offline pairing (no official app or internet)
 
 - **No pairing prerequisites**: the app's `startOfflinePairing()` finds the G2 right (R) lens and R1 by BLE scan and connects to both automatically. The official app, account, server, and internet are not required at any step.
-- **G2**: `DevCfg AUTH(secAuth=1, phoneType=4)` → `PIPE_ROLE_CHANGE(RIGHT)` → `TIME_SYNC` → `CFG_REQ` → ready. If the L lens is also scanned, the L auxiliary GATT (6450/6402) connects automatically.
-- **R1**: `createBond()` requests Android SMP bonding and `awaitBond(25s)` waits for completion (requires accepting the system pairing confirmation dialog). Then pairAuth (v2 system subWire 8, payload `01`; legacy `080d 3f0101`) → health/system settings status → timeSync → hrvInit → G2 `RING_INFO` + linkToGlasses (R/L MAC reversed 12B) ×2.
+- **G2**: `DevCfg AUTH(secAuth=1, phoneType=4)` → `PIPE_ROLE_CHANGE(RIGHT)` → `TIME_SYNC` → `CFG_REQ` → ready. If the L lens is also scanned, connect the L auxiliary GATT (6450/6402). The example app connects it from the Devices screen.
+- **R1**: `ensureBond` requests Android SMP bonding and waits up to 25 s for completion (requires accepting the system pairing confirmation dialog). Then pairAuth (v2 system subWire 8, payload `01`; legacy `080d 3f0101`) → health/system settings status → timeSync → hrvInit → G2 `RING_INFO` + linkToGlasses (R/L MAC reversed 12B) ×2.
 - **Unpairing**: G2 DevCfg UNPAIR(GLASSES)/RESTORE_FACTORY + remove OS bonding + delete saved device; R1 `removeBond()` + delete saved address/name + G2 UNPAIR(dev=RING, reversed MAC). All of this completes locally.
 - The GoMore pkey is an algorithm license rather than authentication, so it is not required for pairing; activation is attempted with the local built-in pkey (no server/API). ESDK is enterprise-only and unused.
 
 ### 7.3 Disconnect/unpair
 
 - **G2 user disconnect**: close G2/auxiliary L connections, cancel jobs, set R1 `linkedToGlasses=false` (the R1 connection itself is kept).
-- **G2 unpair**: send `DevCfg UNPAIR(dev=GLASSES)` + delete the last device information in `SettingsStore`.
+- **G2 unpair**: send `DevCfg UNPAIR(dev=GLASSES)` + remove the OS bond + delete the stored last device.
 - **G2 factory reset/quick restart**: `DevCfg RESTORE_FACTORY(cmd13, field12)` / `QUICK_RESTART(cmd15, field14)` respectively.
 - **G2 authentication retry**: repeat from Auth through pipe role/time synchronization/settings request.
 - **R1 local unpair**: delete saved R1 address/name, send `UNPAIR(dev=RING, ringMac=reversed)` if G2 is connected, disconnect R1 BLE and reset state. It is not automatically rebound on the next G2 connection.
@@ -780,21 +780,15 @@ The `summary` field contains G2 AA (`svc/sync/pkt/flags/len/crc`), R1 (`ring seq
 | Account/login | Even cloud account | **Not used** (no account, token, or login UI/gate) | - |
 | Translation | server translation | local sample dictionary without an account (ko↔en/ja/zh) + fallback | `MockBackend.translate` |
 | Weather/calendar | weather/calendar API | Seoul 22°C clear + 3 sample schedules | `MockBackend.weather/calendar` |
-| Notes | cloud note sync | local note list CRUD + glasses display | `MockBackend.sampleNotes`, controller |
+| Notes | cloud note sync | local note list CRUD + glasses display | `MockBackend.sampleNotes`, `features/tools` |
 | Quicklist | cloud quicklist | local to-do list add/toggle + glasses display | `MockBackend.sampleQuicklist` |
-| Even AI/ASR | WebSocket AI + ASR server | same protocol, response is `buildMockAiReply` | `EvenAiProto`, controller |
-| R1 pairAuth | pairDelete (firmware only) | SMP bonding + pairAuth (0x01); GoMore is a non-authentication health algorithm license, so v2 `getAlgoKeyStatus`/`setAlgoKey` + automatic local built-in pkey + RAW storage/local data ([`gomore.md`](gomore.md)); `pairDelete` is v2 subWire 19, `deleteRingInfo` is wire 132 (`[0x02]` SET) | `RingProtocol`, controller |
+| Even AI/ASR | WebSocket AI + ASR server | same protocol, response is a local mock | `EvenAiProto`, `features/even-ai` |
+| R1 pairAuth | pairDelete (firmware only) | SMP bonding + pairAuth (0x01); GoMore is a non-authentication health algorithm license, so v2 `getAlgoKeyStatus`/`setAlgoKey` + automatic local built-in pkey + RAW storage/local data ([`gomore.md`](gomore.md)); `pairDelete` is v2 subWire 19, `deleteRingInfo` is wire 132 (`[0x02]` SET) | `RingProtocol`, `features/health` |
 | G2 notification file | efs_transmit JSON file | official JSON file transmission + EvenHub fallback on failure | `EfsTransmitProto`, `NotificationFileJson` |
 | G2 NotificationControl | 0x04 control | sent with actual command id | `NotificationProto` |
-| Firmware update | server/app OTA | G2 2.5.1.12 / R1 2.5.1.0007 SHA-pinned packages, fetched on demand | `EvenOta`, `G2OtaProto`, `R1DfuProto`, `FirmwareUpdater` |
+| Firmware update | server/app OTA | G2 2.5.1.12 / R1 2.5.1.0007 SHA-pinned packages, fetched on demand | `EvenOta`, `G2OtaProto`, `R1DfuProto`, `features/health/firmware` |
 
-`SettingsStore` keys (SharedPreferences `even_kotlin_prefs`):
-
-- `last_name`, `last_address`, `last_family`
-- `notif_enabled`, `notif_auto_display`, `notif_duration_sec`, `notif_avoid_disturb`, `notif_forward_incoming`
-- `notif_whitelist_apps`, `notif_whitelist_disabled`
-- `paired_ring_address`, `paired_ring_name`
-- `gomore_local_enabled`, `gomore_local_pkey`, `gomore_local_activated_at`, `gomore_raw_export_path`, `gomore_ready_export_path`
+The files the example app stores are listed in [rebuild-guide.md](../implementation/rebuild-guide.md) chapter 9.
 
 ---
 
@@ -811,65 +805,33 @@ The `summary` field contains G2 AA (`svc/sync/pkt/flags/len/crc`), R1 (`ring seq
 | G2 EvenHub heartbeat | 5-second interval while a page is open |
 | G2 Setting response | magic→tag tracking, log + re-request default settings on reject flag |
 | G2 write failure | stop that transmission, reflect in status/log |
-| R1 write | `ringSendMutex` + BLE write await, failure log |
-| Android notification | deliver to main looper, new msg_id on content change, close G2 overlay on delete |
+| R1 write | serialized per link + BLE write await, failure log |
+| Android notification | bounded queue of 64, oldest dropped first; new msg_id on content change; close G2 overlay on delete |
 
 ---
 
 ## 10. Verification, tests, and limitations
 
-### 10.1 Unit tests (84 in the baseline run, all passing)
+### 10.1 Unit tests
 
-19 test files / 84 `@Test` methods:
-
-- `Crc16Test`: CCITT-FALSE vectors.
-- `G2FrameTest`: AA header/fragmentation/reassembly/CRC error/231B split.
-- `G2ProtoTest`: protobuf negative varint, DevCfg Auth/TimeSync/Heartbeat, RingInfo/Unpair explicit 0, G2Setting report/response/Info echo.
-- `EvenHubTest`: create/text/shutdown/heartbeat, input events, ack success codes (field 6/10/12/15, etc.), AudioCtr field18/19, IMU field22/23, menu field25/26.
-- `EvenAiProtoTest`: CTRL/ASK/ANALYSE/REPLY/EVENT/HEARTBEAT/CONFIG round trips, code point splitting, VAD/HOME/HISTORY/SKILL/agent.
-- `EvenHubImageTest`: 4bpp BMP header/palette/tile/fragment/page layout.
-- `EvenServicesProtoTest`: Note direction/Quicklist/Health/Prompt/Terminal/Dashboard/Menu layout.
-- `EfsTransmitProtoTest`: START 93B/chunk/response, notification/whitelist JSON/CRC/UTC date.
-- `RingProtocolTest`: legacy capture hex vectors (pairAuth/linkToGlasses/timeSync/config1/config2/hrvInit), v2 CRC/encoding/decoding/module-specific cmdWire, GoMore 64B pkey verification, health push/firmware/serial, reversed MAC helper, linkToGlasses 12B (R/L), settings status 12B layout, deleteRingInfo wire132 SET.
-- `GoMoreLocalTest`: local pkey determinism/priority, immediate health data, RAW merge/ACK exclusion/epoch ordering, ready JSON/control character escaping, RAW storage/export/clear.
-- `GoMoreDemoTest`: service demo/R1 v2 health commands and parsers.
-- `MockBackendTest`: translation dictionary/fallback/zh/AI/dictation/conversation summary, briefing/quicklist format.
-- `DeviceClassifierTest`: G2/R1 name/left-right/pair key, G1 name is UNKNOWN (unsupported).
-- `EvenOtaTest`: CRC32C vectors, full latest 2.5.0.14 EVENOTA verification, tamper rejection.
-- `G2OtaProtoTest`: CRC16 golden frame, 232B split, ACK fixture.
-- `R1DfuProtoTest`: DFU payload/response/SELECT parsing/packet splitting.
-- `MiniJsonTest`: ADB BLE bridge request parsing/serialization/error handling.
-- `G2MicCodecTest`: LC3 frame splitting/PCM state.
-- `DashboardExtLayoutTest`: layout protobuf/hash/fragments.
-
-For test execution results and the full list, see [`testing-and-verification.md`](../operations/testing-and-verification.md) chapter 2.
+The suites and what each one verifies are in [`testing-and-verification.md`](../operations/testing-and-verification.md) chapter 2. Appendix B vectors are asserted byte for byte in `packages/protocol/tests`.
 
 ### 10.2 Emulator verification
 
-- Installed the debug APK on Android 16 (API 36) AVD `even_test` successfully.
-- Verified rendering of 8 tabs (Devices/Status/AI/Apps/Tools/Settings/Console/Info), with no FATAL exceptions.
-- ADB BLE bridge ping/status/connections/logs/send error/monitor/STOP smoke passed.
-- No physical BLE hardware, so G2/R1 physical device communication and OTA/DFU verification were not performed.
+- The [headless emulator](../../../apps/emulator/README.md) runs the original G2 and R1 firmware, and the example app's action matrix checks every app action on raw bridge evidence.
+- It has no radio, so G2/R1 physical device communication, OS bonding and OTA/DFU were not verified.
 
 ### 10.3 Unimplemented items and limitations
 
 - No physical G2/R1 hardware BLE communication or OTA/DFU validation (no BLE adapter in the environment). 2.5.0.14 has hardwareValidated=false in the archive.
 - Even AI HISTORY/SKILL protocol and UI implemented (page request/item/end, skill UI model, confirm/cancel/timeout/suggestion events). The actual AI/ASR/translation/weather servers are mocks; GoMore/health runs with a local built-in engine + R1 RAW without a server/API.
-- R1 health v2 commands and frame parsing, locally built-in sleep/sport/HRV/SpO2/skin temperature/heart rate time series usable immediately at app start, and RAW persistent storage/analysis/export implemented. The daily/sleep/point/allDay byte layouts are fully analyzed ([r1-health.md](r1-health.md)); some example parsers remain raw/best-effort. `pairDelete` is documented in firmware docs with only the wire confirmed, and `phoneStatus` is not in the v2 enum.
+- R1 health v2 commands and frame parsing, time series built from received frames, and RAW persistent storage/analysis/export implemented. The daily/sleep/point/allDay byte layouts are fully analyzed ([r1-health.md](r1-health.md)); some parsers remain raw/best-effort. `pairDelete` is documented in firmware docs with only the wire confirmed, and `phoneStatus` is not in the v2 enum.
 - The full Quicklist/Notification/DevCfg/Conversate enum values were confirmed from objs.txt (Appendix A.2). Some commandId enums such as Teleprompt/Transcribe/Navigation/Onboarding/Logger/Tracepoint/DashboardExt still lack names in AOT, so they keep the default 0 fallback and field-based detection. Quicklist foreground commandIds (`4 FOREGROUND_CONTROL, 5 FOREGROUND_ASR_RESULT, 6 FOREGROUND_RESULT`) and action/outcome values are also confirmed, but the example keeps only the parser.
 - DashboardExt widget editing/layout upload implements the full protocol flow; physical device response validation is not possible (no BLE in the environment).
 - R1 v2/GoMore was verified with blutter asm + own round-trip tests, and comparison against real captures is unverified ([`gomore.md`](gomore.md)).
-- 1000B `pt_ota` separation, ESDK public key/message/status, and the EFS START 93B firmware layout were confirmed (the EFS firmware custom CRC-32C vs app IEEE CRC-32 and the `fileSize+2` mismatch are ISSUES). G2 `eHealthSleepState` (0 UNKNOWN,1 AWAKE,2 ASLEEP) and R1 `BleRing1SleepStageType` (0 awake,1 rem,2 light,3 deep) are confirmed. For the R1 sleep payload, the builder writes `[2]=0` initial value, `[4..7]` stage ratio, `[10..11]` timezone, and second-unit time; the score writer/app unit difference is unconfirmed. Firmware temperature internal unit was confirmed as 0.001°C, and sleep body_temp is converted at 0.01°C. For details, see [knowledge/docs/firmware/](../firmware/README.md).
+- 1000B `pt_ota` separation, ESDK public key/message/status, and the EFS START 93B firmware layout were confirmed (the firmware needs the custom CRC-32C and the exact file size, which `EfsTransmitProto` sends). G2 `eHealthSleepState` (0 UNKNOWN,1 AWAKE,2 ASLEEP) and R1 `BleRing1SleepStageType` (0 awake,1 rem,2 light,3 deep) are confirmed. For the R1 sleep payload, the builder writes `[2]=0` initial value, `[4..7]` stage ratio, `[10..11]` timezone, and second-unit time; the score writer/app unit difference is unconfirmed. Firmware temperature internal unit was confirmed as 0.001°C, and sleep body_temp is converted at 0.01°C. For details, see [knowledge/docs/firmware/](../firmware/README.md).
 - The official app cloud API path/auth catalog is in [`cloud-api.md`](../reference/cloud-api.md), and the health architecture is in [`gomore.md`](gomore.md) 3.1.
 - For the full detailed list, see [`rebuild-guide.md`](../implementation/rebuild-guide.md) chapter 12 and [`firmware-ota.md`](firmware-ota.md) chapter 6.
-
-### 10.4 Final verification results
-
-- `./gradlew --no-daemon testDebugUnitTest` passed 84 tests with 0 failures.
-- `./gradlew --no-daemon assembleDebug` generated the debug APK.
-- `./gradlew --no-daemon lintDebug` reported 0 errors (33 warnings, 6 hints).
-- AVD `even_test` (API 36, headless/swiftshader) installation, 8-tab rendering, switching 12 sections in the `Apps` tab, and no FATAL logs were confirmed.
-- Detailed procedure/checklist: [`testing-and-verification.md`](../operations/testing-and-verification.md).
 
 ---
 
@@ -928,37 +890,42 @@ For test execution results and the full list, see [`testing-and-verification.md`
 
 ---
 
-## Appendix C. Implementation file map (based on `examples/android/`)
+## Appendix C. Implementation file map
+
+Paths in the first group are under `packages/protocol/src`.
 
 | File | Role |
 |---|---|
-| `protocol/Proto.kt` | custom protobuf wire writer/reader (varint/fixed64/bytes/double, `*Always`) |
-| `protocol/Crc16.kt` | CRC-16/CCITT-FALSE |
-| `protocol/G2Frame.kt` | AA frame encoder/decoder/reassembly |
-| `protocol/G2Proto.kt` | DevCfg (auth/ring info/unpair/heartbeat/time), G2Setting (InfoFromApp/Report/Respond) |
-| `protocol/EvenHubProto.kt` | EvenHub Cmd 0..23, container/text/image/audio/IMU/menu/event/ack codes |
-| `protocol/EvenAiProto.kt` | EvenAI packet builder/parser, UTF-8 code point splitting |
-| `protocol/EvenProtocols.kt` | Translate/AudioReport/Note/Quicklist/Health/SyncInfo/ModuleConfig/Notification/RingRelay/GlassesCase/GenericDataPackage/G2ServiceCatalog |
-| `protocol/EvenServicesProto.kt` | Teleprompt/Navigation/Transcribe/Conversate/Dashboard/Menu/Terminal/Onboarding/Logger/Tracepoint/DashboardExt |
-| `protocol/EvenHubImage.kt` | 4bpp BMP encoder/ARGB→tile/fragment/sample |
-| `protocol/EfsTransmitProto.kt` | efs_transmit START/DATA/EXPORT/CRC/chunk |
-| `protocol/NotificationFileJson.kt` | notification/whitelist JSON/UTC date/app list |
-| `protocol/EvenOta.kt` | EVENOTA parser/CRC32C/internal preamble/SHA pin |
-| `protocol/G2OtaProto.kt` | G2 OTA AA-0x21 envelope/opcode/ACK |
-| `protocol/R1DfuProto.kt` | R1 Nordic DFU constants/payload/response |
-| `protocol/RingProtocol.kt` | R1 frame/command/push/firmware/serial/reversed MAC/algoKey |
-| `ble/FirmwareGatt.kt`, `ble/FirmwareUpdater.kt` | GATT for firmware, G2 OTA/R1 DFU runner |
-| `ble/BleGattClient.kt` | GATT connection/dual CCCD/MTU/serialized writes/timeouts/raw notify |
-| `ble/EvenBleController.kt` | scan/session/settings/EvenHub/EvenAI/microphone/R1/notification/pairing/mock flow + shared bridge Host/traffic tap |
-| `debug/AdbBleBridge.kt` | localhost JSON-lines bridge (shares app G2/R1 connections, traffic events, raw send) |
-| `debug/MiniJson.kt` | dependency-free JSON parser/serializer |
-| `debug/BleBridgeControlReceiver.kt` | start/stop bridge via adb broadcast |
-| `../../tools/adb_ble_bridge.py` | host CLI (status/connections/send/logs/monitor) |
-| `mock/MockBackend.kt` | local mock (translation/weather/schedule/notes/quicklist/AI/dictation/conversation summary, no account) |
-| `data/SettingsStore.kt` | local persistence |
-| `notify/NotificationForwardService.kt` | Android NotificationListenerService |
-| `ui/screens/*` | Devices/Status/AI/Apps/Tools/Settings/Console/Info UI (including `GlassAppsScreen.kt` 12 sections) |
-| `../../docs/protocols/firmware-ota.md`, `../../docs/implementation/rebuild-guide.md` | firmware/offline authentication/OTA/DFU, app rebuild guide |
+| `g2/proto.ts` | custom protobuf wire writer/reader (varint/fixed64/bytes/double, `*Always`) |
+| `g2/crc16.ts`, `byte/crc32.ts` | CRC-16/CCITT-FALSE, IEEE CRC-32, custom CRC-32C |
+| `g2/frame.ts` | AA frame encoder/decoder/reassembly |
+| `g2/g2-proto.ts` | DevCfg (auth/ring info/unpair/heartbeat/time), G2Setting (InfoFromApp/Report/Respond) |
+| `g2/even-hub-proto.ts` | EvenHub Cmd 0..23, container/text/image/audio/IMU/menu/event/ack codes |
+| `g2/even-hub-image.ts` | 4bpp BMP encoder/ARGB→tile/fragment/sample |
+| `g2/even-ai-proto.ts` | EvenAI packet builder/parser, UTF-8 code point splitting |
+| `g2/even-protocols.ts` | Translate/AudioReport/Note/Quicklist/Health/SyncInfo/ModuleConfig/Notification/RingRelay/GlassesCase/GenericDataPackage/G2ServiceCatalog |
+| `g2/even-services-proto.ts` | Teleprompt/Navigation/Transcribe/Conversate/Dashboard/Menu/Terminal/Onboarding/Logger/Tracepoint/DashboardExt |
+| `g2/dashboard-ext-layout.ts` | DashboardExt layout file, hash, fragments, firmware limits |
+| `g2/efs-transmit-proto.ts` | efs_transmit START/DATA/EXPORT/CRC/chunk |
+| `g2/notification-file-json.ts` | notification/whitelist JSON/UTC date/app list |
+| `g2/even-ota.ts`, `g2/g2-ota-proto.ts` | EVENOTA parser/CRC-32C/internal preamble/SHA pin, OTA AA-0x21 envelope/opcode/ACK |
+| `dfu/r1-dfu-proto.ts`, `dfu/r1-init-packet.ts` | R1 Nordic DFU constants/payload/response, signed init packet |
+| `ring/ring-protocol.ts`, `ring/ring-v2-codec.ts` | R1 frame/command/push/firmware/serial/reversed MAC/algoKey |
+| `ring/r1-health-protocol.ts` | R1 v2 health/sport commands and parsing |
+| `gomore/gomore-local.ts`, `gomore/gomore-raw-store.ts` | local pkey, health data, RAW TSV |
+| `debug/mini-json.ts`, `mock/mock-backend.ts` | bridge JSON, local mock services |
+
+| File | Role |
+|---|---|
+| `packages/react-native/src/ble-plx-transport.ts` | GATT connection/notifications/MTU/serialized writes/timeouts/bonding |
+| `packages/react-native/src/session/` | scan, links, G2 and R1 session sequences, request matching, traffic tap |
+| `packages/lc3/` | G2 microphone LC3→PCM |
+| `apps/example-react-native/src/features/health/firmware/` | G2 OTA and R1 DFU runners |
+| `apps/example-react-native/src/features/{even-ai,g2-apps,health,tools}/` | feature flows and local mocks |
+| `apps/example-react-native/modules/even-notifications/` | Android notification listener |
+| `apps/example-react-native/modules/even-adb-bridge/`, `src/features/tools/adb-bridge.ts` | localhost JSON-lines bridge and its commands |
+| `knowledge/tools/adb_ble_bridge.py` | bridge host CLI (status/connections/send/logs/monitor) |
+| [`firmware-ota.md`](firmware-ota.md), [`rebuild-guide.md`](../implementation/rebuild-guide.md) | firmware/offline authentication/OTA/DFU, app rebuild guide |
 
 ### Evidence sources
 
@@ -967,4 +934,18 @@ For test execution results and the full list, see [`testing-and-verification.md`
 - `../../specs/proto/proto_enums.json` (original `pp.txt` is a blutter artifact) for enums and strings
 - public reference repository `g2-kit-unofficial` (`ble/ring.ts`, `ble/ring.test.ts`, `ble/audio.ts`, `ble/docs/*`; [external-repos.md](../reference/external-repos.md)) for G2/R1 capture verification
 - public reference repository `G2CC` for G2 AA/EvenHub reference ([external-repos.md](../reference/external-repos.md))
+- names in the official app's Dart code that lead to each layout in the disassembly:
+
+| Topic | Official name | What it settled |
+|---|---|---|
+| AA frame | `even_ble_transport.dart` `EvenBleTransport`, `service_id_def.pb.dart` | header fields, SID enum |
+| EFS file service | `ble_g2_cmd_service_file_ext.dart`, `even_ble_file_package.dart` (`fromSendBytes`, `fromExportBytes`) | START/DATA/EXPORT framing. The START serializer `_getSendMetaData` is in the undumped `dart:mixin_deduplication` library, so the 93-byte layout comes from the firmware and the G2CC capture |
+| Notification files | `android_notification_forwarding_service.dart`, `home_controller.dart`, `notify_white_list.dart` | notification and whitelist JSON shapes |
+| DashboardExt | `DashboardLayoutConfigSyncToGlassHelper.syncDashboardLayoutConfigOwned` | upload order, cmd 0 to 7 |
+| EvenHub | `APP_REQUEST_*_SUCCESS` | success codes: create page 0, image 4, rebuild 6, text 8, shutdown 10, heartbeat 12 |
+| Notes | `proto_note_ex.dart`, `NoteOsCommand` | command ids in each direction |
+| R1 frame | `BleRing1Model` (`_statusByte`, `_calculateRing1Crc16`), `calculateTransSyncId` | status byte, CRC-16/IBM (poly 0xA001, init 0xFFFF), serial id that grows by one per request |
+| R1 health and sport | `BleRing1CmdHealthExt`, `BleRing1SportExt`, `fromBytes` of `BleRing1Health*` and `BleRing1Sport*` | command tables and payload layouts |
+| R1 system info | `BleRing1SystemInfo.fromBytes` | 34-byte NUL-padded ASCII block |
+
 - Ghidra output for `libehpk`, `libmmkv`, and `libeven` must remain outside the repository.

@@ -82,7 +82,7 @@ export class AdbBridgeController {
     bridge.send(clientId, reply);
   }
 
-  /** Same transitions and log lines as the Kotlin controller's bridge listener. */
+  /** Publishes the bridge state and logs each start, stop, failure and client change. */
   private applyState(state: AdbBridgeState): void {
     const previous = this.core.state.bleBridge;
     this.core.update((current) => ({ ...current, bleBridge: state }));
@@ -120,7 +120,7 @@ export class AdbBridgeController {
   }
 }
 
-/** Shares the session's live links, logs and write path, like the Kotlin EvenBleController bridge hooks. */
+/** Shares the session's live links, logs and write path. */
 function createSessionBridgeHost(core: FeatureCore): BridgeHost {
   const host = core.host;
 

@@ -125,7 +125,7 @@ The Android 16 emulator and iOS 27.3 simulator both showed disconnected left, ri
 
 ### Health migration and schema coverage
 
-Use `GoMoreLocal.buildObservedHealth` for received frames. Missing readings, calories and average heart rate remain null. The previous `buildOfflineHealth` method remains a Kotlin-compatible demo with generated sleep, workouts and fallback measurements. Its JSON preserves historical golden bytes. Do not use it to report observations.
+Use `GoMoreLocal.buildObservedHealth` for received frames. Missing readings, calories and average heart rate remain null. The previous `buildOfflineHealth` method remains a demo with generated sleep, workouts and fallback measurements. Do not use it to report observations.
 
 The Example separates `go_more_raw.hardware.tsv`, `go_more_raw.renode.tsv` and `go_more_raw.unknown.tsv`. It leaves the legacy `go_more_raw.tsv` in place without importing it because the original transport is unknown. Keep that file private. The current history starts with frames received under the selected transport.
 

@@ -190,7 +190,7 @@ export interface HealthFirmwareActions {
   cancelG2Ota(): Promise<void>;
   startR1Dfu(address?: string): Promise<void>;
   cancelR1Dfu(): Promise<void>;
-  /** Cancels both transfers and returns them to idle, like Kotlin clearOtaState. */
+  /** Cancels both transfers and returns them to idle. */
   resetFirmwareState(): Promise<void>;
   disposeHealthFirmware(): Promise<void>;
 }

@@ -47,7 +47,7 @@ describe('MiniJsonTest', () => {
     expect(MiniJson.parse('9007199254740991')).toBe(Number.MAX_SAFE_INTEGER);
   });
 
-  it('preserves Kotlin real text through exact parse and stringify roundtrips', () => {
+  it('preserves real-number text through exact parse and stringify roundtrips', () => {
     const cases = [
       ['1.0', '1.0'],
       ['-0.0', '-0.0'],

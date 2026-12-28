@@ -1,4 +1,4 @@
-import { type DeepPartial, isKotlinBlank } from './codec-helpers.js';
+import { type DeepPartial, isBlank } from './codec-helpers.js';
 
 export interface WhitelistApp {
   id: string;
@@ -36,7 +36,7 @@ const DEFAULT_APPS: ReadonlyArray<WhitelistApp> = [
   { id: 'com.android.even_sms', name: 'Messages' },
   { id: 'com.google.android.gm', name: 'Gmail' },
   { id: 'com.kakao.talk', name: 'KakaoTalk' },
-  { id: 'com.even.kotlin.sample', name: 'Even Kotlin' },
+  { id: 'com.oddrealities.example.sample', name: 'Odd Realities' },
 ];
 
 function floorDiv(value: bigint, divisor: bigint): bigint {
@@ -134,13 +134,13 @@ export class NotificationFileJson {
   }
 
   static parseWhitelistApps(raw: string | null): WhitelistApp[] | null {
-    if (raw === null || isKotlinBlank(raw)) return null;
+    if (raw === null || isBlank(raw)) return null;
     const result: WhitelistApp[] = [];
     for (const line of raw.split(/\r\n|\n|\r/)) {
       const parts = line.split('\t');
       const id = parts[0];
       const name = parts[1];
-      if (parts.length >= 2 && id !== undefined && name !== undefined && !isKotlinBlank(id)) {
+      if (parts.length >= 2 && id !== undefined && name !== undefined && !isBlank(id)) {
         result.push({ id, name });
       }
     }

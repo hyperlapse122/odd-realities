@@ -59,7 +59,7 @@ export interface G2AppsExternalActions {
   readonly clearOtaState?: () => void | Promise<void>;
 }
 
-/** Legacy-named action surface over the G2AppsOwner, used by AppsScreen section components. */
+/** Action surface over the G2AppsOwner, used by AppsScreen section components. */
 export interface G2AppsPresenterActions {
   readonly g2TranslateSetLanguagePair: (pair: string) => void;
   readonly g2TranslateControl: (cmd: number) => Promise<void> | void;

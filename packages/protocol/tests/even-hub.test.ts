@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeUtf8, encodeUtf8 } from '../src/byte/utf8.js';
 import { EvenHubCmd, EvenHubProto } from '../src/g2/even-hub-proto.js';
 import { ProtoReader, ProtoWriter } from '../src/g2/proto.js';
+import { encodeHex } from '../src/hex.js';
 import { requireAt, requireValue } from './helpers.js';
 
 describe('EvenHubTest', () => {
@@ -416,5 +417,73 @@ describe('EvenHubPortableCoverage', () => {
     expect(empty.sysEvent).toBeNull();
     expect(empty.isSuccess).toBe(false);
     expect(encodeUtf8(decodeUtf8(encodeUtf8('ok')))).toEqual(Uint8Array.of(0x6f, 0x6b));
+  });
+
+  it('lays out an image page with three image containers', () => {
+    const payload = EvenHubProto.createImagePage(
+      'Gallery • 1',
+      [
+        { x: 0, y: 32, width: 288, height: 128, id: 10, name: 'hero' },
+        { x: 288, y: 32, width: 288, height: 128, id: 11, name: 'side' },
+        { x: 144, y: 160, width: 288, height: 96, id: 12, name: 'lower' },
+      ],
+      10001,
+      7,
+      42,
+    );
+    expect(encodeHex(payload).toLowerCase()).toBe(
+      '0800102a1a7108041a290800100018c00420202800300038004002480152036e61765801620d47616c6c6572' +
+      '7920e280a2203122120800102018a002208001280a32046865726f221308a002102018a002208001280b3204' +
+      '73696465221408900110a00118a0022060280c32056c6f77657228914e3807',
+    );
+  });
+
+  it('sends a compressed raw image fragment', () => {
+    const payload = EvenHubProto.imageRawData(
+      51,
+      12,
+      'tile-1',
+      77,
+      4096,
+      1,
+      2,
+      1536,
+      Uint8Array.of(0xde, 0xad, 0xbe, 0xef, 0x00, 0x7f),
+    );
+    expect(encodeHex(payload).toLowerCase()).toBe('080310332a1e080c120674696c652d31184d2080202801300238800c4206deadbeef007f');
+  });
+
+  it('nests menu sub-items and omits an absent checked index', () => {
+    const payload = EvenHubProto.createMenuPage(
+      'Menu\nEx',
+      [
+        {
+          name: 'News',
+          itemId: 101,
+          position: 0,
+          subItems: [
+            { name: 'World', itemId: 201 },
+            { name: 'Tech', itemId: 202 },
+          ],
+          checkedIndex: 1,
+        },
+        { name: 'Health', itemId: 102, position: 1, subItems: [], checkedIndex: null },
+        {
+          name: 'Apps',
+          itemId: 103,
+          position: 2,
+          subItems: [{ name: 'Notes', itemId: 301 }],
+          checkedIndex: 0,
+        },
+      ],
+      10002,
+      9,
+      11,
+    );
+    expect(encodeHex(payload).toLowerCase()).toBe(
+      '0800100b1a7b08011a230800100018c004202c2800300038004004480152036e6176580162074d656e750a45' +
+      '78324d0a230a044e65777310651800220a0a05576f726c6410c90122090a045465636810ca0128010a0c0a06' +
+      '4865616c7468106618010a180a044170707310671802220a0a054e6f74657310ad02280028924e3809',
+    );
   });
 });

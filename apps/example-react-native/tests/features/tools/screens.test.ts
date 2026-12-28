@@ -13,7 +13,7 @@ import { createHarness, FakeNotificationCapability, settle } from './harness';
 interface ParityAction {
   readonly testID: string;
   readonly tab: string;
-  readonly legacyHandler: string;
+  readonly handler: string;
 }
 
 const screenFiles: Readonly<Record<'tools' | 'settings' | 'console', string>> = {
@@ -32,7 +32,7 @@ describe('Tools/Settings/Console screen contracts', () => {
     for (const [tab, file] of Object.entries(screenFiles)) {
       const source = readFileSync(resolve(root, file), 'utf8');
       for (const action of parity.actions.filter((entry) => entry.tab === tab)) {
-        expect(source, `${tab}:${action.legacyHandler}`).toContain(action.testID);
+        expect(source, `${tab}:${action.handler}`).toContain(action.testID);
       }
       expect(source).toContain("from './ui'");
       expect(source).toContain('features/tools/contract');

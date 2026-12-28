@@ -113,7 +113,7 @@ describe('JVM numeric semantics', () => {
     expect(() => formatFixedDecimal(Number.POSITIVE_INFINITY, 2)).toThrow(/non-finite/);
   });
 
-  it('matches Kotlin toInt and roundToInt saturation', () => {
+  it('saturates integer conversion and rounding at the int32 range', () => {
     expect(doubleToInt(Number.NaN)).toBe(0);
     expect(doubleToInt(1.9)).toBe(1);
     expect(doubleToInt(-1.9)).toBe(-1);

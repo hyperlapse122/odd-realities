@@ -45,7 +45,7 @@ const EXPECTED: Readonly<Record<keyof G2AppsExternalActions, readonly [readonly 
 };
 
 describe('Apps delegated actions', () => {
-  it('binds all 26 delegated Apps actions to the owner action the Kotlin controller ran', async () => {
+  it('binds all 26 delegated Apps actions to its owner action', async () => {
     const calls: string[] = [];
     const external = createAppsDelegatedActions(recordingOwners(calls));
     expect(Object.keys(external).sort()).toEqual(Object.keys(EXPECTED).sort());
