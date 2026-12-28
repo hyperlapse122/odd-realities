@@ -84,8 +84,10 @@ tooling changes need a changeset when they change a published SDK package.
    package archives and exact peer installation locally. Merge the release PR
    and wait for SDK CI on main to pass.
 4. Create and push one signed `v`-prefixed batch tag at the tested main tip.
-   Use a unique tag such as `v2026.12.24-1`. The tag identifies the release
-   batch. Package versions come from their manifests.
+   Use a unique SemVer tag such as `v0.1.0-next.2` or `v0.1.0`. Calendar
+   versions are forbidden, even when they parse as SemVer. Increment the
+   prerelease number for each preview in the series. The tag identifies the
+   release batch. Package versions come from their manifests.
    Run `gh api --paginate repos/{owner}/{repo}/releases --jq '.[] | select(.draft == false) | .tag_name' > /tmp/sdk-tags`
    and `python3 scripts/sdk_release.py --tag <tag> --published /tmp/sdk-tags` to inspect the batch before
    dispatching **Release SDK** on that tag.
