@@ -32,6 +32,11 @@ jobs:
           distribution: temurin
           java-version: 17
       - if: matrix.language == 'java-kotlin' || matrix.language == 'swift'
+        uses: ./.github/actions/native-cache
+        with:
+          platform: ${{ matrix.language == 'swift' && 'ios' || 'android' }}
+          app: codeql
+      - if: matrix.language == 'java-kotlin' || matrix.language == 'swift'
         run: pnpm build
       - uses: github/codeql-action/init@v4
         with:

@@ -89,7 +89,7 @@ grep -q EvenLc3Module apple.json
 grep -q EvenLc3Module android.json
 if [[ ${BUILD_ANDROID:-0} == 1 ]]; then
   CI=1 pnpm exec expo prebuild --no-install --platform android
-  (cd android && ./gradlew :app:assembleDebug :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=4)
+  (cd android && ./gradlew --build-cache :app:assembleDebug :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=4)
 fi
 if [[ ${BUILD_IOS:-0} == 1 ]]; then
   CI=1 pnpm exec expo prebuild --no-install --platform ios
