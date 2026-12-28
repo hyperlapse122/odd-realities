@@ -111,6 +111,8 @@ jobs:
       - uses: ./.github/actions/workspace
       - run: pnpm build
       - run: pnpm --filter @hyperlapse122/odd-realities-emulator typecheck
+      - uses: ./.github/actions/sccache
+        continue-on-error: true
       - run: cargo test --locked -p even-emulator-core -p even-emulator-bridge --lib
       - run: cargo test --locked -p even-emulator-core --test independent_schema
   emulator-prebuilds:
