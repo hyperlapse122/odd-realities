@@ -3,7 +3,7 @@ import { SessionProvider, useSessionContext } from '../../src/session-provider';
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { createEvenLc3 } from '../../modules/even-lc3/src/even-lc3';
+import { createEvenLc3 } from '@hyperlapse122/odd-realities-lc3/pure';
 import { createAppCompanionSession } from '../../src/app-session';
 import type { AppFeatureOwners } from '../../src/features/app-features';
 import {

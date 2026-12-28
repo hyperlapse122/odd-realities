@@ -5,8 +5,8 @@ dest=$(mktemp -d)
 echo "Consumer directory $dest"
 python3 scripts/sdk_release.py | node --input-type=module -e '
   import { readFileSync } from "node:fs";
-  const { protocol, "react-native": reactNative } = JSON.parse(readFileSync(0, "utf8"));
-  console.log(JSON.stringify({ protocol, "react-native": reactNative }));
+  const { protocol, lc3, "react-native": reactNative } = JSON.parse(readFileSync(0, "utf8"));
+  console.log(JSON.stringify({ protocol, lc3, "react-native": reactNative }));
 ' >"$dest/packages.json"
 if [[ ${FROM_REGISTRY:-0} != 1 ]]; then
   while read -r directory; do
@@ -49,7 +49,8 @@ JSON
 cat >index.ts <<'TS'
 import {evenDiscovery, evenBond} from '@hyperlapse122/odd-realities-react-native';
 import {DeviceClassifier} from '@hyperlapse122/odd-realities-protocol';
-export const bindings = {evenDiscovery, evenBond, DeviceClassifier};
+import {evenLc3} from '@hyperlapse122/odd-realities-lc3';
+export const bindings = {evenLc3, evenDiscovery, evenBond, DeviceClassifier};
 TS
 sed -n '/^```ts$/,/^```$/{ /^```/d; p; }' "$root/README.md" >>index.ts
 cat "$root/scripts/consumer-native.ts" >>index.ts
@@ -84,6 +85,8 @@ pnpm exec expo-modules-autolinking resolve --platform android --json >android.js
 grep -q EvenDiscoveryModule apple.json
 grep -q EvenDiscoveryModule android.json
 grep -q EvenBondModule android.json
+grep -q EvenLc3Module apple.json
+grep -q EvenLc3Module android.json
 if [[ ${BUILD_ANDROID:-0} == 1 ]]; then
   CI=1 pnpm exec expo prebuild --no-install --platform android
   (cd android && ./gradlew :app:assembleDebug :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=4)

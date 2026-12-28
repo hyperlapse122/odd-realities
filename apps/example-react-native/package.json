@@ -15,6 +15,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@hyperlapse122/odd-realities-lc3": "workspace:*",
     "@expo/metro-runtime": "~59.0.3",
     "@expo/ui": "~59.0.6",
     "@hyperlapse122/odd-realities-protocol": "workspace:*",

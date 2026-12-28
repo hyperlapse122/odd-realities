@@ -12,7 +12,7 @@ const protocol = '@hyperlapse122/odd-realities-protocol';
 const native = '@hyperlapse122/odd-realities-react-native';
 const emulator = '@hyperlapse122/odd-realities-emulator';
 
-function releaseFixture(t, { legacyEmulator = false } = {}) {
+function releaseFixture(t, { legacyEmulator = false, legacyLc3 = false } = {}) {
   const cwd = mkdtempSync(join(tmpdir(), 'odd-sdk-release-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const run = (cmd, ...args) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
@@ -45,7 +45,7 @@ function releaseFixture(t, { legacyEmulator = false } = {}) {
     return JSON.parse(run('python3', 'scripts/sdk_release.py', '--tag', name, '--published', 'published.txt'));
   }
 
-  for (const folder of ['.changeset', 'scripts', 'packages/protocol', 'packages/react-native', 'apps/emulator']) {
+  for (const folder of ['.changeset', 'scripts', 'packages/protocol', 'packages/react-native', 'packages/lc3', 'apps/emulator']) {
     mkdirSync(join(cwd, folder), { recursive: true });
   }
   for (const path of ['.changeset/config.json', 'pnpm-workspace.yaml', 'package.json', 'scripts/sdk_release.py']) {
@@ -61,6 +61,7 @@ function releaseFixture(t, { legacyEmulator = false } = {}) {
     write(path, JSON.stringify(data, null, 2) + '\n');
     write(`packages/${pkg}/CHANGELOG.md`, `# ${data.name}\n\n## 0.0.1\n\n- Initial preview.\n`);
   }
+  if (!legacyLc3) write('packages/lc3/package.json', JSON.stringify({ name: '@hyperlapse122/odd-realities-lc3', version: '0.0.1' }));
   const emulatorPath = 'apps/emulator/package.json';
   const emulatorManifest = JSON.parse(readFileSync(join(root, emulatorPath), 'utf8'));
   emulatorManifest.version = '0.0.1';
@@ -208,4 +209,20 @@ test('The first public emulator preview versions and releases independently from
   sdk.tag('v2026.12.28-2');
   assert.deepEqual(Object.keys(sdk.plan('v2026.12.28-2').packages), ['emulator']);
   assert.equal(sdk.manifest('emulator').version, '0.0.2-next.1');
+});
+
+test('The first LC3 preview is selected when the previous tag predates the decoder package', t => {
+  const sdk = releaseFixture(t, { legacyLc3: true });
+  const name = '@hyperlapse122/odd-realities-lc3';
+  sdk.write('packages/lc3/package.json', JSON.stringify({ name, version: '0.0.0' }));
+  sdk.changeset('pre', 'enter', 'next');
+  sdk.note({ [name]: 'minor' }, 'Publish the Expo decoder.');
+  sdk.changeset('version');
+  sdk.tag('v0.1.0-next.1');
+  assert.deepEqual(sdk.plan('v0.1.0-next.1').packages, {
+    lc3: {
+      name, version: '0.1.0-next.0', directory: 'packages/lc3',
+      archive: 'hyperlapse122-odd-realities-lc3-0.1.0-next.0.tgz',
+    },
+  });
 });

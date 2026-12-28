@@ -209,7 +209,32 @@ Set `EVEN_G2_DUAL_FIRMWARE=1` or pass `g2DualFirmware: true` to the emulator con
 
 In dual mode the modeled phone connects to both controllers and subscribes to the left firmware's microphone CCCD at ATT handle `0x0865`. Firmware notifications on value handle `0x0864` are exposed as `g2_l` / `6450` / `6402` wire events. Shell and PCM injection accept `lens: "left"` to target the left board. Left Renode captures are in the session's `left/` subdirectory. `inject` with `phone_disconnected` ends the phone link of the lens that `lens` names, or of both without it; the next phone write connects again.
 
-The `renode_g2_dual` integration test opens an EvenHub page, enables audio, and checks that a 205-byte wire payload matches the complete left-firmware ATT notification after EM9305 SPI reassembly. It checks transport integrity without evaluating decoded audio.
+The `renode_g2_dual` integration test opens an EvenHub page, enables audio, and checks the 205-byte wire payloads against the complete left-firmware ATT notifications after EM9305 SPI reassembly.
+
+### Synthetic speech capture
+
+With Renode, the cached G2 2.5.0.14 firmware, eSpeak NG, and FFmpeg, run from the repository root:
+
+```sh
+work=$(mktemp -d)
+phrase='The quick brown fox jumps over the lazy dog.'
+espeak-ng -v en-us -s 155 -w "$work/source.wav" "$phrase"
+ffmpeg -v error -i "$work/source.wav" -ac 1 -ar 16000 -c:a pcm_s16le -f s16le "$work/source.pcm"
+EVEN_G2_SPEECH_PCM="$work/source.pcm" EVEN_G2_SPEECH_PACKETS="$work/wire-packets.bin" \
+  cargo test --locked -p even-emulator-core --test renode_g2_dual \
+  capture_left_mic_speech -- --ignored --exact --nocapture
+```
+
+The test injects one to four seconds of 16 kHz mono PCM16LE through the left I2S0 DMA hook. It verifies each notification against the firmware capture and saves the original 205-byte values in arrival order, with no delimiters. Pass each complete value to the platform decoder and keep one decoder open for the stream.
+
+For an objective host check, install a C compiler and `uv`, and have the faster-whisper `small` model cached locally. Pass `--model /path/to/model` to use a local model directory.
+
+```sh
+uv run scripts/lc3-speech-check.py "$work/source.pcm" "$work/wire-packets.bin" \
+  "$work/decoded.wav" --phrase "$phrase"
+```
+
+The checker decodes through the LC3 package's C core and requires zero concealed frames, waveform correlation of at least 0.90 after alignment, and matching source and decoded transcripts. It prints the decoded PCM SHA-256 for comparison against platform output. This exercises one controlled English utterance through the emulated lens and native decoder.
 
 ## Remaining boundaries
 

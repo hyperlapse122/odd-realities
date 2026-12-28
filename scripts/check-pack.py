@@ -39,6 +39,15 @@ def check(path):
         sdk = manifest['name'] == records['react-native']['name']
         emulator = manifest['name'] == records['emulator']['name']
         expected = next((record for record in records.values() if record['name'] == manifest['name']), None)
+        lc3 = manifest['name'] == records['lc3']['name']
+        lc3_files = set()
+        if lc3:
+            directory = Path(__file__).resolve().parent.parent / expected['directory']
+            paths = subprocess.check_output(['git', 'ls-files', '-z', '--', 'cpp/', 'android/src/main/', 'ios/'],
+                                            cwd=directory)
+            lc3_files = {'package/' + path.decode() for path in paths.split(b'\0') if path}
+            lc3_files.update({'package/EvenLc3.podspec', 'package/expo-module.config.json',
+                              'package/android/build.gradle', 'package/cpp/liblc3/LICENSE'})
         if expected is None:
             raise ValueError('unexpected package')
         emulator_assets = set()
@@ -52,7 +61,7 @@ def check(path):
             addon = emulator and member.name in prebuilds
             if not member.isfile() or not (re.fullmatch(common, member.name) or
                                           sdk and re.fullmatch(native, member.name)
-                                          or addon or member.name in emulator_assets
+                                          or member.name in lc3_files or addon or member.name in emulator_assets
                                           or emulator and member.name in emulator_docs):
                 raise ValueError(member.name)
             data = tar.extractfile(member).read()
@@ -83,6 +92,9 @@ def check(path):
             required.update(emulator_assets)
             required.update(emulator_docs)
         entries = {'.', './testing', './bridge'} if emulator else {'.', './transport'}
+        if lc3:
+            required.update(lc3_files)
+            entries = {'.', './pure'}
         if sdk:
             entries.update({'./session', './emulator'})
         if set(manifest['exports']) != entries:

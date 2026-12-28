@@ -106,6 +106,13 @@
       "evidence": "apps/emulator/CHANGELOG.md",
       "status": "unverified",
       "notes": "Preview release. Physical device compatibility remains unverified."
+    },
+    {
+      "component": "sdk-lc3",
+      "version": "0.1.0-next.0",
+      "evidence": "packages/lc3/README.md",
+      "status": "emulator-partial",
+      "notes": "Host, Android emulator and iOS simulator produced identical PCM for 71 dual-firmware G2 packets with synthetic speech. Physical G2 audio remains unverified."
     }
   ]
 }

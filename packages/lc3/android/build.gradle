@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.oddrealities.lc3'
+version = new groovy.json.JsonSlurper().parse(file('../package.json')).version
+
+android {
+  namespace "expo.modules.evenlc3"
+  ndkVersion rootProject.ext.ndkVersion
+
+  externalNativeBuild {
+    cmake {
+      path "src/main/cpp/CMakeLists.txt"
+    }
+  }
+
+  defaultConfig {
+    testInstrumentationRunner "expo.modules.evenlc3.EvenLc3Instrumentation"
+  }
+}

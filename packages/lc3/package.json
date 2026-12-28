@@ -1,0 +1,61 @@
+{
+  "name": "@hyperlapse122/odd-realities-lc3",
+  "version": "0.1.0-next.0",
+  "description": "Even G2 microphone LC3 decoder and Expo bindings",
+  "author": "Odd Realities contributors",
+  "homepage": "https://github.com/hyperlapse122/odd-realities",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "EvenLc3.podspec",
+    "expo-module.config.json",
+    "android/build.gradle",
+    "android/src/main",
+    "ios/*.swift",
+    "cpp",
+    "CHANGELOG.md",
+    "NOTICE.md",
+    "LICENSE",
+    "LICENSE-DOCS"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./pure": {
+      "types": "./dist/pure.d.ts",
+      "default": "./dist/pure.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "prepack": "pnpm run build"
+  },
+  "peerDependencies": {
+    "expo": "^59.0.7",
+    "expo-modules-core": "~59.0.5",
+    "react": "^19.3.0",
+    "react-native": "0.89.x"
+  },
+  "devDependencies": {
+    "expo": "catalog:",
+    "expo-modules-core": "~59.0.6",
+    "react": "catalog:",
+    "react-native": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hyperlapse122/odd-realities.git",
+    "directory": "packages/lc3"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

@@ -63,6 +63,14 @@ jobs:
       - uses: ./.github/actions/workspace
       - run: pnpm build
       - run: pnpm --filter @hyperlapse122/odd-realities-react-native test
+      - run: pnpm --dir packages/lc3 test
+      - run: node packages/lc3/scripts/verify-lc3.mjs host
+      - name: Reject a planted PCM hash mismatch
+        run: |
+          if PLANT_FAILURE=1 node packages/lc3/scripts/verify-lc3.mjs host >control.log 2>&1; then
+            exit 1
+          fi
+          grep -F 'PLANT_FAILURE control failed as expected' control.log
       - run: pnpm --filter @odd-realities/example typecheck
       - run: pnpm --filter @odd-realities/example test
       - run: pnpm --filter @odd-realities/example parity:check
@@ -153,6 +161,7 @@ jobs:
             xcrun simctl boot "$sim_id"
           fi
           xcrun simctl bootstatus "$sim_id" -b
+          IOS_SIM_UDID="$sim_id" node ../../../packages/lc3/scripts/verify-lc3.mjs ios
           xcrun simctl install "$sim_id" "$app"
           xcrun simctl launch "$sim_id" com.oddrealities.example
       - if: always()

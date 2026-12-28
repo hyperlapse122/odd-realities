@@ -18,26 +18,7 @@ fn first_request(mut wire: &[u8]) -> Option<[u8; 2]> {
     None
 }
 
-#[test]
-fn paired_firmware_exchanges_uart_and_delivers_left_mic_notifications() {
-    let label = "G2 dual firmware";
-    let Some(bundle) = common::g2_bundle_fixture(label) else {
-        return;
-    };
-    let config = EmulatorConfig {
-        g2_bundle: Some(bundle),
-        g2_delay_patch: true,
-        g2_dual_firmware: true,
-        ..Default::default()
-    };
-    let Some(renode) = config.find_renode() else {
-        common::skip_or_fail(format!("{label}: Renode executable not found"));
-        return;
-    };
-    let dir = create_private_temp_dir("g2-pair").unwrap();
-    let mut adapter = G2ExecutorAdapter::new(&config, &renode, &dir).unwrap();
-    adapter.start().unwrap();
-
+fn authorize_phone(adapter: &mut G2ExecutorAdapter) {
     let auth = hex_to_bytes("080410651a0408011004").unwrap();
     let auth = frame::encode_single(&auth, 0x80, 0, 247, 1, 1, 2).unwrap();
     let replies = adapter.send_wire("g2_r", &auth).unwrap();
@@ -46,18 +27,9 @@ fn paired_firmware_exchanges_uart_and_delivers_left_mic_notifications() {
             && frame::parse_frame(value)
                 .is_ok_and(|f| f.payload.starts_with(&[0x08, 0x04, 0x10, 0x65]))
     }));
+}
 
-    let wear = std::fs::read_to_string(dir.join("uart1.txt")).unwrap();
-    assert!(wear.contains("recv sensor data sync, role=1, state=2"));
-    assert!(wear.contains("recv sensor data sync, role=2, state=2"));
-    assert!(wear.contains("WEAR!!!"), "both sensors must confirm wear");
-
-    let right_uart = std::fs::read(dir.join("uart0.bin")).unwrap();
-    let left_uart = std::fs::read(dir.join("left/uart0.bin")).unwrap();
-    // TinyFrame assigns opposite high bits to the lens request IDs.
-    assert_eq!(first_request(&right_uart), Some([0x80, 0x00]));
-    assert_eq!(first_request(&left_uart), Some([0x00, 0x00]));
-    assert_eq!(adapter.runner.read_u32(0x40039F10).unwrap(), 0);
+fn open_left_mic(adapter: &mut G2ExecutorAdapter) {
     let page = serde_json::json!({
         "Cmd": 0, "MagicRandom": 7,
         "CreateMessage": {"ContainerTotalNum": 1, "TextObject": [{
@@ -86,6 +58,42 @@ fn paired_firmware_exchanges_uart_and_delivers_left_mic_notifications() {
         }),
         "{replies:?}"
     );
+}
+
+#[test]
+fn paired_firmware_exchanges_uart_and_delivers_left_mic_notifications() {
+    let label = "G2 dual firmware";
+    let Some(bundle) = common::g2_bundle_fixture(label) else {
+        return;
+    };
+    let config = EmulatorConfig {
+        g2_bundle: Some(bundle),
+        g2_delay_patch: true,
+        g2_dual_firmware: true,
+        ..Default::default()
+    };
+    let Some(renode) = config.find_renode() else {
+        common::skip_or_fail(format!("{label}: Renode executable not found"));
+        return;
+    };
+    let dir = create_private_temp_dir("g2-pair").unwrap();
+    let mut adapter = G2ExecutorAdapter::new(&config, &renode, &dir).unwrap();
+    adapter.start().unwrap();
+
+    authorize_phone(&mut adapter);
+
+    let wear = std::fs::read_to_string(dir.join("uart1.txt")).unwrap();
+    assert!(wear.contains("recv sensor data sync, role=1, state=2"));
+    assert!(wear.contains("recv sensor data sync, role=2, state=2"));
+    assert!(wear.contains("WEAR!!!"), "both sensors must confirm wear");
+
+    let right_uart = std::fs::read(dir.join("uart0.bin")).unwrap();
+    let left_uart = std::fs::read(dir.join("left/uart0.bin")).unwrap();
+    // TinyFrame assigns opposite high bits to the lens request IDs.
+    assert_eq!(first_request(&right_uart), Some([0x80, 0x00]));
+    assert_eq!(first_request(&left_uart), Some([0x00, 0x00]));
+    assert_eq!(adapter.runner.read_u32(0x40039F10).unwrap(), 0);
+    open_left_mic(&mut adapter);
     let audio_start = adapter.events.len();
     let pcm = [0x00, 0x24, 0x00, 0xdc].repeat(24_000);
     adapter
@@ -118,31 +126,122 @@ fn paired_firmware_exchanges_uart_and_delivers_left_mic_notifications() {
         "{left_hci}"
     );
 
-    let audio = adapter.events[audio_start..]
+    let packets: Vec<_> = left_mic_packets(&adapter, audio_start).collect();
+    assert!(
+        !packets.is_empty(),
+        "missing left firmware audio notification"
+    );
+    assert_firmware_mic_packets(&packets, &left_hci);
+
+    adapter.stop();
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+fn left_mic_packets(adapter: &G2ExecutorAdapter, since: usize) -> impl Iterator<Item = &str> {
+    adapter.events[since..]
         .iter()
-        .find(|event| {
+        .filter(|event| {
             event.kind == "wire_out"
                 && event.data["peer"] == "g2_l"
                 && event.data["service"] == "6450"
                 && event.data["characteristic"] == "6402"
         })
-        .expect("left firmware audio notification");
-    let payload = hex_to_bytes(audio.data["hex"].as_str().unwrap()).unwrap();
-    assert_eq!(payload.len(), 205);
-    assert!(
-        left_hci.lines().any(|line| {
-            line.strip_prefix("ACL_TX ")
-                .and_then(|hex| hex_to_bytes(hex).ok())
-                .is_some_and(|packet| {
-                    packet.get(9..12) == Some(&[0x1b, 0x64, 0x08])
-                        && packet.get(12..) == Some(payload.as_slice())
-                })
-        }),
-        "wire event must match the complete firmware ACL payload"
-    );
+        .map(|event| event.data["hex"].as_str().expect("hex in mic wire event"))
+}
 
-    adapter.stop();
-    std::fs::remove_dir_all(dir).unwrap();
+fn assert_firmware_mic_packets(packets: &[&str], left_hci: &str) {
+    let mut acl_payloads = left_hci.lines().filter_map(|line| {
+        let packet = hex_to_bytes(line.strip_prefix("ACL_TX ")?).ok()?;
+        (packet.get(9..12) == Some(&[0x1b, 0x64, 0x08])).then(|| packet[12..].to_vec())
+    });
+    for packet in packets {
+        let payload = hex_to_bytes(packet).unwrap();
+        assert_eq!(payload.len(), 205);
+        assert!(
+            acl_payloads.any(|captured| captured == payload),
+            "wire event must match the complete firmware ACL payload in capture order"
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires external synthetic PCM and writes a local packet capture"]
+fn capture_left_mic_speech() {
+    use std::io::Write;
+    use std::path::PathBuf;
+
+    let input = std::env::var_os("EVEN_G2_SPEECH_PCM").expect("set EVEN_G2_SPEECH_PCM");
+    let output = std::env::var_os("EVEN_G2_SPEECH_PACKETS").expect("set EVEN_G2_SPEECH_PACKETS");
+    let mut pcm = std::fs::read(input).expect("read 16 kHz mono PCM16LE");
+    assert!(
+        (32_000..=128_000).contains(&pcm.len()) && pcm.len() % 2 == 0,
+        "expected one to four seconds of 16 kHz mono PCM16LE"
+    );
+    const PCM_BYTES_PER_PACKET: usize = 1_600;
+    pcm.resize(
+        pcm.len().next_multiple_of(PCM_BYTES_PER_PACKET) + 3 * PCM_BYTES_PER_PACKET,
+        0,
+    );
+    let queued_bytes = pcm.len();
+    let expected_packets = queued_bytes / PCM_BYTES_PER_PACKET;
+
+    let mut config = common::g2_config("G2 dual speech capture").expect("G2 firmware and Renode");
+    config.g2_dual_firmware = true;
+    let dir = create_private_temp_dir("g2-speech").unwrap();
+    struct Cleanup(PathBuf);
+    impl Drop for Cleanup {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let _cleanup = Cleanup(dir.clone());
+    let mut adapter =
+        G2ExecutorAdapter::new(&config, &config.find_renode().unwrap(), &dir).unwrap();
+    adapter.start().unwrap();
+    authorize_phone(&mut adapter);
+    open_left_mic(&mut adapter);
+
+    let since = adapter.events.len();
+    adapter
+        .inject(
+            "mic_pcm",
+            &serde_json::json!({
+                "lens": "left", "path": "i2s0", "format": "pcm16le", "clear": true, "data": pcm,
+            }),
+        )
+        .unwrap();
+    let injection = adapter.events[since..]
+        .iter()
+        .find(|event| event.kind == "mic_injected" && event.data["peer"] == "g2_l")
+        .expect("left mic injection event");
+    assert_eq!(injection.data["hardware"]["queued_bytes"], queued_bytes);
+
+    let timeout_ms = queued_bytes / 32 + 1_000;
+    for _ in 0..timeout_ms.div_ceil(100) {
+        adapter.advance(100).unwrap();
+        adapter.pump_wire_out().unwrap();
+        if left_mic_packets(&adapter, since).count() >= expected_packets {
+            break;
+        }
+    }
+    let packets: Vec<_> = left_mic_packets(&adapter, since).collect();
+    assert!(
+        packets.len() >= expected_packets,
+        "received {} of at least {expected_packets} packets",
+        packets.len()
+    );
+    let left_hci = std::fs::read_to_string(dir.join("left/em9305_capture.log")).unwrap();
+    assert_firmware_mic_packets(&packets, &left_hci);
+
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&output)
+        .expect("create a new packet output file");
+    for packet in &packets {
+        file.write_all(&hex_to_bytes(packet).unwrap()).unwrap();
+    }
+    println!("Captured {} ordered 205-byte notifications", packets.len());
 }
 
 #[test]

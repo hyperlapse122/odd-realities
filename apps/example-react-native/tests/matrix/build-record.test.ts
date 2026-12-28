@@ -43,8 +43,9 @@ beforeEach(() => {
   write('mise.toml', '[tools]\nnode = "lts"\n');
   write('apps/example-react-native/README.md', '# Example\n');
   write('apps/example-react-native/src/features/health/README.md', '# Health\n');
-  write('apps/example-react-native/modules/even-lc3/tests/lc3.test.ts', 'test\n');
-  write('apps/example-react-native/modules/even-lc3/scripts/verify-lc3.mjs', 'export {};\n');
+  write('packages/lc3/cpp/even_lc3.c', 'int lc3 = 0;\n');
+  write('packages/lc3/tests/lc3.test.ts', 'test\n');
+  write('packages/lc3/scripts/verify-lc3.mjs', 'export {};\n');
   write('apps/example-react-native/scripts/native-evidence.mjs', "run('./gradlew', ['assembleRelease']);\n");
   write('apps/example-react-native/scripts/matrix-parallel.mjs', 'export {};\n');
   write('apps/example-react-native/e2e/android/smoke.py', 'pass\n');
@@ -80,6 +81,9 @@ describe('a kept Release build', () => {
     recordBuild();
     write('packages/protocol/index.ts', 'export const changed = 1;\n');
     expect(reusableBuild(recordPath, sourceFingerprint(repo))).toBeNull();
+    recordBuild();
+    write('packages/lc3/cpp/even_lc3.c', 'int lc3 = 1;\n');
+    expect(reusableBuild(recordPath, sourceFingerprint(repo))).toBeNull();
   });
 
   it('is stale once a catalog version, the root manifest or a tool version changes', () => {
@@ -111,8 +115,8 @@ describe('a kept Release build', () => {
     write('apps/example-react-native/artifacts/run.log', 'log\n');
     write('apps/example-react-native/README.md', '# Example app\n');
     write('apps/example-react-native/src/features/health/README.md', '# Health data\n');
-    write('apps/example-react-native/modules/even-lc3/tests/lc3.test.ts', 'changed\n');
-    write('apps/example-react-native/modules/even-lc3/scripts/verify-lc3.mjs', 'export const changed = 1;\n');
+    write('packages/lc3/tests/lc3.test.ts', 'changed\n');
+    write('packages/lc3/scripts/verify-lc3.mjs', 'export const changed = 1;\n');
     write('apps/example-react-native/scripts/matrix-parallel.mjs', 'export const changed = 1;\n');
     write('apps/example-react-native/e2e/android/smoke.py', 'print(1)\n');
     write('apps/example-react-native/parity/actions.json', '[{}]\n');
