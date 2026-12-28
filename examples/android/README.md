@@ -72,7 +72,7 @@ export GRADLE_USER_HOME="$HOME/.gradle"
 
 - `EvenOtaTest` reads the G2 bundle from the external firmware cache. When the cache is absent, those two fixture tests skip with an explicit absent-cache message; run `python3 knowledge/tools/update/fetch_firmware.py ensure --device g2 --version 2.5.1.12` to populate and verify the cache.
 
-- AGP 8.13.1 / Kotlin 2.2.20 / Compose BOM 2025.10.01 / Gradle 8.13 / compileSdk 36 / minSdk 28 / targetSdk 36
+- AGP 9.5.3 / Kotlin Compose plugin 2.5.0 / Compose BOM 2026.12.00 / Gradle 9.9.4 / compileSdk 37.2 / minSdk 28 / targetSdk 36
 - Baseline result: **84 tests, 0 failures**, `assembleDebug` succeeds. Test scope is chapter 2 of [testing-and-verification.md](../../knowledge/docs/operations/testing-and-verification.md).
 - Debug APK installed on an Android 16 (API 36) AVD `even_test`, and the 8 tabs and 12 app sections were confirmed to render. BLE and OTA/DFU on actual G2/R1 hardware are unverified because this environment has no adapter.
 - Use the NDK commands in chapter 3 of [testing-and-verification.md](../../knowledge/docs/operations/testing-and-verification.md) only when the liblc3 JNI must be rebuilt.

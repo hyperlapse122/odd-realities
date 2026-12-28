@@ -19,6 +19,9 @@ Generated files under `src/shared` are ignored. The installed SDK contains no
 example code. The background runtime loads the session after the first render.
 The example imports URL and indexing polyfills for PrimJS.
 
+The type check runs TypeScript 7 (`tsc`). The `typescript` alias provides the
+TypeScript 6 compiler API for `prepare-shared.mjs` and satisfies Rspeedy’s peer dependency.
+
 The emulator target uses the shared WebSocket transport. Start the
 [bridge](../emulator/docs/gatt-bridge.md) and use the URL reachable from
 the device. The Android debug host reads the string extras `emulatorUrl` and
