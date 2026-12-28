@@ -2,7 +2,7 @@ name: OddRealitiesLynx
 options:
   bundleIdPrefix: org.oddrealities
   deploymentTarget:
-    iOS: '13.0'
+    iOS: '15.0'
 targets:
   OddRealitiesLynx:
     type: application

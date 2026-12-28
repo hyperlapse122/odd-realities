@@ -1,7 +1,7 @@
 # iOS host
 
 This host embeds the Lynx bundle and registers the OddBle native module. It
-requires macOS, Xcode, XcodeGen, CocoaPods, and a physical iOS device with
+requires macOS, Xcode, XcodeGen, CocoaPods, and iOS 15 or later. Use a physical device with
 Bluetooth. Run the following from the repository root.
 
 ```sh
@@ -16,4 +16,4 @@ Choose a development team and run on the device. The app requests Bluetooth
 access when CoreBluetooth starts. iOS provides no public API for explicitly
 bonding or unbonding a peripheral. Pairing is managed by the system.
 
-The pod and host have not been built or exercised on iOS yet.
+The host and pod build for the iOS Simulator with Xcode 27.3. Bluetooth behavior on a physical device remains unverified.
