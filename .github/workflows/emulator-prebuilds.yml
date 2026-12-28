@@ -29,6 +29,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/workspace
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - uses: ./.github/actions/sccache
+        continue-on-error: true
       - run: |
           pnpm --dir apps/emulator build:prebuilt
           test -s "apps/emulator/prebuilds/$PREBUILD_TARGET/even_emulator_node.node"

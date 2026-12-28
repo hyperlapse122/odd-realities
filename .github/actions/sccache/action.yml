@@ -1,0 +1,7 @@
+name: Rust compiler cache
+description: Cache Rust compilation in GitHub Actions and report per-job statistics
+runs:
+  using: node24
+  main: setup.mjs
+  post: summary.mjs
+  post-if: always()
