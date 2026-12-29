@@ -206,6 +206,9 @@ importers:
       '@changesets/cli':
         specifier: ^3.2.0
         version: 3.2.0
+      expo-skills:
+        specifier: github:expo/skills#759923e0f388dbdab41d014a47fbf87a74bf6621&path:/plugins/expo
+        version: https://codeload.github.com/expo/skills/tar.gz/759923e0f388dbdab41d014a47fbf87a74bf6621#path:/plugins/expo
 
   apps/emulator:
     dependencies:
@@ -2264,6 +2267,10 @@ packages:
   expo-server@59.0.1:
     resolution: {integrity: sha512-Bzc+aam/IQW1sCVJ7IOO532Wgknr38EFWOnh4jlaZizu7Mfzc1ynkAs/UMYy6VrTCdZ141hCCwPSV+d6275DTA==}
     engines: {node: ^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0}
+
+  expo-skills@https://codeload.github.com/expo/skills/tar.gz/759923e0f388dbdab41d014a47fbf87a74bf6621#path:/plugins/expo:
+    resolution: {gitHosted: true, integrity: sha512-ghu1tXxxzAPf2lPOc3H8aDIm35bNRPicqqrxHe3INIIEo8Dg/4eyR18oOADr/bQ5DbJL1kpvHZB9UB/l9YfqQg==, path: /plugins/expo, tarball: https://codeload.github.com/expo/skills/tar.gz/759923e0f388dbdab41d014a47fbf87a74bf6621}
+    version: 0.0.0
 
   expo-symbols@59.0.1:
     resolution: {integrity: sha512-/7dp1RG/gonoS9cyENVoeGpM6NPHUDp1tVDhvKpKQsNPY3xacGB70IiuXhhpPHK3UhzjAFgN6mkZKvfv6x5N0Q==}
@@ -5613,6 +5620,8 @@ snapshots:
       - '@types/react-dom'
 
   expo-server@59.0.1: {}
+
+  expo-skills@https://codeload.github.com/expo/skills/tar.gz/759923e0f388dbdab41d014a47fbf87a74bf6621#path:/plugins/expo: {}
 
   expo-symbols@59.0.1(@expo/dom-webview@59.0.0)(@expo/log-box@59.0.3)(@expo/metro-runtime@59.0.3)(expo-font@59.0.1)(expo-router@59.0.7)(expo@59.0.7)(react-native@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1):
     dependencies:

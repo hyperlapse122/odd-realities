@@ -4,3 +4,6 @@ node = "26.15.1"
 pnpm = "12.31.0"
 python = "3.14.10"
 rust = "1.100.1"
+
+[hooks]
+postinstall = "pnpm install --frozen-lockfile"

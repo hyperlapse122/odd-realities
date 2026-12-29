@@ -2,9 +2,11 @@
 
 Use Node 26, pnpm 12.31.0, Python 3.12+, OpenSSL, Git and Rust 1.100.1 for the GPUI workbench.
 With mise activated, run `mise install` at the repository root to install
-the versions in [mise.toml](mise.toml), including cargo-nextest. Install
-OpenSSL and Git separately. Without shell activation, prefix commands with
-`mise exec --`.
+the versions in [mise.toml](mise.toml), including cargo-nextest. Its install
+hook then runs `pnpm install --frozen-lockfile`. If that fails, mise prints only
+a warning, so run the command again yourself. Install OpenSSL and Git
+separately. Without shell activation, prefix commands with `mise exec --`.
+[t3.json](t3.json) makes T3 Code run this setup when it creates a worktree.
 
 Run these commands at the repository root. Keep external inputs outside the checkout.
 
@@ -60,6 +62,20 @@ For a registry smoke test, authenticate with GitHub Packages as in the README,
 then set `FROM_REGISTRY=1` when running the consumer script. It creates a
 new project and a separate package store. Never commit tokens or local registry
 configuration with credentials.
+
+## Agent skills
+
+`pnpm install` links the Expo agent skills into `.agents/skills` for Codex and
+`.claude/skills` for Claude Code. If you set `skills.dirs` in your global pnpm
+configuration, that list replaces these directories. Git ignores the links.
+
+[package.json](package.json) pins the skill repository to a full commit SHA.
+`permissions` in [pnpm-workspace.yaml](pnpm-workspace.yaml) lists the skills to
+link. To add or remove a skill, edit that list. To update the skills, change the
+SHA. Then run `pnpm install` and commit the changed files with `pnpm-lock.yaml`.
+If `python3 scripts/licenses.py` then reports `expo-skills`, review its new
+`LICENSE` file and update the hash in that script.
+See [Agent Skills](https://pnpm.io/agent-skills) in the pnpm documentation.
 
 ## SDK changesets
 
