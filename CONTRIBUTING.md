@@ -2,9 +2,11 @@
 
 Use Node 26, pnpm 12.31.0, Python 3.12+, OpenSSL, Git and Rust 1.100.1 for the GPUI workbench.
 With mise activated, run `mise install` at the repository root to install
-the versions in [mise.toml](mise.toml), including cargo-nextest. Install
-OpenSSL and Git separately. Without shell activation, prefix commands with
-`mise exec --`.
+the versions in [mise.toml](mise.toml), including cargo-nextest. Its install
+hook then runs `pnpm install --frozen-lockfile`. If that fails, mise prints only
+a warning, so run the command again yourself. Install OpenSSL and Git
+separately. Without shell activation, prefix commands with `mise exec --`.
+[t3.json](t3.json) makes T3 Code run this setup when it creates a worktree.
 
 Run these commands at the repository root. Keep external inputs outside the checkout.
 
