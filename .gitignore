@@ -44,7 +44,12 @@ apps/emulator/cache/
 /.intent/
 /.claude/
 /.codex/
-agents.lock
 wire.json
 proto_schema_raw.json
 proto_enums.json
+
+# pnpm links agent skills here when a user's global skills.dirs setting lists them
+/.agent/skills/
+/.cursor/skills/
+/.gemini/skills/
+/.github/skills/

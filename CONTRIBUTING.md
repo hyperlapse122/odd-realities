@@ -61,6 +61,20 @@ then set `FROM_REGISTRY=1` when running the consumer script. It creates a
 new project and a separate package store. Never commit tokens or local registry
 configuration with credentials.
 
+## Agent skills
+
+`pnpm install` links the Expo agent skills into `.agents/skills` for Codex and
+`.claude/skills` for Claude Code. If you set `skills.dirs` in your global pnpm
+configuration, that list replaces these directories. Git ignores the links.
+
+[package.json](package.json) pins the skill repository to a full commit SHA.
+`permissions` in [pnpm-workspace.yaml](pnpm-workspace.yaml) lists the skills to
+link. To add or remove a skill, edit that list. To update the skills, change the
+SHA. Then run `pnpm install` and commit the changed files with `pnpm-lock.yaml`.
+If `python3 scripts/licenses.py` then reports `expo-skills`, review its new
+`LICENSE` file and update the hash in that script.
+See [Agent Skills](https://pnpm.io/agent-skills) in the pnpm documentation.
+
 ## SDK changesets
 
 For a releasable SDK change, run `pnpm changeset` and commit the new file

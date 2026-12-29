@@ -5,6 +5,22 @@ packages:
 allowBuilds:
   esbuild: true
 
+# The root .gitignore covers the links.
+skills:
+  dirs:
+    - .agents/skills
+    - .claude/skills
+  gitignore: false
+
+permissions:
+  "expo-skills@git+https://github.com/expo/skills.git":
+    skills:
+      - expo-module
+      - expo-native-ui
+      - expo-router
+      - expo-ui
+      - expo-upgrade
+
 catalog:
   expo: "~59.0.7"
   react: "19.3.1"
